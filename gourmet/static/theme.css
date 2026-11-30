@@ -1,0 +1,48 @@
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --g-bg: #f7f5f2;
+  --g-surface: #fbfaf8;
+  --g-surface-alt: #ffffff;
+  --g-text: #1a1816;
+  --g-text-soft: #3d3835;
+  --g-muted: #6b6560;
+  --g-faint: #9a948d;
+  --g-line: #e5e0da;
+  --g-line-soft: #edeae5;
+  --g-accent: #8a6a43;
+  --g-accent-soft: #b08d63;
+  --g-accent-wash: #f3ede4;
+  --g-focus: #8a6a43;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --g-bg: #141210;
+  --g-surface: #1e1b18;
+  --g-surface-alt: #262320;
+  --g-text: #f3efea;
+  --g-text-soft: #d8d0c6;
+  --g-muted: #a8a098;
+  --g-faint: #7e7770;
+  --g-line: #332f2b;
+  --g-line-soft: #2b2724;
+  --g-accent: #b08d63;
+  --g-accent-soft: #c9a577;
+  --g-accent-wash: rgba(176,141,99,.14);
+  --g-focus: #b08d63;
+}
+[data-theme="dark"] body, [data-theme="dark"] .g-shell { background: var(--g-bg); color: var(--g-text); }
+[data-theme="dark"] .g-header { background: rgba(20,18,16,.94); border-bottom-color: var(--g-line); }
+[data-theme="dark"] .g-nav-link:hover, [data-theme="dark"] .g-nav-link[aria-current="page"] { color: var(--g-text); }
+[data-theme="dark"] .g-btn-primary { background: var(--g-accent-soft); color: #141210; border-color: var(--g-accent-soft); }
+[data-theme="dark"] .g-btn-secondary { color: var(--g-text); border-color: var(--g-line); }
+[data-theme="dark"] .g-input, [data-theme="dark"] .g-select, [data-theme="dark"] .g-textarea,
+[data-theme="dark"] .p-input, [data-theme="dark"] .gbill-input { background: #191614; border-color: var(--g-line); color: var(--g-text); }
+[data-theme="dark"] .g-panel, [data-theme="dark"] .p-card, [data-theme="dark"] .gbill-card, [data-theme="dark"] .p-modal-box { background: var(--g-surface); border-color: var(--g-line); color: var(--g-text); }
+[data-theme="dark"] .g-table th { background: transparent; color: var(--g-muted); border-bottom-color: var(--g-line); }
+[data-theme="dark"] .g-table td { border-bottom-color: var(--g-line-soft); }
+[data-theme="dark"] .g-table tbody tr:hover { background: rgba(255,255,255,.02); }
+[data-theme="dark"] .p-btn { background: var(--g-surface-alt); color: var(--g-text); border-color: var(--g-line); }
+[data-theme="dark"] .p-btn-primary { background: var(--g-accent); color: #141210; border-color: var(--g-accent); }
+[data-theme="dark"] .p-prod { background: var(--g-surface); border-color: var(--g-line); color: var(--g-text); }
+[data-theme="dark"] .p-prod:hover { background: var(--g-surface-alt); border-color: var(--g-accent-soft); }
+[data-theme="dark"] .pos-header { background: rgba(20,18,16,.94); border-bottom-color: var(--g-line); }
