@@ -4,38 +4,51 @@
   const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
   function preferred() {
-    const saved = localStorage.getItem(key);
-    if (saved === "light" || saved === "dark") return saved;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved === "light" || saved === "dark") return saved;
+    } catch (e) {}
     return media && media.matches ? "dark" : "light";
   }
 
   function apply(theme, persist) {
-    root.setAttribute("data-theme", theme);
-    root.classList.toggle("g-dark", theme === "dark");
-    root.style.colorScheme = theme;
+    const t = theme === "dark" ? "dark" : "light";
+    root.setAttribute("data-theme", t);
+    root.classList.toggle("g-dark", t === "dark");
+    root.style.colorScheme = t;
+    if (document.body) document.body.setAttribute("data-theme", t);
     const btn = document.getElementById("theme-toggle");
     if (btn) {
-      const next = theme === "dark" ? "light" : "dark";
+      const next = t === "dark" ? "light" : "dark";
       btn.textContent = next === "dark" ? "Tema oscuro" : "Tema claro";
       btn.setAttribute("aria-label", next === "dark" ? "Cambiar a tema oscuro" : "Cambiar a tema claro");
-      btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+      btn.setAttribute("aria-pressed", t === "dark" ? "true" : "false");
     }
-    if (persist) localStorage.setItem(key, theme);
+    if (persist) {
+      try { localStorage.setItem(key, t); } catch (e) {}
+    }
   }
 
-  function sync() { apply(preferred(), false); }
+  function current() { return root.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
+  function toggle() { apply(current() === "dark" ? "light" : "dark", true); }
 
-  sync();
-  document.addEventListener("DOMContentLoaded", sync);
+  window.gourmetTheme = { toggle, apply, current };
 
-  window.gourmetTheme = {
-    toggle() { apply(root.getAttribute("data-theme") === "dark" ? "light" : "dark", true); },
-    apply,
-  };
+  apply(preferred(), false);
+  document.addEventListener("DOMContentLoaded", () => apply(current(), false));
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("#theme-toggle");
+    if (!btn) return;
+    e.preventDefault();
+    toggle();
+  });
 
   if (media) {
-    media.addEventListener("change", (e) => {
-      if (!localStorage.getItem(key)) apply(e.matches ? "dark" : "light", false);
-    });
+    const onChange = (e) => {
+      try { if (localStorage.getItem(key)) return; } catch (err) {}
+      apply(e.matches ? "dark" : "light", false);
+    };
+    if (media.addEventListener) media.addEventListener("change", onChange);
+    else if (media.addListener) media.addListener(onChange);
   }
 })();
