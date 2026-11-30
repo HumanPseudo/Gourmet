@@ -6,7 +6,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("accounts", "0005_tenant_multitenant"),
-        ("menu", "0011_remove_product_menu_product_name_0b4e4f_idx_and_more"),
+        ("menu", "0007_product_requires_preparation"),
     ]
 
     operations = [
