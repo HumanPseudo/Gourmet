@@ -234,12 +234,12 @@ if _has_supabase_storage and config.SUPABASE_STORAGE_ENDPOINT:
 
 SECURE_CSP: dict[str, list[str]] = {
     "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF, "'unsafe-eval'", "'sha256-ieoeWczDHkReVBsRBqaal5AFMlBtNjMzgwKvLqi/tSU='"],
+    "script-src": [CSP.SELF],
     "style-src": [CSP.SELF, "'unsafe-inline'"],
     "img-src": _img_src,
 }
 
-REFERRER_POLICY = "same-origin"
+SECURE_REFERRER_POLICY = "same-origin"
 CORS_ALLOWED_ORIGINS = config.CORS_ALLOWED_ORIGINS
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = config.CSRF_TRUSTED_ORIGINS
@@ -357,6 +357,12 @@ with contextlib.suppress(ModuleNotFoundError):
         "()": readable_log_formatter.ReadableFormatter,
     }
 
+# Cookie hardening
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_HTTPONLY = False  # JS reads CSRF token for HTMX/fetch
+CSRF_COOKIE_SAMESITE = "Lax"
+
 # Production overrides
 if config.DJANGO_ENV == "production":
     CSRF_COOKIE_SECURE = True
@@ -366,7 +372,6 @@ if config.DJANGO_ENV == "production":
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-    # Override email backend for dev
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -385,7 +390,7 @@ sentry_sdk.init(
     dsn=config.SENTRY_DSN,
     integrations=[DjangoIntegration()],
     environment=config.ENVIRONMENT,
-    send_default_pii=True,
+    send_default_pii=False,
     traces_sampler=_sentry_traces_sampler,
 )
 
