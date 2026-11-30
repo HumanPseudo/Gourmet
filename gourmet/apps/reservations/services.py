@@ -18,34 +18,33 @@ def _day_bounds(day: date) -> tuple[datetime, datetime]:
 
 class ReservationService:
     @staticmethod
-    def list_for_date(day: date) -> QuerySet[Reservation]:
+    def list_for_date(day: date, tenant=None) -> QuerySet[Reservation]:
         start, end = _day_bounds(day)
-        return (
-            Reservation.objects.filter(reserved_for__range=(start, end))
-            .select_related("table")
-            .order_by("reserved_for")
-        )
+        qs = Reservation.objects.filter(reserved_for__range=(start, end))
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return qs.select_related("table").order_by("reserved_for")
 
     @staticmethod
-    def counts_by_day(start: date, end: date) -> dict[date, int]:
+    def counts_by_day(start: date, end: date, tenant=None) -> dict[date, int]:
         start_dt, _ = _day_bounds(start)
         _, end_dt = _day_bounds(end)
         counts: dict[date, int] = {}
-        reserved_dates = (
-            Reservation.objects.filter(reserved_for__range=(start_dt, end_dt))
-            .exclude(status=Reservation.Status.CANCELLED)
-            .values_list("reserved_for", flat=True)
-        )
+        qs = Reservation.objects.filter(reserved_for__range=(start_dt, end_dt)).exclude(status=Reservation.Status.CANCELLED)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        reserved_dates = qs.values_list("reserved_for", flat=True)
         for reserved_for in reserved_dates:
             day = timezone.localtime(reserved_for).date()
             counts[day] = counts.get(day, 0) + 1
         return counts
 
     @staticmethod
-    def get(reservation_id: UUID) -> Reservation:
-        return get_object_or_404(
-            Reservation.objects.select_related("table"), pk=reservation_id
-        )
+    def get(reservation_id: UUID, tenant=None) -> Reservation:
+        qs = Reservation.objects.select_related("table")
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return get_object_or_404(qs, pk=reservation_id)
 
     @staticmethod
     def create(
@@ -56,6 +55,7 @@ class ReservationService:
         reserved_for: datetime,
         table_id: UUID | None,
         notes: str,
+        tenant=None,
     ) -> Reservation:
         return Reservation.objects.create(
             customer_name=customer_name,
@@ -64,6 +64,7 @@ class ReservationService:
             reserved_for=reserved_for,
             table_id=table_id,
             notes=notes,
+            tenant=tenant,
         )
 
     @staticmethod

@@ -10,6 +10,25 @@ from django.db import models
 _T = TypeVar("_T", bound="User")
 
 
+class Tenant(models.Model):
+    """A tenant/company in the multi-tenant system."""
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    name: models.CharField[str, str] = models.CharField(max_length=150)
+    slug: models.SlugField[str, str] = models.SlugField(max_length=80, unique=True)
+    is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+    updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Role(models.Model):
     """
     Model representing user roles (e.g., Admin, Manager, Customer).
@@ -18,10 +37,26 @@ class Role(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
-    name: models.CharField[str, str] = models.CharField(max_length=100, unique=True)
+    tenant: models.ForeignKey[Tenant | None, Tenant | None] = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="roles",
+    )
+    name: models.CharField[str, str] = models.CharField(max_length=100)
     description: models.TextField[str | None, str | None] = models.TextField(
         blank=True, null=True
     )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "name"],
+                name="accounts_role_tenant_name_uniq",
+            )
+        ]
+        ordering = ["name"]
 
     def __str__(self) -> str:
         return self.name
@@ -57,6 +92,7 @@ class CustomUserManager(UserManager[_T]):
     ) -> _T:
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("tenant", None)
 
         if extra_fields.get("is_staff") is not True:
             raise ValueError("Superuser must have is_staff=True.")
@@ -76,6 +112,14 @@ class User(AbstractUser):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
+    tenant: models.ForeignKey[Tenant | None, Tenant | None] = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="users",
+    )
+    tenant_id: uuid.UUID | None
     email: models.EmailField[str, str] = models.EmailField(
         unique=True, verbose_name="Email Address"
     )
@@ -112,6 +156,16 @@ class User(AbstractUser):
         return self.is_staff and self.role is not None and self.role.name == name
 
     @property
+    def is_platform_superadmin(self) -> bool:
+        """Global superadmin with access to all tenants and Django admin."""
+        return self.is_superuser
+
+    @property
+    def is_tenant_admin(self) -> bool:
+        """Tenant-scoped admin; no Django admin/platform access."""
+        return self.is_staff and not self.is_superuser and self._has_role("admin")
+
+    @property
     def is_admin(self) -> bool:
         """Administrative access. Superusers always qualify (mirrors
         ``role_required``'s superuser bypass)."""
@@ -129,6 +183,13 @@ class User(AbstractUser):
 
 
 class AuditLog(models.Model):
+    tenant = models.ForeignKey(
+        Tenant,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="audit_logs",
+    )
     user = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True
     )
@@ -143,6 +204,47 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.created_at:%Y-%m-%d %H:%M} {self.user} {self.action}"
+
+
+class TenantModule(models.Model):
+    """Feature/module toggle per tenant, managed by platform superadmin."""
+
+    MODULE_REGISTRY: list[tuple[str, str]] = [
+        ("pos", "POS"),
+        ("kitchen", "Cocina/KDS"),
+        ("orders", "Órdenes"),
+        ("tables", "Mesas/Piso"),
+        ("reservations", "Reservas"),
+        ("inventory", "Inventario"),
+        ("reports", "Reportes/Dashboard"),
+        ("qr_menu", "Menú QR"),
+        ("jukebox", "Jukebox"),
+    ]
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    tenant: models.ForeignKey[Tenant, Tenant] = models.ForeignKey(
+        Tenant, on_delete=models.CASCADE, related_name="modules"
+    )
+    module: models.CharField[str, str] = models.CharField(max_length=32)
+    enabled: models.BooleanField[bool, bool] = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "module"],
+                name="accounts_tenant_module_uniq",
+            )
+        ]
+        ordering = ["module"]
+
+    @classmethod
+    def module_keys(cls) -> list[str]:
+        return [key for key, _ in cls.MODULE_REGISTRY]
+
+    def __str__(self) -> str:
+        return f"{self.tenant.slug}:{self.module}:{self.enabled}"
 
 
 class AuthToken(models.Model):

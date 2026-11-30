@@ -14,27 +14,35 @@ from .schemas import TableIn
 
 class TableService:
     @staticmethod
-    def list() -> QuerySet[Table]:
-        return Table.objects.all().order_by("code")
+    def list(tenant=None) -> QuerySet[Table]:
+        qs = Table.objects.all().order_by("code")
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def create(data: TableIn) -> Table:
-        if Table.objects.filter(code=data.code).exists():
+    def create(data: TableIn, tenant=None) -> Table:
+        if Table.objects.filter(code=data.code, tenant=tenant).exists():
             raise ValueError("A table with this code already exists")
         return Table.objects.create(
             code=data.code,
             capacity=data.capacity,
             status=data.status,
             is_active=data.is_active,
+            tenant=tenant,
         )
 
     @staticmethod
-    def get(table_id: UUID) -> Table:
-        return get_object_or_404(Table, pk=table_id)
+    def get(table_id: UUID, tenant=None) -> Table:
+        qs = Table.objects.all()
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return get_object_or_404(qs, pk=table_id)
 
     @staticmethod
     def update(table: Table, data: TableIn) -> Table:
-        if data.code != table.code and Table.objects.filter(code=data.code).exists():
+        if (
+            data.code != table.code
+            and Table.objects.filter(code=data.code, tenant=table.tenant).exists()
+        ):
             raise ValueError("A table with this code already exists")
         table.code = data.code
         table.capacity = data.capacity
@@ -56,18 +64,20 @@ class TableService:
 
 class TableLayoutService:
     @staticmethod
-    def list() -> QuerySet[TableLayout]:
-        return TableLayout.objects.all().order_by("name")
+    def list(tenant=None) -> QuerySet[TableLayout]:
+        qs = TableLayout.objects.all().order_by("name")
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def get(layout_id: UUID) -> TableLayout:
-        return get_object_or_404(
-            TableLayout.objects.prefetch_related("items__table"), pk=layout_id
-        )
+    def get(layout_id: UUID, tenant=None) -> TableLayout:
+        qs = TableLayout.objects.prefetch_related("items__table")
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return get_object_or_404(qs, pk=layout_id)
 
     @staticmethod
-    def create(name: str, width: int, height: int) -> TableLayout:
-        return TableLayout.objects.create(name=name, width=width, height=height)
+    def create(name: str, width: int, height: int, tenant=None) -> TableLayout:
+        return TableLayout.objects.create(name=name, width=width, height=height, tenant=tenant)
 
     @staticmethod
     def update(

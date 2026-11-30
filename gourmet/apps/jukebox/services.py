@@ -119,11 +119,13 @@ class JukeboxService:
         payload: QueueItemIn,
         *,
         status: str = JukeboxQueueItem.STATUS_QUEUED,
+        tenant=None,
     ) -> JukeboxQueueItem:
         with transaction.atomic():
-            max_order = JukeboxQueueItem.objects.select_for_update().aggregate(
-                Max("sort_order")
-            )["sort_order__max"]
+            qs = JukeboxQueueItem.objects.select_for_update()
+            if tenant is not None:
+                qs = qs.filter(tenant=tenant)
+            max_order = qs.aggregate(Max("sort_order"))["sort_order__max"]
             next_order = (max_order + 1) if max_order is not None else 0
 
             return JukeboxQueueItem.objects.create(
@@ -134,30 +136,33 @@ class JukeboxService:
                 duration=payload.duration,
                 status=status,
                 sort_order=next_order,
+                tenant=tenant,
             )
 
     @classmethod
-    def active_queue_items(cls) -> list[JukeboxQueueItem]:
-        return list(
-            JukeboxQueueItem.objects.filter(
-                status__in=(
-                    JukeboxQueueItem.STATUS_QUEUED,
-                    JukeboxQueueItem.STATUS_PLAYING,
-                )
+    def active_queue_items(cls, tenant=None) -> list[JukeboxQueueItem]:
+        qs = JukeboxQueueItem.objects.filter(
+            status__in=(
+                JukeboxQueueItem.STATUS_QUEUED,
+                JukeboxQueueItem.STATUS_PLAYING,
             )
         )
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return list(qs)
 
     @classmethod
-    def ordered_queue_items(cls) -> QuerySet[JukeboxQueueItem]:
-        return JukeboxQueueItem.objects.all()
+    def ordered_queue_items(cls, tenant=None) -> QuerySet[JukeboxQueueItem]:
+        qs = JukeboxQueueItem.objects.all()
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @classmethod
-    def sync_queue_to_player(cls) -> tuple[int, dict[str, str] | None]:
+    def sync_queue_to_player(cls, tenant=None) -> tuple[int, dict[str, str] | None]:
         status, data = cls.proxy_request("DELETE", "queue")
         if status != 204:
             return status, data
 
-        for item in cls.active_queue_items():
+        for item in cls.active_queue_items(tenant=tenant):
             status, data = cls.proxy_request(
                 "POST", "queue", json={"videoId": item.video_id}
             )
@@ -167,14 +172,14 @@ class JukeboxService:
         return 204, None
 
     @classmethod
-    def best_effort_sync_queue_to_player(cls) -> None:
-        status, data = cls.sync_queue_to_player()
+    def best_effort_sync_queue_to_player(cls, tenant=None) -> None:
+        status, data = cls.sync_queue_to_player(tenant=tenant)
         if status != 204:
             logger.warning("Queue sync failed: %s", data)
 
     @classmethod
-    def queue_index_for_item(cls, item_id: UUID) -> int | None:
-        for index, item in enumerate(cls.active_queue_items()):
+    def queue_index_for_item(cls, item_id: UUID, tenant=None) -> int | None:
+        for index, item in enumerate(cls.active_queue_items(tenant=tenant)):
             if item.id == item_id:
                 return index
         return None
@@ -195,39 +200,35 @@ class JukeboxService:
 
     @classmethod
     def sync_and_play_queue_index(
-        cls, index: int
+        cls, index: int, tenant=None
     ) -> tuple[int, dict[str, str] | None]:
-        status, data = cls.sync_queue_to_player()
+        status, data = cls.sync_queue_to_player(tenant=tenant)
         if status != 204:
             return status, data
         return cls.play_queue_index(index)
 
     @classmethod
     @transaction.atomic
-    def promote_queue_item(cls, item_id: UUID) -> None:
-        JukeboxQueueItem.objects.filter(
-            status=JukeboxQueueItem.STATUS_PLAYING,
-        ).exclude(id=item_id).update(status=JukeboxQueueItem.STATUS_PLAYED)
-        JukeboxQueueItem.objects.filter(id=item_id).update(
-            status=JukeboxQueueItem.STATUS_PLAYING
-        )
+    def promote_queue_item(cls, item_id: UUID, tenant=None) -> None:
+        qs=JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_PLAYING)
+        if tenant is not None: qs=qs.filter(tenant=tenant)
+        qs.exclude(id=item_id).update(status=JukeboxQueueItem.STATUS_PLAYED)
+        qs2=JukeboxQueueItem.objects.filter(id=item_id)
+        if tenant is not None: qs2=qs2.filter(tenant=tenant)
+        qs2.update(status=JukeboxQueueItem.STATUS_PLAYING)
 
     @classmethod
-    def promote_next_queue_item(cls) -> None:
-        next_item = (
-            JukeboxQueueItem.objects.filter(
-                status=JukeboxQueueItem.STATUS_QUEUED
-            )
-            .order_by("sort_order", "created_at")
-            .first()
-        )
+    def promote_next_queue_item(cls, tenant=None) -> None:
+        qs=JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_QUEUED)
+        if tenant is not None: qs=qs.filter(tenant=tenant)
+        next_item = qs.order_by("sort_order", "created_at").first()
         if next_item is None:
-            JukeboxQueueItem.objects.filter(
-                status=JukeboxQueueItem.STATUS_PLAYING
-            ).update(status=JukeboxQueueItem.STATUS_PLAYED)
+            qs=JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_PLAYING)
+            if tenant is not None: qs=qs.filter(tenant=tenant)
+            qs.update(status=JukeboxQueueItem.STATUS_PLAYED)
             return
 
-        cls.promote_queue_item(next_item.id)
+        cls.promote_queue_item(next_item.id, tenant=tenant)
 
     @classmethod
     def reconcile_queue_with_player(
@@ -279,18 +280,22 @@ class JukeboxService:
         return 200, cls.ordered_queue_items()
 
     @classmethod
-    def clear_queue(cls) -> None:
-        JukeboxQueueItem.objects.all().delete()
+    def clear_queue(cls, tenant=None) -> None:
+        qs=JukeboxQueueItem.objects.all()
+        if tenant is not None: qs=qs.filter(tenant=tenant)
+        qs.delete()
 
     @classmethod
     @transaction.atomic
-    def remove_queue_item(cls, item_id: UUID) -> JukeboxQueueItem:
-        item = get_object_or_404(JukeboxQueueItem, id=item_id)
+    def remove_queue_item(cls, item_id: UUID, tenant=None) -> JukeboxQueueItem:
+        qs=JukeboxQueueItem.objects.all()
+        if tenant is not None: qs=qs.filter(tenant=tenant)
+        item = get_object_or_404(qs, id=item_id)
         was_playing = item.status == JukeboxQueueItem.STATUS_PLAYING
         item.delete()
         if was_playing:
-            cls.promote_next_queue_item()
-        cls.best_effort_sync_queue_to_player()
+            cls.promote_next_queue_item(tenant=tenant)
+        cls.best_effort_sync_queue_to_player(tenant=tenant)
         return item
 
     # ── Search result parsing helpers ───────────────────────────────────

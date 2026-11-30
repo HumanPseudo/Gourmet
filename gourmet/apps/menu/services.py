@@ -19,29 +19,34 @@ from .schemas import CategoryIn, ProductIn
 
 class CategoryService:
     @staticmethod
-    def list() -> QuerySet[Category]:
-        return Category.objects.all().order_by("sort_order", "name")
+    def list(tenant=None) -> QuerySet[Category]:
+        qs = Category.objects.all().order_by("sort_order", "name")
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def create(data: CategoryIn) -> Category:
-        if Category.objects.filter(name=data.name).exists():
+    def create(data: CategoryIn, tenant=None) -> Category:
+        if Category.objects.filter(name=data.name, tenant=tenant).exists():
             raise ValueError("A category with this name already exists")
         return Category.objects.create(
             name=data.name,
             description=data.description,
             sort_order=data.sort_order,
             is_active=data.is_active,
+            tenant=tenant,
         )
 
     @staticmethod
-    def get(category_id: UUID) -> Category:
-        return get_object_or_404(Category, pk=category_id)
+    def get(category_id: UUID, tenant=None) -> Category:
+        qs = Category.objects.all()
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return get_object_or_404(qs, pk=category_id)
 
     @staticmethod
     def update(category: Category, data: CategoryIn) -> Category:
         if (
             data.name != category.name
-            and Category.objects.filter(name=data.name).exists()
+            and Category.objects.filter(name=data.name, tenant=category.tenant).exists()
         ):
             raise ValueError("A category with this name already exists")
         category.name = data.name
@@ -74,14 +79,18 @@ class ProductService:
         )
 
     @staticmethod
-    def list() -> QuerySet[Product]:
-        return ProductService._base_queryset().order_by(
+    def list(tenant=None) -> QuerySet[Product]:
+        qs = ProductService._base_queryset().order_by(
             "category__sort_order", "sort_order", "name"
         )
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def create(data: ProductIn) -> Product:
-        category = get_object_or_404(Category, pk=data.category_id)
+    def create(data: ProductIn, tenant=None) -> Product:
+        cat_qs = Category.objects.all()
+        if tenant is not None:
+            cat_qs = cat_qs.filter(tenant=tenant)
+        category = get_object_or_404(cat_qs, pk=data.category_id)
         product = Product.objects.create(
             category=category,
             name=data.name,
@@ -90,15 +99,16 @@ class ProductService:
             tax_type=data.tax_type,
             is_available=data.is_available,
             sort_order=data.sort_order,
+            tenant=tenant or category.tenant,
         )
-        return ProductService.get(product.pk)
+        return ProductService.get(product.pk, tenant=tenant or category.tenant)
 
     @staticmethod
-    def get(product_id: UUID) -> Product:
-        return get_object_or_404(
-            ProductService._base_queryset(),
-            pk=product_id,
-        )
+    def get(product_id: UUID, tenant=None) -> Product:
+        qs = ProductService._base_queryset()
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return get_object_or_404(qs, pk=product_id)
 
     @staticmethod
     def update(product: Product, data: ProductIn) -> Product:
@@ -110,7 +120,7 @@ class ProductService:
         product.is_available = data.is_available
         product.sort_order = data.sort_order
         product.save()
-        return ProductService.get(product.pk)
+        return ProductService.get(product.pk, tenant=product.tenant)
 
     @staticmethod
     def delete(product: Product) -> None:

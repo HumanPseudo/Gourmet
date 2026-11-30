@@ -30,14 +30,29 @@ class RoleIn(Schema):
     description: str | None = None
 
 
+class TenantOut(Schema):
+    id: UUID
+    name: str
+    slug: str
+    is_active: bool
+    model_config = {"from_attributes": True}
+
+
+class TenantModuleOut(Schema):
+    module: str
+    enabled: bool
+
+
 class UserOut(Schema):
     id: UUID
     email: str
     name: str
     number: str
     role: RoleOut | None = None
+    tenant: TenantOut | None = None
     is_staff: bool
     is_active: bool
+    is_superuser: bool = False
     model_config = {"from_attributes": True}
 
 

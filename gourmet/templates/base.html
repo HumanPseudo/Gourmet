@@ -36,7 +36,10 @@
                 <a class="g-nav-link" href="{% url 'inventory_list' %}">Inventario</a>
               {% endif %}
               {% if user.is_superuser %}
-                <a class="g-nav-link" href="{% url 'admin:index' %}">Admin</a>
+                <a class="g-nav-link" href="{% url 'superadmin_dashboard' %}">Plataforma</a>
+                <a class="g-nav-link" href="{% url 'admin:index' %}">Django Admin</a>
+              {% elif user.role.name == 'admin' %}
+                <a class="g-nav-link" href="{% url 'tenant_admin_dashboard' %}">Admin Tenant</a>
               {% endif %}
             {% endif %}
             <div class="g-nav-meta">

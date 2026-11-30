@@ -18,6 +18,14 @@ class Reservation(models.Model):
         default=uuid.uuid4,
         editable=False,
     )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="reservations",
+        db_index=True,
+    )
 
     table: models.ForeignKey[Table | None, Table | None] = models.ForeignKey(
         Table,

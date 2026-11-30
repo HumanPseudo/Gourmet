@@ -76,26 +76,27 @@ class OrderService:
 
     # ── Consultas base ─────────────────────────────────────────
     @staticmethod
-    def _order_queryset() -> QuerySet[Order]:
-        return Order.objects.prefetch_related(
+    def _order_queryset(tenant=None) -> QuerySet[Order]:
+        qs = Order.objects.prefetch_related(
             Prefetch("items", queryset=OrderItem.objects.all()),
             Prefetch("payments", queryset=Payment.objects.all()),
         ).select_related("table")
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def list_orders(status: str | None = None) -> QuerySet[Order]:
-        qs = OrderService._order_queryset()
+    def list_orders(status: str | None = None, tenant=None) -> QuerySet[Order]:
+        qs = OrderService._order_queryset(tenant=tenant)
         if status:
             qs = qs.filter(status=status)
         return qs
 
     @staticmethod
-    def list_active() -> QuerySet[Order]:
-        return OrderService._order_queryset().filter(status=Order.Status.OPEN)
+    def list_active(tenant=None) -> QuerySet[Order]:
+        return OrderService._order_queryset(tenant=tenant).filter(status=Order.Status.OPEN)
 
     @staticmethod
-    def get(order_id: UUID) -> Order:
-        return get_object_or_404(OrderService._order_queryset(), pk=order_id)
+    def get(order_id: UUID, tenant=None) -> Order:
+        return get_object_or_404(OrderService._order_queryset(tenant=tenant), pk=order_id)
 
     # ── Creación ───────────────────────────────────────────────
     @staticmethod
@@ -106,17 +107,20 @@ class OrderService:
         customer_name: str = "",
         discount_amount: Decimal = Decimal("0.00"),
         source: str = Order.Source.POS,
+        tenant=None,
     ) -> Order:
         if table_id:
-            Table.objects.filter(pk=table_id, is_active=True).update(
-                status=Table.Status.OCCUPIED
-            )
+            tqs = Table.objects.filter(pk=table_id, is_active=True)
+            if tenant is not None:
+                tqs = tqs.filter(tenant=tenant)
+            tqs.update(status=Table.Status.OCCUPIED)
         return Order.objects.create(
             table_id=table_id,
             customer_name=customer_name,
             notes=notes,
             discount_amount=discount_amount,
             source=source,
+            tenant=tenant,
         )
 
     @staticmethod
@@ -198,9 +202,16 @@ class OrderService:
         discount_percent: Decimal | None = None,
         unit_price: Decimal | None = None,
         selected_options: list | None = None,
+        tenant=None,
     ) -> OrderItem:
-        order = get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
-        product = get_object_or_404(Product, pk=product_id)
+        oqs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            oqs = oqs.filter(tenant=tenant)
+        order = get_object_or_404(oqs)
+        pqs = Product.objects.filter(pk=product_id)
+        if tenant is not None:
+            pqs = pqs.filter(tenant=tenant)
+        product = get_object_or_404(pqs)
         tax_rate = TAX_RATES.get(product.tax_type, Decimal("0.00"))
         final_price = (
             unit_price if unit_price is not None else product.price
@@ -225,13 +236,12 @@ class OrderService:
         notes: str | None,
         status: str | None = None,
         discount_percent: Decimal | None = None,
+        tenant=None,
     ) -> OrderItem:
-        item = get_object_or_404(
-            OrderItem,
-            pk=item_id,
-            order_id=order_id,
-            order__status=Order.Status.OPEN,
-        )
+        qs = OrderItem.objects.filter(pk=item_id, order_id=order_id, order__status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
+        item = get_object_or_404(qs)
         if (
             quantity is not None
             and quantity != item.quantity
@@ -254,15 +264,13 @@ class OrderService:
         item_id: UUID,
         quantity: int,
         option_value_ids: list,
+        tenant=None,
     ) -> OrderItem:
         """Reemplaza cantidad y opciones de un item PENDING y repricia."""
-        item = get_object_or_404(
-            OrderItem,
-            pk=item_id,
-            order_id=order_id,
-            order__status=Order.Status.OPEN,
-            status=OrderItem.Status.PENDING,
-        )
+        qs = OrderItem.objects.filter(pk=item_id, order_id=order_id, order__status=Order.Status.OPEN, status=OrderItem.Status.PENDING)
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
+        item = get_object_or_404(qs)
         if item.product is None:
             raise ValueError("El item no tiene producto asociado")
         selected_options, delta = MenuOptionService.validate_selection(
@@ -274,14 +282,17 @@ class OrderService:
         item.selected_options = selected_options
         item.product_price = unit_price
         item.save(update_fields=["quantity", "selected_options", "product_price"])
-        OrderService.checkout(order_id)
+        OrderService.checkout(order_id, tenant=tenant)
         return item
 
     @staticmethod
     @transaction.atomic
-    def remove_item(order_id: UUID, item_id: UUID) -> None:
+    def remove_item(order_id: UUID, item_id: UUID, tenant=None) -> None:
         """Cancelación de mesero: cualquier estado excepto prep served."""
-        item = get_object_or_404(OrderItem, pk=item_id, order_id=order_id)
+        qs = OrderItem.objects.filter(pk=item_id, order_id=order_id)
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
+        item = get_object_or_404(qs)
         if item.status == OrderItem.Status.PENDING:
             item.delete()
             return
@@ -301,14 +312,13 @@ class OrderService:
         status: str,
         actor: str = "kitchen",
         reason: str = "",
+        tenant=None,
     ) -> OrderItem:
         """Motor de transiciones por rol con efectos de inventario."""
-        item = get_object_or_404(
-            OrderItem.objects.select_related("product", "order"),
-            pk=item_id,
-            order_id=order_id,
-            order__status=Order.Status.OPEN,
-        )
+        qs = OrderItem.objects.select_related("product", "order").filter(pk=item_id, order_id=order_id, order__status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
+        item = get_object_or_404(qs)
         key = (item.status, status)
         if key not in TRANSITIONS:
             raise ValueError(f"Transición no permitida: {item.status} → {status}")
@@ -343,8 +353,11 @@ class OrderService:
         return item
 
     @staticmethod
-    def set_item_priority(item_id: UUID, priority: int) -> OrderItem:
-        item = get_object_or_404(OrderItem, pk=item_id)
+    def set_item_priority(item_id: UUID, priority: int, tenant=None) -> OrderItem:
+        qs = OrderItem.objects.filter(pk=item_id)
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
+        item = get_object_or_404(qs)
         item.priority = priority
         item.save(update_fields=["priority"])
         return item
@@ -352,8 +365,11 @@ class OrderService:
     # ── Totales y pagos ────────────────────────────────────────
     @staticmethod
     @transaction.atomic
-    def checkout(order_id: UUID) -> Order:
-        order = get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+    def checkout(order_id: UUID, tenant=None) -> Order:
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
         items = OrderItem.objects.filter(order=order).exclude(
             status=OrderItem.Status.CANCELLED
         )
@@ -372,7 +388,7 @@ class OrderService:
         order.subtotal = subtotal.quantize(Decimal("0.01"))
         order.total = (subtotal + tax_total).quantize(Decimal("0.01"))
         order.save(update_fields=["discount_amount", "subtotal", "total"])
-        return OrderService.get(order.pk)
+        return OrderService.get(order.pk, tenant=tenant)
 
     @staticmethod
     @transaction.atomic
@@ -382,8 +398,12 @@ class OrderService:
         amount: Decimal,
         reference: str,
         tip: Decimal | None = None,
+        tenant=None,
     ) -> Payment:
-        order = get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
         if amount <= 0:
             raise ValueError("Payment amount must be positive")
         return Payment.objects.create(
@@ -420,10 +440,13 @@ class OrderService:
         return total_paid >= order.total and order.total > 0
 
     @staticmethod
-    def table_bill(table_id: UUID) -> dict:
+    def table_bill(table_id: UUID, tenant=None) -> dict:
         """Cuenta unificada: suma de todas las órdenes abiertas de la mesa."""
+        oqs = Order.objects.filter(table_id=table_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            oqs = oqs.filter(tenant=tenant)
         orders = (
-            Order.objects.filter(table_id=table_id, status=Order.Status.OPEN)
+            oqs
             .select_related("table")
             .prefetch_related("items", "payments")
             .order_by("created_at")
@@ -451,37 +474,43 @@ class OrderService:
 
     # ── Cocina / entrega ───────────────────────────────────────
     @staticmethod
-    def list_kitchen() -> QuerySet[OrderItem]:
+    def list_kitchen(tenant=None) -> QuerySet[OrderItem]:
         """KDS: solo items prep en pending/preparing/ready."""
-        return (
-            OrderItem.objects.filter(
-                status__in=(
-                    OrderItem.Status.PENDING,
-                    OrderItem.Status.PREPARING,
-                    OrderItem.Status.READY,
-                )
+        qs = OrderItem.objects.filter(
+            status__in=(
+                OrderItem.Status.PENDING,
+                OrderItem.Status.PREPARING,
+                OrderItem.Status.READY,
             )
-            .exclude(product__requires_preparation=False)
+        )
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
+        return (
+            qs.exclude(product__requires_preparation=False)
             .select_related("order", "order__table", "product")
             .order_by("priority", "created_at")
         )
 
     @staticmethod
-    def list_kitchen_ready() -> QuerySet[OrderItem]:
+    def list_kitchen_ready(tenant=None) -> QuerySet[OrderItem]:
         """Items READY de cocina (lista separada por si se requiere)."""
+        qs = OrderItem.objects.filter(status=OrderItem.Status.READY)
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
         return (
-            OrderItem.objects.filter(status=OrderItem.Status.READY)
-            .exclude(product__requires_preparation=False)
+            qs.exclude(product__requires_preparation=False)
             .select_related("order", "order__table", "product")
             .order_by("updated_at")
         )
 
     @staticmethod
-    def list_to_serve() -> QuerySet[OrderItem]:
+    def list_to_serve(tenant=None) -> QuerySet[OrderItem]:
         """Mesero: ready prep + pending no-prep de órdenes abiertas."""
+        qs = OrderItem.objects.filter(order__status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(order__tenant=tenant)
         return (
-            OrderItem.objects.filter(order__status=Order.Status.OPEN)
-            .filter(
+            qs.filter(
                 models.Q(
                     status=OrderItem.Status.READY,
                     product__requires_preparation=True,
@@ -508,8 +537,11 @@ class OrderService:
 
     @staticmethod
     @transaction.atomic
-    def close(order_id: UUID, force: bool = False) -> Order:
-        order = get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+    def close(order_id: UUID, force: bool = False, tenant=None) -> Order:
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
         if not force:
             active = (
                 OrderItem.objects.filter(order=order)
@@ -528,12 +560,15 @@ class OrderService:
         order.save(update_fields=["status", "closed_at"])
         OrderService._release_table_if_free(order.table_id)
         OrderService._create_invoice(order)
-        return OrderService.get(order.pk)
+        return OrderService.get(order.pk, tenant=tenant)
 
     @staticmethod
     @transaction.atomic
-    def cancel(order_id: UUID) -> Order:
-        order = get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+    def cancel(order_id: UUID, tenant=None) -> Order:
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
         order.status = Order.Status.CANCELLED
         order.closed_at = timezone.now()
         order.save(update_fields=["status", "closed_at"])
@@ -553,35 +588,42 @@ class OrderService:
                 OrderService._reverse_inventory(item.product_id, item.quantity)
         items.update(status=OrderItem.Status.CANCELLED)
         OrderService._release_table_if_free(order.table_id)
-        return OrderService.get(order.pk)
+        return OrderService.get(order.pk, tenant=tenant)
 
     @staticmethod
     @transaction.atomic
-    def set_table(order_id: UUID, table_id: UUID | None) -> Order:
+    def set_table(order_id: UUID, table_id: UUID | None, tenant=None) -> Order:
         """Reasignación explícita. Una mesa puede tener varias órdenes."""
-        order = get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
         if order.table_id == table_id:
             return order
         previous_table_id = order.table_id
         order.table_id = table_id
         order.save(update_fields=["table_id"])
         if table_id:
-            Table.objects.filter(pk=table_id, is_active=True).update(
-                status=Table.Status.OCCUPIED
-            )
+            tqs = Table.objects.filter(pk=table_id, is_active=True)
+            if tenant is not None:
+                tqs = tqs.filter(tenant=tenant)
+            tqs.update(status=Table.Status.OCCUPIED)
         OrderService._release_table_if_free(previous_table_id)
-        return OrderService.get(order.pk)
+        return OrderService.get(order.pk, tenant=tenant)
 
     @staticmethod
     @transaction.atomic
-    def reopen(order_id: UUID) -> Order:
-        order = get_object_or_404(Order, pk=order_id, status=Order.Status.CLOSED)
+    def reopen(order_id: UUID, tenant=None) -> Order:
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.CLOSED)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
         order.status = Order.Status.OPEN
         order.closed_at = None
         order.save(update_fields=["status", "closed_at"])
         if order.table_id:
             Table.objects.filter(pk=order.table_id).update(status=Table.Status.OCCUPIED)
-        return OrderService.get(order.pk)
+        return OrderService.get(order.pk, tenant=tenant)
 
     @staticmethod
     @transaction.atomic

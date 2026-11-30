@@ -22,7 +22,10 @@ router = Router(auth=None)
 @router.get("", response=list[TableOut], summary="List all tables")
 @paginate
 def list_tables(request: HttpRequest) -> Any:
-    return TableService.list()
+    tenant = getattr(getattr(request, "auth", None), "tenant", None) or getattr(request, "tenant", None)
+    if getattr(request, "auth", None) and getattr(request.auth, "is_superuser", False):
+        tenant = None
+    return TableService.list(tenant=tenant)
 
 
 @router.post(
@@ -34,8 +37,9 @@ def list_tables(request: HttpRequest) -> Any:
 def create_table(
     request: HttpRequest, payload: TableIn
 ) -> tuple[int, TableOut] | tuple[int, dict[str, str]]:
+    tenant = None if request.auth.is_superuser else request.auth.tenant
     try:
-        table = TableService.create(payload)
+        table = TableService.create(payload, tenant=tenant)
     except ValueError as e:
         return 400, {"detail": str(e)}
     return 201, TableOut.model_validate(table)
@@ -43,7 +47,8 @@ def create_table(
 
 @router.get("/{table_id}", response=TableOut, summary="Get table by ID")
 def get_table(request: HttpRequest, table_id: UUID) -> TableOut:
-    return TableOut.model_validate(TableService.get(table_id))
+    tenant = None if getattr(request.auth, "is_superuser", False) else getattr(request.auth, "tenant", None)
+    return TableOut.model_validate(TableService.get(table_id, tenant=tenant))
 
 
 @router.put(
@@ -55,7 +60,8 @@ def get_table(request: HttpRequest, table_id: UUID) -> TableOut:
 def update_table(
     request: HttpRequest, table_id: UUID, payload: TableIn
 ) -> tuple[int, TableOut | dict[str, str]]:
-    table = TableService.get(table_id)
+    tenant = None if request.auth.is_superuser else request.auth.tenant
+    table = TableService.get(table_id, tenant=tenant)
     try:
         updated = TableService.update(table, payload)
     except ValueError as e:
@@ -70,6 +76,7 @@ def update_table(
     summary="Delete a table",
 )
 def delete_table(request: HttpRequest, table_id: UUID) -> dict[str, str]:
-    table = TableService.get(table_id)
+    tenant = None if request.auth.is_superuser else request.auth.tenant
+    table = TableService.get(table_id, tenant=tenant)
     TableService.delete(table)
     return {"detail": "Table deleted"}

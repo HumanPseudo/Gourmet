@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block head_title %}Superadmin | Gourmet{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div>
+    <p class="g-eyebrow">Plataforma</p>
+    <h1>Superadmin</h1>
+    <p class="g-muted">Acceso completo a tenants, módulos y Django admin.</p>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <a href="{% url 'admin:index' %}" class="g-btn g-btn-secondary g-btn-sm">Django Admin</a>
+  </div>
+</div>
+
+<div class="g-panel">
+  <div class="g-panel-header"><h3 style="font-size:1.35rem;">Tenants</h3></div>
+  <div style="padding:8px 24px 20px;">
+    <table class="g-table" style="border:none;">
+      <thead><tr><th>Nombre</th><th>Slug</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for tenant in tenants %}
+        <tr>
+          <td>{{ tenant.name }}</td>
+          <td><code>{{ tenant.slug }}</code></td>
+          <td>{% if tenant.is_active %}Activo{% else %}Inactivo{% endif %}</td>
+          <td style="text-align:right;display:flex;gap:8px;justify-content:end;">
+            <form method="post" action="{% url 'superadmin_select_tenant' tenant.id %}">{% csrf_token %}<button class="g-btn g-btn-secondary g-btn-sm" type="submit">Seleccionar</button></form>
+            <a class="g-btn g-btn-primary g-btn-sm" href="{% url 'superadmin_tenant_detail' tenant.id %}">Gestionar</a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4" class="g-muted">No hay tenants.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

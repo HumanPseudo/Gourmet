@@ -2,7 +2,7 @@ from collections import defaultdict
 from decimal import Decimal
 
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from gourmet.apps.accounts.auth import role_required
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
@@ -14,7 +14,7 @@ from .models import InventoryItem, InventoryMovement
 from .services import InventoryService
 
 
-@staff_member_required
+@role_required("admin", module="inventory")
 def inventory_list(request):
     if request.method == "POST":
         action = request.POST.get("action")
@@ -31,11 +31,12 @@ def inventory_list(request):
                     stock,
                     min_stock,
                     Decimal(cost) if cost else None,
+                    tenant=tenant,
                 )
                 log_audit(request, "inventory.create", name)
                 messages.success(request, f"Insumo '{name}' creado")
         elif action == "edit":
-            item = get_object_or_404(InventoryItem, pk=request.POST["item_id"])
+            item = get_object_or_404(InventoryItem, pk=request.POST["item_id"], tenant=tenant) if tenant else get_object_or_404(InventoryItem, pk=request.POST["item_id"])
             item.name = request.POST["name"].strip()
             item.unit = request.POST.get("unit", "unit")
             item.min_stock = Decimal(request.POST.get("min_stock", "0"))
@@ -45,8 +46,9 @@ def inventory_list(request):
             messages.success(request, f"Insumo '{item.name}' actualizado")
         return HttpResponseRedirect(request.path)
 
-    items = InventoryItem.objects.all().order_by("name")
-    low_stock = InventoryService.low_stock_items()
+    tenant = getattr(request, "tenant", None)
+    items = InventoryItem.objects.filter(tenant=tenant).order_by("name") if tenant else InventoryItem.objects.all().order_by("name")
+    low_stock = InventoryService.low_stock_items(tenant=tenant)
     total_value = sum((i.stock * i.cost_price) for i in items if i.cost_price)
     return render(
         request,
@@ -55,10 +57,11 @@ def inventory_list(request):
     )
 
 
-@staff_member_required
+@role_required("admin", module="inventory")
 @require_POST
 def inventory_adjust(request, item_id):
-    item = get_object_or_404(InventoryItem, pk=item_id)
+    tenant = getattr(request, "tenant", None)
+    item = get_object_or_404(InventoryItem, pk=item_id, tenant=tenant) if tenant else get_object_or_404(InventoryItem, pk=item_id)
     qty = Decimal(request.POST["quantity"])
     ref = request.POST.get("reference", "")
     if qty > 0:
@@ -93,10 +96,11 @@ def inventory_adjust(request, item_id):
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/pos/inventory/"))
 
 
-@staff_member_required
+@role_required("admin", module="inventory")
 @require_POST
 def inventory_delete(request, item_id):
-    item = get_object_or_404(InventoryItem, pk=item_id)
+    tenant = getattr(request, "tenant", None)
+    item = get_object_or_404(InventoryItem, pk=item_id, tenant=tenant) if tenant else get_object_or_404(InventoryItem, pk=item_id)
     name = item.name
     item.delete()
     log_audit(request, "inventory.delete", name)
@@ -104,10 +108,11 @@ def inventory_delete(request, item_id):
     return HttpResponseRedirect("/pos/inventory/")
 
 
-@staff_member_required
+@role_required("admin", module="inventory")
 def movement_list(request):
     item_id = request.GET.get("item_id") or None
-    movements = InventoryService.list_movements(item_id=item_id)
+    tenant = getattr(request, "tenant", None)
+    movements = InventoryService.list_movements(item_id=item_id, tenant=tenant)
     return render(
         request,
         "pos/inventory/movements.html",
@@ -115,21 +120,25 @@ def movement_list(request):
     )
 
 
-@staff_member_required
+@role_required("admin", module="inventory")
 def recipe_list(request):
     return render(
         request,
         "pos/inventory/recipes.html",
-        {"recipes": InventoryService.list_recipes()},
+        {"recipes": InventoryService.list_recipes(tenant=getattr(request, "tenant", None))},
     )
 
 
-@staff_member_required
+@role_required("admin", module="inventory")
 def used_today(request):
     today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    movements = InventoryMovement.objects.filter(
+    tenant = getattr(request, "tenant", None)
+    mv = InventoryMovement.objects.filter(
         created_at__gte=today_start, type=InventoryMovement.Type.OUT,
-    ).select_related("item").order_by("item__name", "-created_at")
+    )
+    if tenant:
+        mv = mv.filter(item__tenant=tenant)
+    movements = mv.select_related("item").order_by("item__name", "-created_at")
 
     summary = defaultdict(lambda: Decimal("0.000"))
     total_cost = Decimal("0")
