@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="es" class="g-dark">
+<html lang="es"><script>(function(){try{var t=localStorage.getItem("gourmet-theme")||"dark";document.documentElement.setAttribute("data-theme",t);document.documentElement.classList.toggle("g-dark",t==="dark");document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute("data-theme","dark");document.documentElement.classList.add("g-dark");}})();</script>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -12,32 +12,33 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="{% static 'bundles/main.css' %}" />
+    <script src="{% static 'theme.js' %}"></script>
     <style>
-      body { margin: 0; background: var(--color-lacquer); color: var(--color-lacquer-text); font-family: var(--font-body); }
+      body { margin: 0; background: var(--g-bg); color: var(--g-text); font-family: var(--font-body); }
       .pos-shell { min-height: 100vh; }
-      .pos-header { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:14px 24px; border-bottom:1px solid var(--color-lacquer-line); background: rgba(20,18,16,.96); position:sticky; top:0; z-index:50; }
-      .pos-brand { font-family: var(--font-display); font-size:1.5rem; letter-spacing:.08em; text-transform:uppercase; color:var(--color-lacquer-text); text-decoration:none; }
+      .pos-header { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:14px 24px; border-bottom:1px solid var(--g-line); background: color-mix(in srgb, var(--g-bg) 94%, transparent); backdrop-filter: blur(8px); position:sticky; top:0; z-index:50; }
+      .pos-brand { font-family: var(--font-display); font-size:1.5rem; letter-spacing:.08em; text-transform:uppercase; color:var(--g-text); text-decoration:none; }
       .pos-nav { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
-      .pos-nav a, a.p-nav { color: var(--color-lacquer-muted); text-decoration:none; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
-      .pos-nav a:hover, a.p-nav:hover { color: var(--color-lacquer-text); }
+      .pos-nav a, a.p-nav { color: var(--g-muted); text-decoration:none; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
+      .pos-nav a:hover, a.p-nav:hover { color: var(--g-text); }
       .pos-main { display:flex; gap:24px; padding:24px; align-items:flex-start; }
       .pos-catalog { flex:1; min-width:0; }
       .pos-side { width:440px; min-width:360px; flex-shrink:0; }
-      .p-btn { background: var(--color-lacquer-raised); color: var(--color-lacquer-text); border:1px solid var(--color-lacquer-line); border-radius:2px; padding:9px 14px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
-      .p-btn:hover:not(:disabled) { border-color: var(--color-brass-soft); color:#fff; opacity:1; }
+      .p-btn { background: var(--g-surface-alt); color: var(--g-text); border:1px solid var(--g-line); border-radius:2px; padding:9px 14px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
+      .p-btn:hover:not(:disabled) { border-color: var(--g-accent-soft); color:var(--g-text); opacity:1; }
       .p-btn:disabled { opacity:.45; cursor:not-allowed; }
-      .p-btn-primary { background: var(--color-brass-soft); color:#141210; border-color:var(--color-brass-soft); }
-      .p-btn-primary:hover:not(:disabled) { background:#c9a577; }
-      .p-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:rgba(176,141,99,.14); color:var(--color-brass-soft); }
-      .p-input { width:100%; padding:11px 12px; border:1px solid var(--color-lacquer-line); border-radius:2px; background:#191614; color:var(--color-lacquer-text); font:inherit; font-size:14px; }
-      .p-input:focus { outline:none; border-color:var(--color-brass-soft); box-shadow:0 0 0 3px rgba(176,141,99,.12); }
-      .p-card { background: var(--color-lacquer-surface); border:1px solid var(--color-lacquer-line); border-radius:4px; }
-      .p-prod { background: var(--color-lacquer-surface); border:1px solid var(--color-lacquer-line); border-radius:4px; padding:14px; cursor:pointer; text-align:left; color:var(--color-lacquer-text); transition:border-color .2s, background .2s; }
-      .p-prod:hover { border-color: var(--color-brass-soft); background: var(--color-lacquer-raised); }
+      .p-btn-primary { background: var(--g-accent); color:var(--g-bg); border-color:var(--g-accent); }
+      .p-btn-primary:hover:not(:disabled) { filter:brightness(1.05); }
+      .p-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:var(--g-accent-wash); color:var(--g-accent); }
+      .p-input { width:100%; padding:11px 12px; border:1px solid var(--g-line); border-radius:2px; background:var(--g-surface-alt); color:var(--g-text); font:inherit; font-size:14px; }
+      .p-input:focus { outline:none; border-color:var(--g-accent-soft); box-shadow:0 0 0 3px rgba(138,106,67,.12); }
+      .p-card { background: var(--g-surface); border:1px solid var(--g-line); border-radius:4px; }
+      .p-prod { background: var(--g-surface); border:1px solid var(--g-line); border-radius:4px; padding:14px; cursor:pointer; text-align:left; color:var(--g-text); transition:border-color .2s, background .2s; }
+      .p-prod:hover { border-color: var(--g-accent-soft); background: var(--g-surface-alt); }
       .p-prod.out-of-stock { opacity:.45; }
-      .p-modal { background: rgba(20,18,16,.62); }
-      .p-modal-box { background: var(--color-lacquer-surface); border:1px solid var(--color-lacquer-line); border-radius:4px; box-shadow:0 24px 60px rgba(0,0,0,.45); }
-      .p-modal-head { padding:16px 20px; border-bottom:1px solid var(--color-lacquer-line); background:var(--color-lacquer-surface); display:flex; justify-content:space-between; align-items:center; gap:12px; }
+      .p-modal { background: rgba(20,18,16,.45); }
+      .p-modal-box { background: var(--g-surface); border:1px solid var(--g-line); border-radius:4px; box-shadow:0 24px 60px rgba(0,0,0,.25); }
+      .p-modal-head { padding:16px 20px; border-bottom:1px solid var(--g-line); background:var(--g-surface); display:flex; justify-content:space-between; align-items:center; gap:12px; }
       .p-scroll { scrollbar-width: thin; scrollbar-color: #5a524a transparent; }
       .p-scroll::-webkit-scrollbar { width:8px; height:8px; }
       .p-scroll::-webkit-scrollbar-thumb { background:#5a524a; border-radius:4px; }
@@ -61,6 +62,7 @@
         {% endif %}
       </nav>
       <div style="margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" id="theme-toggle" class="p-btn" onclick="window.gourmetTheme && window.gourmetTheme.toggle()">Tema oscuro</button>
         <button type="button" class="p-btn" data-modal-open="floor-modal" @click="refreshFloor()">Mesa: <span x-text="currentTableCode"></span></button>
         <span class="p-chip" x-show="targetOrder" x-cloak x-text="'Cuenta #' + (targetOrder ? targetOrder.short : '')"></span>
         <button type="button" class="p-btn" data-modal-open="serve-modal" @click="refreshServe()">Para entregar</button>
@@ -73,9 +75,9 @@
 
     <div class="pos-main">
       <main class="pos-catalog">
-        <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--color-lacquer-line);">
+        <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--g-line);">
           <div>
-            <p style="font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-lacquer-muted);margin:0 0 8px;">Terminal</p>
+            <p style="font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--g-muted);margin:0 0 8px;">Terminal</p>
             <h1 style="font-family:var(--font-display);font-size:2rem;font-weight:500;margin:0;line-height:1.1;">Punto de venta</h1>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
@@ -87,9 +89,9 @@
         <input type="search" class="p-input" placeholder="Buscar producto..." x-model="search" style="margin-bottom:14px;" />
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
-          <button type="button" class="p-btn" :style="activeCat === '' ? 'background:var(--color-brass-soft);color:#141210;border-color:var(--color-brass-soft);' : ''" @click="activeCat = ''">Todas</button>
+          <button type="button" class="p-btn" :style="activeCat === '' ? 'background:var(--g-accent-soft);color:#141210;border-color:var(--g-accent-soft);' : ''" @click="activeCat = ''">Todas</button>
           <template x-for="c in categories" :key="c.id">
-            <button type="button" class="p-btn" :style="activeCat === c.id ? 'background:var(--color-brass-soft);color:#141210;border-color:var(--color-brass-soft);' : ''" @click="activeCat = c.id" x-text="c.name"></button>
+            <button type="button" class="p-btn" :style="activeCat === c.id ? 'background:var(--g-accent-soft);color:#141210;border-color:var(--g-accent-soft);' : ''" @click="activeCat = c.id" x-text="c.name"></button>
           </template>
         </div>
 
@@ -97,35 +99,35 @@
           <template x-for="p in filteredProducts" :key="p.id">
             <button type="button" class="p-prod" :class="stockClass(p.id)" @click="addItem(p)">
               <div style="font-size:13px;font-weight:600;line-height:1.35;margin-bottom:10px;" x-text="p.name"></div>
-              <div style="font-family:var(--font-display);font-size:1.35rem;color:var(--color-brass-soft);line-height:1;" x-text="_formatPeso(p.price)"></div>
-              <div x-show="p.has_options" style="font-size:10px;color:var(--color-lacquer-muted);margin-top:8px;letter-spacing:.04em;text-transform:uppercase;">Con opciones</div>
+              <div style="font-family:var(--font-display);font-size:1.35rem;color:var(--g-accent-soft);line-height:1;" x-text="_formatPeso(p.price)"></div>
+              <div x-show="p.has_options" style="font-size:10px;color:var(--g-muted);margin-top:8px;letter-spacing:.04em;text-transform:uppercase;">Con opciones</div>
             </button>
           </template>
-          <p x-show="!filteredProducts.length" style="grid-column:1/-1;text-align:center;color:var(--color-lacquer-muted);padding:32px;">No hay productos que coincidan.</p>
+          <p x-show="!filteredProducts.length" style="grid-column:1/-1;text-align:center;color:var(--g-muted);padding:32px;">No hay productos que coincidan.</p>
         </div>
       </main>
 
       <aside class="pos-side">
         <section class="p-card" style="padding:18px;margin-bottom:16px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--color-lacquer-line);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--g-line);">
             <div>
-              <p style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--color-lacquer-muted);margin:0 0 4px;">Carrito</p>
+              <p style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--g-muted);margin:0 0 4px;">Carrito</p>
               <strong style="font-size:14px;font-weight:500;" x-text="cart.length + ' item(s)'"></strong>
             </div>
-            <span style="font-size:12px;color:var(--color-lacquer-muted);" x-text="currentTableCode"></span>
+            <span style="font-size:12px;color:var(--g-muted);" x-text="currentTableCode"></span>
           </div>
 
-          <label style="display:block;font-size:11px;color:var(--color-lacquer-muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;">Cliente (opcional)</label>
+          <label style="display:block;font-size:11px;color:var(--g-muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;">Cliente (opcional)</label>
           <input type="text" class="p-input" placeholder="Nombre del cliente" x-model="customerName" style="margin-bottom:14px;" />
 
-          <div x-show="!cart.length" style="text-align:center;color:var(--color-lacquer-muted);font-size:13px;padding:20px 0;border:1px dashed var(--color-lacquer-line);">Selecciona productos para comenzar</div>
+          <div x-show="!cart.length" style="text-align:center;color:var(--g-muted);font-size:13px;padding:20px 0;border:1px dashed var(--g-line);">Selecciona productos para comenzar</div>
 
           <div class="p-scroll" x-show="cart.length" style="max-height:26vh;overflow-y:auto;">
             <template x-for="(i, idx) in cart" :key="i.line_key">
-              <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--color-lacquer-line);">
+              <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--g-line);">
                 <div style="flex:1;min-width:0;">
                   <div style="font-size:13px;font-weight:600;" x-text="i.name"></div>
-                  <div style="font-size:12px;color:var(--color-lacquer-muted);" x-text="_formatPeso(i.price) + ' c/u'"></div>
+                  <div style="font-size:12px;color:var(--g-muted);" x-text="_formatPeso(i.price) + ' c/u'"></div>
                 </div>
                 <div style="display:flex;align-items:center;gap:4px;">
                   <button type="button" class="p-btn" style="padding:4px 9px;" @click="changeQty(idx, -1)">−</button>
@@ -138,17 +140,17 @@
           </div>
 
           <div x-show="cart.length" style="margin-top:14px;">
-            <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--color-lacquer-muted);margin-bottom:4px;"><span>Subtotal</span><span x-text="_formatPeso(subtotal)"></span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--g-muted);margin-bottom:4px;"><span>Subtotal</span><span x-text="_formatPeso(subtotal)"></span></div>
             <template x-for="(amount, label) in taxBreakdown" :key="label">
-              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--color-lacquer-muted);margin-bottom:4px;"><span x-text="label"></span><span x-text="_formatPeso(amount)"></span></div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--g-muted);margin-bottom:4px;"><span x-text="label"></span><span x-text="_formatPeso(amount)"></span></div>
             </template>
-            <div style="display:flex;justify-content:space-between;font-size:1.35rem;font-family:var(--font-display);margin-top:10px;padding-top:10px;border-top:1px solid var(--color-lacquer-line);">
-              <span>Total</span><span style="color:var(--color-brass-soft);" x-text="_formatPeso(total)"></span>
+            <div style="display:flex;justify-content:space-between;font-size:1.35rem;font-family:var(--font-display);margin-top:10px;padding-top:10px;border-top:1px solid var(--g-line);">
+              <span>Total</span><span style="color:var(--g-accent-soft);" x-text="_formatPeso(total)"></span>
             </div>
             <div x-show="createOrderError" x-text="createOrderError" style="margin-top:10px;font-size:12px;color:#d89a93;"></div>
             <button type="button" class="p-btn p-btn-primary" x-show="!billOrders.length" style="width:100%;margin-top:14px;padding:12px;" @click="createOrder()">Crear orden</button>
             <button type="button" class="p-btn p-btn-primary" x-show="billOrders.length" style="width:100%;margin-top:14px;padding:12px;" @click="addItems()">Agregar items</button>
-            <div x-show="billOrders.length" style="font-size:11px;color:var(--color-lacquer-muted);text-align:center;margin-top:8px;" x-text="targetOrder ? ('Se agregará a la cuenta #' + targetOrder.short) : 'Se creará una cuenta nueva'"></div>
+            <div x-show="billOrders.length" style="font-size:11px;color:var(--g-muted);text-align:center;margin-top:8px;" x-text="targetOrder ? ('Se agregará a la cuenta #' + targetOrder.short) : 'Se creará una cuenta nueva'"></div>
           </div>
         </section>
 
@@ -163,7 +165,7 @@
           <button type="button" class="p-btn" style="padding:6px 10px;" data-modal-close>Cerrar</button>
         </div>
         <div class="p-scroll" style="padding:20px;overflow:auto;">
-          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--color-lacquer-muted);margin-bottom:16px;">
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--g-muted);margin-bottom:16px;">
             <span>Libre</span><span>Ocupada</span><span>Reservada</span><span>Limpieza / fuera de servicio</span>
           </div>
           <template x-if="floorLayout">
@@ -176,7 +178,7 @@
               </template>
             </div>
           </template>
-          <h4 style="margin:20px 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-lacquer-muted);">Otras mesas</h4>
+          <h4 style="margin:20px 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--g-muted);">Otras mesas</h4>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <template x-for="t in floorUnplaced" :key="t.table_id">
               <button type="button" class="p-btn" :style="floorButtonStyle(t)" @click="selectTable(t)">
@@ -184,11 +186,11 @@
                 <span x-show="t.order_count > 1" x-text="' (' + t.order_count + ')' "></span>
               </button>
             </template>
-            <span x-show="!floorUnplaced.length" style="color:var(--color-lacquer-muted);font-size:13px;">No hay mesas adicionales.</span>
+            <span x-show="!floorUnplaced.length" style="color:var(--g-muted);font-size:13px;">No hay mesas adicionales.</span>
           </div>
           <template x-if="noTableOrders.length">
             <div style="margin-top:20px;">
-              <h4 style="margin:0 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-lacquer-muted);">Órdenes sin mesa</h4>
+              <h4 style="margin:0 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--g-muted);">Órdenes sin mesa</h4>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <template x-for="o in noTableOrders" :key="o.order_id">
                   <button type="button" class="p-btn" @click="selectNoTableOrder(o)">
@@ -214,20 +216,20 @@
         <div class="p-scroll" style="padding:20px;overflow-y:auto;">
           <p x-show="serveError" x-text="serveError" style="color:#d89a93;font-size:13px;"></p>
           <template x-for="si in serveItems" :key="si.id">
-            <div style="border:1px solid var(--color-lacquer-line);border-left:3px solid var(--color-success);border-radius:4px;padding:14px;margin-bottom:10px;background:#191614;">
+            <div style="border:1px solid var(--g-line);border-left:3px solid var(--color-success);border-radius:4px;padding:14px;margin-bottom:10px;background:#191614;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
                 <strong style="font-family:var(--font-display);font-size:1.2rem;font-weight:500;" x-text="si.table_code"></strong>
-                <span class="p-chip" :style="'background:rgba(176,141,99,.14);color:var(--color-brass-soft);'" x-text="statusLabel(si.status)"></span>
+                <span class="p-chip" :style="'background:rgba(176,141,99,.14);color:var(--g-accent-soft);'" x-text="statusLabel(si.status)"></span>
               </div>
               <div style="font-weight:600;font-size:14px;" x-text="si.quantity + '× ' + si.product_name"></div>
-              <div x-show="si.options_label" x-text="si.options_label" style="font-size:12px;color:var(--color-lacquer-muted);margin-top:3px;"></div>
+              <div x-show="si.options_label" x-text="si.options_label" style="font-size:12px;color:var(--g-muted);margin-top:3px;"></div>
               <div style="display:flex;gap:8px;margin-top:12px;">
                 <button type="button" class="p-btn p-btn-primary" style="flex:1;" @click="serveItem(si)">Entregar</button>
                 <button type="button" class="p-btn" style="color:#d89a93;" @click="cancelServeItem(si)">Cancelar</button>
               </div>
             </div>
           </template>
-          <p x-show="!serveItems.length && !serveError" style="text-align:center;color:var(--color-lacquer-muted);padding:24px;">Nada pendiente por entregar.</p>
+          <p x-show="!serveItems.length && !serveError" style="text-align:center;color:var(--g-muted);padding:24px;">Nada pendiente por entregar.</p>
         </div>
       </div>
     </div>
