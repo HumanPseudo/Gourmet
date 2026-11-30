@@ -6,7 +6,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("accounts", "0005_tenant_multitenant"),
-        ("jukebox", "0001_initial"),
+        ("jukebox", "0004_remove_jukeboxqueueitem_jukebox_jukeb_statu_1f8e81_idx"),
     ]
 
     operations = [

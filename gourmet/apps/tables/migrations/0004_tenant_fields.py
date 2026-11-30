@@ -6,7 +6,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("accounts", "0005_tenant_multitenant"),
-        ("tables", "0006_tablelayout_tablelayoutitem"),
+        ("tables", "0003_table_assigned_waiter"),
     ]
 
     operations = [

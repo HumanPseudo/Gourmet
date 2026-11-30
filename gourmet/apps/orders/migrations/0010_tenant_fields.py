@@ -6,7 +6,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("accounts", "0005_tenant_multitenant"),
-        ("orders", "0010_billsplit_billsplititem"),
+        ("orders", "0009_orderitem_selected_options"),
     ]
 
     operations = [
