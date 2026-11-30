@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand
 
 
 class Command(BaseCommand):
-    help = "Creates or updates a superuser from environment variables"
+    help = "Creates or updates a platform superuser from environment variables"
 
     def handle(self, *args, **options):
         User = get_user_model()
@@ -21,6 +21,7 @@ class Command(BaseCommand):
             user.is_staff = True
             user.is_superuser = True
             user.name = name
+            user.tenant = None
             user.save()
             self.stdout.write(self.style.SUCCESS(f"Superuser updated: {email}"))
         else:
@@ -28,5 +29,6 @@ class Command(BaseCommand):
                 email=email,
                 password=password,
                 name=name,
+                tenant=None,
             )
             self.stdout.write(self.style.SUCCESS(f"Superuser created: {email}"))

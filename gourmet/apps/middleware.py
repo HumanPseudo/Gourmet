@@ -13,3 +13,35 @@ class RequestIDMiddleware:
         response = self.get_response(request)
         response["X-Request-ID"] = request_id
         return response
+
+
+class TenantMiddleware:
+    """Resolve current tenant for authenticated users and superadmin selection."""
+
+    SESSION_KEY = "active_tenant_id"
+    HEADER = "HTTP_X_TENANT_SLUG"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        request.tenant = None
+        user = getattr(request, "user", None)
+        from gourmet.apps.accounts.models import Tenant
+
+        if user is not None and user.is_authenticated:
+            if user.is_superuser:
+                slug = request.headers.get("X-Tenant-Slug") or request.GET.get(
+                    "tenant"
+                )
+                tenant_id = request.session.get(self.SESSION_KEY)
+                qs = Tenant.objects.filter(is_active=True)
+                if slug:
+                    request.tenant = qs.filter(slug=slug).first()
+                    if request.tenant:
+                        request.session[self.SESSION_KEY] = str(request.tenant.id)
+                elif tenant_id:
+                    request.tenant = qs.filter(id=tenant_id).first()
+            else:
+                request.tenant = getattr(user, "tenant", None)
+        return self.get_response(request)

@@ -16,6 +16,12 @@ from .services import JukeboxService
 
 router = Router(tags=["Jukebox"], auth=TokenAuth())
 
+def _tenant(request):
+    u=getattr(request,"auth",None)
+    if u and getattr(u,"is_superuser",False): return None
+    return getattr(u,"tenant",None) or getattr(request,"tenant",None)
+
+
 
 # ── Pear Proxy Endpoints ───────────────────────────────────────────────
 
@@ -70,7 +76,7 @@ def search(
     "/queue", response=list[QueueItemOut], summary="List custom queue"
 )
 def list_custom_queue(request: HttpRequest) -> Any:
-    return JukeboxService.ordered_queue_items()
+    return JukeboxService.ordered_queue_items(tenant=_tenant(request))
 
 
 @router.post(
@@ -81,8 +87,8 @@ def list_custom_queue(request: HttpRequest) -> Any:
 def add_to_custom_queue(
     request: HttpRequest, payload: QueueItemIn
 ) -> tuple[int, QueueItemOut]:
-    item = JukeboxService.create_queue_item(payload)
-    JukeboxService.best_effort_sync_queue_to_player()
+    item = JukeboxService.create_queue_item(payload, tenant=_tenant(request))
+    JukeboxService.best_effort_sync_queue_to_player(tenant=_tenant(request))
     return 201, QueueItemOut.model_validate(item)
 
 
@@ -95,14 +101,14 @@ def add_to_custom_queue_and_play(
     request: HttpRequest, payload: QueueItemIn
 ) -> tuple[int, QueueItemOut] | tuple[int, dict[str, str]]:
     item = JukeboxService.create_queue_item(
-        payload, status=JukeboxQueueItem.STATUS_PLAYING
+        payload, status=JukeboxQueueItem.STATUS_PLAYING, tenant=_tenant(request)
     )
-    JukeboxService.promote_queue_item(item.id)
-    index = JukeboxService.queue_index_for_item(item.id)
+    JukeboxService.promote_queue_item(item.id, tenant=_tenant(request))
+    index = JukeboxService.queue_index_for_item(item.id, tenant=_tenant(request))
     if index is None:
         return 503, {"detail": "Item not found in synced queue"}
 
-    status, data = JukeboxService.sync_and_play_queue_index(index)
+    status, data = JukeboxService.sync_and_play_queue_index(index, tenant=_tenant(request))
     if status != 204:
         return status, data  # type: ignore[return-value]
     return 201, QueueItemOut.model_validate(item)
@@ -114,7 +120,7 @@ def add_to_custom_queue_and_play(
     summary="Sync local queue to player",
 )
 def sync_custom_queue(request: HttpRequest) -> tuple[int, Any]:
-    return JukeboxService.sync_queue_to_player()
+    return JukeboxService.sync_queue_to_player(tenant=_tenant(request))
 
 
 @router.post(
@@ -139,8 +145,8 @@ def reconcile_custom_queue(
 def clear_custom_queue(
     request: HttpRequest,
 ) -> tuple[int, MessageOut]:
-    JukeboxService.clear_queue()
-    JukeboxService.best_effort_sync_queue_to_player()
+    JukeboxService.clear_queue(tenant=_tenant(request))
+    JukeboxService.best_effort_sync_queue_to_player(tenant=_tenant(request))
     return 200, MessageOut(detail="Queue cleared")
 
 
@@ -152,8 +158,8 @@ def clear_custom_queue(
 def remove_from_custom_queue(
     request: HttpRequest, item_id: UUID
 ) -> tuple[int, MessageOut]:
-    JukeboxService.remove_queue_item(item_id)
-    JukeboxService.best_effort_sync_queue_to_player()
+    JukeboxService.remove_queue_item(item_id, tenant=_tenant(request))
+    JukeboxService.best_effort_sync_queue_to_player(tenant=_tenant(request))
     return 200, MessageOut(detail="Item removed from queue")
 
 
@@ -165,13 +171,16 @@ def remove_from_custom_queue(
 def push_to_pear(
     request: HttpRequest, item_id: UUID
 ) -> tuple[int, dict[str, str] | None]:
-    item = get_object_or_404(JukeboxQueueItem, id=item_id)
-    JukeboxService.promote_queue_item(item.id)
-    status, data = JukeboxService.sync_queue_to_player()
+    qs=JukeboxQueueItem.objects.all()
+    tenant=_tenant(request)
+    if tenant: qs=qs.filter(tenant=tenant)
+    item = get_object_or_404(qs, id=item_id)
+    JukeboxService.promote_queue_item(item.id, tenant=_tenant(request))
+    status, data = JukeboxService.sync_queue_to_player(tenant=_tenant(request))
     if status != 204:
         return status, data
 
-    index = JukeboxService.queue_index_for_item(item.id)
+    index = JukeboxService.queue_index_for_item(item.id, tenant=_tenant(request))
     if index is None:
         return 503, {"detail": "Item not found in synced queue"}
     return JukeboxService.play_queue_index(index)

@@ -23,6 +23,14 @@ class Table(models.Model):
         default=uuid.uuid4,
         editable=False,
     )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="tables",
+        db_index=True,
+    )
     is_active: models.BooleanField[bool, bool] = models.BooleanField(
         default=True,
         verbose_name="Active",
@@ -31,7 +39,6 @@ class Table(models.Model):
 
     code: models.CharField[str, str] = models.CharField(
         max_length=30,
-        unique=True,
         verbose_name="Table code",
     )
 
@@ -71,6 +78,11 @@ class Table(models.Model):
         verbose_name = "Table"
         verbose_name_plural = "Tables"
         ordering = ["code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "code"], name="tables_table_tenant_code_uniq"
+            )
+        ]
 
     def __str__(self) -> str:
         return self.code
@@ -83,6 +95,14 @@ class TableLayout(models.Model):
         primary_key=True,
         default=uuid.uuid4,
         editable=False,
+    )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="table_layouts",
+        db_index=True,
     )
 
     name: models.CharField[str, str] = models.CharField(

@@ -72,8 +72,16 @@ class Category(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="categories",
+        db_index=True,
+    )
     name: models.CharField[str, str] = models.CharField(
-        max_length=100, unique=True, verbose_name="Name"
+        max_length=100, verbose_name="Name"
     )
     description: models.TextField[str | None, str | None] = models.TextField(
         blank=True, null=True, verbose_name="Description"
@@ -91,6 +99,11 @@ class Category(models.Model):
         verbose_name = "Category"
         verbose_name_plural = "Categories"
         ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "name"], name="menu_category_tenant_name_uniq"
+            )
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -102,11 +115,19 @@ class ProductTag(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="product_tags",
+        db_index=True,
+    )
     name: models.CharField[str, str] = models.CharField(
-        max_length=50, unique=True, verbose_name="Name"
+        max_length=50, verbose_name="Name"
     )
     slug: models.SlugField[str, str] = models.SlugField(
-        max_length=50, unique=True, verbose_name="Slug"
+        max_length=50, verbose_name="Slug"
     )
     description: models.TextField[str | None, str | None] = models.TextField(
         blank=True, verbose_name="Description"
@@ -136,6 +157,14 @@ class ProductTag(models.Model):
         verbose_name = "Product Tag"
         verbose_name_plural = "Product Tags"
         ordering = ["sort_order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "name"], name="menu_producttag_tenant_name_uniq"
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "slug"], name="menu_producttag_tenant_slug_uniq"
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -155,6 +184,14 @@ class Product(models.Model):
 
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
+    )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="products",
+        db_index=True,
     )
     category: models.ForeignKey[Category, Category] = models.ForeignKey(
         Category,
@@ -248,8 +285,16 @@ class OptionGroup(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="option_groups",
+        db_index=True,
+    )
     name: models.CharField[str, str] = models.CharField(
-        max_length=150, unique=True, verbose_name="Name"
+        max_length=150, verbose_name="Name"
     )
     description: models.TextField[str | None, str | None] = models.TextField(
         blank=True, verbose_name="Description"
@@ -276,6 +321,11 @@ class OptionGroup(models.Model):
         verbose_name = "Option Group"
         verbose_name_plural = "Option Groups"
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "name"], name="menu_optiongroup_tenant_name_uniq"
+            )
+        ]
 
     def __str__(self) -> str:
         return self.name

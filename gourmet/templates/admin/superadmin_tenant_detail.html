@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block head_title %}{{ tenant.name }} | Superadmin{% endblock %}
+{% block content %}
+<div style="margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <p class="g-eyebrow">Superadmin / Tenant</p>
+  <h1>{{ tenant.name }}</h1>
+  <p class="g-muted"><code>{{ tenant.slug }}</code> · {% if tenant.is_active %}Activo{% else %}Inactivo{% endif %}</p>
+  <div style="display:flex;gap:8px;margin-top:12px;">
+    <a href="{% url 'superadmin_dashboard' %}" class="g-btn g-btn-secondary g-btn-sm">Volver</a>
+    <a href="{% url 'admin:index' %}" class="g-btn g-btn-secondary g-btn-sm">Django Admin</a>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;">
+  <section class="g-panel">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Módulos</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <table class="g-table" style="border:none;">
+        <thead><tr><th>Módulo</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        {% for m in modules %}
+          <tr>
+            <td>{{ m.get_module_display|default:m.module }}</td>
+            <td>{% if m.enabled %}<span style="color:green;">Activo</span>{% else %}<span style="color:#999;">Inactivo</span>{% endif %}</td>
+            <td style="text-align:right;">
+              <form method="post" action="{% url 'superadmin_toggle_module' tenant.id m.module %}">{% csrf_token %}
+                <button class="g-btn g-btn-secondary g-btn-sm" type="submit">{% if m.enabled %}Desactivar{% else %}Activar{% endif %}</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3" class="g-muted">Sin módulos.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="g-panel">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Usuarios del tenant</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <table class="g-table" style="border:none;">
+        <thead><tr><th>Email</th><th>Rol</th><th>Staff</th></tr></thead>
+        <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.email }}</td>
+            <td>{{ u.role.name|default:"-" }}</td>
+            <td>{% if u.is_staff %}Sí{% else %}No{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3" class="g-muted">Sin usuarios.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

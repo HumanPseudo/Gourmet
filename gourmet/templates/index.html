@@ -58,10 +58,21 @@
           </a>
         {% endif %}
         {% if user.is_superuser %}
+          <a href="{% url 'superadmin_dashboard' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Plataforma</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Superadmin</div>
+            <div class="g-muted" style="font-size:14px;">Tenants, módulos y acceso completo.</div>
+          </a>
           <a href="{% url 'admin:index' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
             <div class="g-label">Sistema</div>
-            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Admin</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Django Admin</div>
             <div class="g-muted" style="font-size:14px;">Administración avanzada de Django.</div>
+          </a>
+        {% elif user.is_tenant_admin %}
+          <a href="{% url 'tenant_admin_dashboard' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Tenant</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Admin Tenant</div>
+            <div class="g-muted" style="font-size:14px;">Configuración y usuarios de tu tenant.</div>
           </a>
         {% endif %}
       {% endif %}

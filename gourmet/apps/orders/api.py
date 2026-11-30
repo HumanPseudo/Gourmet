@@ -30,15 +30,25 @@ from .services import OrderService
 router = Router(tags=["Orders"], auth=TokenAuth())
 
 
+def _tenant(request: HttpRequest):
+    user = getattr(request, "auth", None)
+    if user and getattr(user, "is_superuser", False):
+        return None
+    return getattr(user, "tenant", None) or getattr(request, "tenant", None)
+
+
+
 @router.get("", response=list[OrderOut], summary="List orders")
 @paginate
 def list_orders(request: HttpRequest, status: str | None = None) -> Any:
-    return OrderService.list_orders(status=status)
+    tenant = None if request.auth.is_superuser else request.auth.tenant
+    return OrderService.list_orders(status=status, tenant=tenant)
 
 
 @router.get("/active", response=list[OrderOut], summary="List active orders")
 def list_active_orders(request: HttpRequest) -> Any:
-    return [OrderOut.model_validate(o) for o in OrderService.list_active()]
+    tenant = None if request.auth.is_superuser else request.auth.tenant
+    return [OrderOut.model_validate(o) for o in OrderService.list_active(tenant=tenant)]
 
 
 @router.post(
@@ -47,7 +57,8 @@ def list_active_orders(request: HttpRequest) -> Any:
     summary="Create an order",
 )
 def create_order(request: HttpRequest, payload: OrderCreateIn) -> tuple[int, OrderOut]:
-    order = OrderService.create(table_id=payload.table_id, notes=payload.notes)
+    tenant = None if request.auth.is_superuser else request.auth.tenant
+    order = OrderService.create(table_id=payload.table_id, notes=payload.notes, tenant=tenant)
     return 201, OrderOut.model_validate(order)
 
 
@@ -60,7 +71,8 @@ def create_order(request: HttpRequest, payload: OrderCreateIn) -> tuple[int, Ord
     summary="List items for kitchen display",
 )
 def kitchen_items(request: HttpRequest) -> Any:
-    items = OrderService.list_kitchen()
+    tenant = None if request.auth.is_superuser else request.auth.tenant
+    items = OrderService.list_kitchen(tenant=tenant)
     result = []
     for i in items:
         out = KitchenItemOut.model_validate(i)
@@ -75,7 +87,8 @@ def kitchen_items(request: HttpRequest) -> Any:
     summary="Get order detail",
 )
 def get_order(request: HttpRequest, order_id: UUID) -> OrderOut:
-    return OrderOut.model_validate(OrderService.get(order_id))
+    tenant = None if request.auth.is_superuser else request.auth.tenant
+    return OrderOut.model_validate(OrderService.get(order_id, tenant=tenant))
 
 
 @router.post(
@@ -92,6 +105,7 @@ def add_item(
             payload.product_id,
             payload.quantity,
             payload.notes,
+            tenant=_tenant(request),
         )
     except Exception as e:
         return 400, {"detail": str(e)}
@@ -112,6 +126,7 @@ def update_item(
         payload.quantity,
         payload.notes,
         discount_percent=payload.discount_percent,
+        tenant=_tenant(request),
     )
     return OrderItemOut.model_validate(item)
 
@@ -125,7 +140,7 @@ def update_item(
 def remove_item(
     request: HttpRequest, order_id: UUID, item_id: UUID
 ) -> tuple[int, MessageOut]:
-    OrderService.remove_item(order_id, item_id)
+    OrderService.remove_item(order_id, item_id, tenant=_tenant(request))
     return 200, MessageOut(detail="Item removed")
 
 
@@ -136,7 +151,7 @@ def remove_item(
 )
 def checkout(request: HttpRequest, order_id: UUID) -> tuple[int, Any]:
     try:
-        order = OrderService.checkout(order_id)
+        order = OrderService.checkout(order_id, tenant=_tenant(request))
     except Exception as e:
         return 400, {"detail": str(e)}
     return 200, OrderOut.model_validate(order)

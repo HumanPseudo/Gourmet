@@ -10,6 +10,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.auth import role_required
+
+
+def _tenant(request):
+    u=getattr(request,"user",None)
+    if u and u.is_authenticated and u.is_superuser:
+        return None
+    return getattr(request,"tenant",None) or getattr(u,"tenant",None)
+
 from gourmet.apps.tables.models import Table
 
 from .models import Reservation
@@ -52,7 +60,7 @@ def reservation_calendar(request):
         first_day = date(year, month, 1)
     last_day_num = calendar.monthrange(year, month)[1]
     last_day = date(year, month, last_day_num)
-    counts = ReservationService.counts_by_day(first_day, last_day)
+    counts = ReservationService.counts_by_day(first_day, last_day, tenant=_tenant(request))
 
     def _cell(day: date) -> tuple[date, int | None]:
         return (day, counts.get(day, 0)) if day.month == month else (day, None)
@@ -100,15 +108,17 @@ def reservation_list(request):
                     reserved_for=reserved_for,
                     table_id=request.POST.get("table_id") or None,
                     notes=request.POST.get("notes", "").strip(),
+                    tenant=_tenant(request),
                 )
                 messages.success(
                     request, f"Reserva creada para {r.customer_name}"
                 )
                 selected_date = timezone.localtime(reserved_for).date()
         elif action == "edit":
-            reservation = get_object_or_404(
-                Reservation, pk=request.POST.get("reservation_id")
-            )
+            tenant=_tenant(request)
+            rq=Reservation.objects.filter(pk=request.POST.get("reservation_id"))
+            if tenant: rq=rq.filter(tenant=tenant)
+            reservation = get_object_or_404(rq)
             if not reserved_for:
                 messages.error(request, "Fecha y hora inválidas")
             else:
@@ -125,8 +135,11 @@ def reservation_list(request):
                 selected_date = timezone.localtime(reserved_for).date()
         return _redirect_to_date(selected_date)
 
-    reservations = ReservationService.list_for_date(selected_date)
-    tables = Table.objects.filter(is_active=True).order_by("code")
+    reservations = ReservationService.list_for_date(selected_date, tenant=_tenant(request))
+    tq=Table.objects.filter(is_active=True)
+    tenant=_tenant(request)
+    if tenant: tq=tq.filter(tenant=tenant)
+    tables = tq.order_by("code")
     return render(
         request,
         "pos/reservations/reservation_list.html",
@@ -143,7 +156,7 @@ def reservation_list(request):
 @role_required("waiter", "admin")
 @require_POST
 def reservation_cancel(request, reservation_id):
-    reservation = ReservationService.get(reservation_id)
+    reservation = ReservationService.get(reservation_id, tenant=_tenant(request))
     ReservationService.cancel(reservation)
     messages.success(request, "Reserva cancelada")
     selected_date = timezone.localtime(reservation.reserved_for).date()

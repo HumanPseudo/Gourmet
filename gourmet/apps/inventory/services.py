@@ -13,21 +13,25 @@ from .models import InventoryItem, InventoryMovement, ProductRecipe
 
 class InventoryService:
     @staticmethod
-    def list_items() -> QuerySet[InventoryItem]:
-        return InventoryItem.objects.all()
+    def list_items(tenant=None) -> QuerySet[InventoryItem]:
+        qs = InventoryItem.objects.all()
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def get_item(item_id: UUID) -> InventoryItem:
-        return get_object_or_404(InventoryItem, pk=item_id)
+    def get_item(item_id: UUID, tenant=None) -> InventoryItem:
+        qs = InventoryItem.objects.all()
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return get_object_or_404(qs, pk=item_id)
 
     @staticmethod
     def create_item(
         name: str, unit: str, stock: Decimal, min_stock: Decimal,
-        cost_price: Decimal | None,
+        cost_price: Decimal | None, tenant=None,
     ) -> InventoryItem:
         return InventoryItem.objects.create(
             name=name, unit=unit, stock=stock, min_stock=min_stock,
-            cost_price=cost_price,
+            cost_price=cost_price, tenant=tenant,
         )
 
     @staticmethod
@@ -38,8 +42,9 @@ class InventoryService:
         stock: Decimal,
         min_stock: Decimal,
         cost_price: Decimal | None,
+        tenant=None,
     ) -> InventoryItem:
-        item = get_object_or_404(InventoryItem, pk=item_id)
+        item = InventoryService.get_item(item_id, tenant=tenant)
         item.name = name
         item.unit = unit
         item.stock = stock
@@ -49,45 +54,54 @@ class InventoryService:
         return item
 
     @staticmethod
-    def delete_item(item_id: UUID) -> None:
-        item = get_object_or_404(InventoryItem, pk=item_id)
+    def delete_item(item_id: UUID, tenant=None) -> None:
+        item = InventoryService.get_item(item_id, tenant=tenant)
         item.delete()
 
     @staticmethod
-    def low_stock_items() -> QuerySet[InventoryItem]:
-        return InventoryItem.objects.filter(stock__lte=F("min_stock"))
+    def low_stock_items(tenant=None) -> QuerySet[InventoryItem]:
+        qs = InventoryItem.objects.filter(stock__lte=F("min_stock"))
+        return qs.filter(tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def list_recipes() -> QuerySet[ProductRecipe]:
-        return ProductRecipe.objects.select_related("product", "item").all()
+    def list_recipes(tenant=None) -> QuerySet[ProductRecipe]:
+        qs = ProductRecipe.objects.select_related("product", "item").all()
+        return qs.filter(product__tenant=tenant) if tenant is not None else qs
 
     @staticmethod
-    def get_recipe(recipe_id: UUID) -> ProductRecipe:
-        return get_object_or_404(
-            ProductRecipe.objects.select_related("product", "item"),
-            pk=recipe_id,
-        )
+    def get_recipe(recipe_id: UUID, tenant=None) -> ProductRecipe:
+        qs = ProductRecipe.objects.select_related("product", "item")
+        if tenant is not None:
+            qs = qs.filter(product__tenant=tenant)
+        return get_object_or_404(qs, pk=recipe_id)
 
     @staticmethod
     def create_recipe(
-        product_id: UUID, item_id: UUID, quantity: Decimal
+        product_id: UUID, item_id: UUID, quantity: Decimal, tenant=None
     ) -> ProductRecipe:
-        product = get_object_or_404(Product, pk=product_id)
-        item = get_object_or_404(InventoryItem, pk=item_id)
+        pqs = Product.objects.all()
+        iqs = InventoryItem.objects.all()
+        if tenant is not None:
+            pqs = pqs.filter(tenant=tenant)
+            iqs = iqs.filter(tenant=tenant)
+        product = get_object_or_404(pqs, pk=product_id)
+        item = get_object_or_404(iqs, pk=item_id)
         return ProductRecipe.objects.create(
             product=product, item=item, quantity=quantity
         )
 
     @staticmethod
-    def delete_recipe(recipe_id: UUID) -> None:
-        recipe = get_object_or_404(ProductRecipe, pk=recipe_id)
+    def delete_recipe(recipe_id: UUID, tenant=None) -> None:
+        recipe = InventoryService.get_recipe(recipe_id, tenant=tenant)
         recipe.delete()
 
     @staticmethod
     def list_movements(
-        item_id: UUID | None = None,
+        item_id: UUID | None = None, tenant=None,
     ) -> QuerySet[InventoryMovement]:
         qs = InventoryMovement.objects.select_related("item").all()
+        if tenant is not None:
+            qs = qs.filter(item__tenant=tenant)
         if item_id:
             qs = qs.filter(item_id=item_id)
         return qs

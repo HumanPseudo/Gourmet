@@ -14,9 +14,15 @@ class InventoryItem(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
-    name: models.CharField[str, str] = models.CharField(
-        max_length=200, unique=True
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="inventory_items",
+        db_index=True,
     )
+    name: models.CharField[str, str] = models.CharField(max_length=200)
     unit: models.CharField[str, str] = models.CharField(
         max_length=20, verbose_name="Unit (kg, unit, liter, pack)"
     )
@@ -35,6 +41,11 @@ class InventoryItem(models.Model):
     class Meta:
         verbose_name_plural = "inventory items"
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "name"], name="inventory_item_tenant_name_uniq"
+            )
+        ]
 
     def __str__(self) -> str:
         return self.name

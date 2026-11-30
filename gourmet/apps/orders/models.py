@@ -25,6 +25,14 @@ class Order(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="orders",
+        db_index=True,
+    )
     table: models.ForeignKey[Table | None, Table | None] = models.ForeignKey(
         "tables.Table",
         on_delete=models.SET_NULL,
@@ -259,6 +267,14 @@ class BillSplitItem(models.Model):
 
 
 class DailyClose(models.Model):
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="daily_closes",
+        db_index=True,
+    )
     closed_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     closed_by: models.ForeignKey[Any, Any] = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True

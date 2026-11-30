@@ -32,6 +32,14 @@ from .models import DailyClose, Order, OrderItem
 from .services import OrderService
 
 
+def _tenant(request):
+    u=getattr(request,"user",None)
+    if u and u.is_authenticated and u.is_superuser:
+        return None
+    return getattr(request,"tenant",None) or getattr(u,"tenant",None)
+
+
+
 def _order_json(order: Order) -> dict:
     total_paid = sum((p.amount for p in order.payments.all()), Decimal("0.00"))
     items = order.items.exclude(status=OrderItem.Status.CANCELLED)
@@ -70,7 +78,7 @@ def _mins(delta: timedelta) -> int:
 def pos(request):
     from gourmet.apps.inventory.models import ProductRecipe
 
-    tables = Table.objects.filter(is_active=True).order_by("code")
+    tables = Table.objects.filter(is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})).order_by("code")
     tax_choices = Product.TaxChoices.choices
     out_of_stock = set()
     low_stock = set()
@@ -172,7 +180,7 @@ def pos_pay(request, order_id):
 def pos_add_items(request, order_id):
     data = json.loads(request.body)
     order = get_object_or_404(
-        Order.objects.prefetch_related("items"),
+        Order.objects.filter(**({"tenant": _tenant(request)} if _tenant(request) else {})).prefetch_related("items"),
         pk=order_id,
         status=Order.Status.OPEN,
     )
@@ -202,7 +210,7 @@ def pos_close(request, order_id):
 @role_required("waiter", "admin")
 def pos_order_json(request, order_id):
     order = get_object_or_404(
-        Order.objects.select_related("table").prefetch_related("items", "payments"),
+        Order.objects.filter(**({"tenant": _tenant(request)} if _tenant(request) else {})).select_related("table").prefetch_related("items", "payments"),
         pk=order_id,
     )
     return JsonResponse(_order_json(order))
@@ -236,13 +244,13 @@ def pos_set_table(request, order_id):
 def pos_floor_status(request):
     OrderService.auto_close_due_tables()
     layout = (
-        TableLayout.objects.filter(is_active=True)
+        TableLayout.objects.filter(is_active=True, **({"tenant":_tenant(request)} if _tenant(request) else {}))
         .prefetch_related("items__table")
         .first()
     )
     open_orders_by_table: dict = {}
     for o in (
-        Order.objects.filter(status=Order.Status.OPEN, table_id__isnull=False)
+        Order.objects.filter(status=Order.Status.OPEN, table_id__isnull=False, **({"tenant": _tenant(request)} if _tenant(request) else {}))
         .prefetch_related("items", "payments")
         .order_by("created_at")
     ):
@@ -285,9 +293,7 @@ def pos_floor_status(request):
             )
     unplaced = [
         _table_json(t)
-        for t in Table.objects.filter(is_active=True)
-        .exclude(pk__in=placed_ids)
-        .order_by("code")
+        for t in Table.objects.filter(is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})).exclude(pk__in=placed_ids).order_by("code")
     ]
     no_table_orders = [
         {
@@ -297,7 +303,7 @@ def pos_floor_status(request):
             "total": str(o.total),
         }
         for o in Order.objects.filter(
-            status=Order.Status.OPEN, table_id__isnull=True
+            status=Order.Status.OPEN, table_id__isnull=True, **({"tenant":_tenant(request)} if _tenant(request) else {})
         ).order_by("created_at")
     ]
     return JsonResponse(
@@ -319,13 +325,13 @@ def floor_view(request):
         return redirect("floor_view")
 
     layout = (
-        TableLayout.objects.filter(is_active=True)
+        TableLayout.objects.filter(is_active=True, **({"tenant":_tenant(request)} if _tenant(request) else {}))
         .prefetch_related("items__table__assigned_waiter")
         .first()
     )
     open_order_by_table = dict(
         Order.objects.filter(
-            status=Order.Status.OPEN, table_id__isnull=False
+            status=Order.Status.OPEN, table_id__isnull=False, **({"tenant": _tenant(request)} if _tenant(request) else {})
         ).values_list("table_id", "id")
     )
 
@@ -352,13 +358,13 @@ def floor_view(request):
 
     unplaced = [
         _row(t)
-        for t in Table.objects.filter(is_active=True)
+        for t in Table.objects.filter(is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {}))
         .exclude(pk__in=placed_ids)
         .select_related("assigned_waiter")
         .order_by("code")
     ]
 
-    waiters = User.objects.filter(role__name="waiter", is_active=True).order_by("name")
+    waiters = User.objects.filter(role__name="waiter", is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})).order_by("name")
 
     return render(
         request,
@@ -374,7 +380,7 @@ def floor_view(request):
 
 @role_required("waiter", "kitchen", "admin")
 def kitchen(request):
-    items = list(OrderService.list_kitchen())
+    items = list(OrderService.list_kitchen(tenant=_tenant(request)))
     now = datetime.now(UTC)
     pending = preparing = ready = 0
     for i in items:
@@ -415,7 +421,7 @@ def kitchen(request):
 @role_required("waiter", "kitchen", "admin")
 def order_list(request):
     orders = (
-        Order.objects.all()
+        Order.objects.filter(**({"tenant": _tenant(request)} if _tenant(request) else {}))
         .select_related("table")
         .prefetch_related("items", "payments")
     )
@@ -429,13 +435,9 @@ def order_list(request):
 def order_detail(request, order_id):
     from gourmet.apps.accounts.models import AuthToken
 
-    order = get_object_or_404(
-        Order.objects.select_related("table").prefetch_related(
-            "items__product",
-            "payments",
-        ),
-        pk=order_id,
-    )
+    oq = Order.objects.select_related("table").prefetch_related("items__product","payments")
+    if _tenant(request): oq = oq.filter(tenant=_tenant(request))
+    order = get_object_or_404(oq, pk=order_id)
     total_paid = sum(p.amount for p in order.payments.all())
     token = AuthToken.objects.filter(
         user=request.user
@@ -454,9 +456,9 @@ def order_detail(request, order_id):
 
 @role_required("waiter", "admin")
 def create_order(request):
-    tables = Table.objects.filter(is_active=True).order_by("code")
+    tables = Table.objects.filter(is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})).order_by("code")
     products = (
-        Product.objects.filter(is_available=True)
+        Product.objects.filter(is_available=True, **({"tenant":_tenant(request)} if _tenant(request) else {}))
         .select_related("category")
         .order_by("category__sort_order", "sort_order", "name")
     )
@@ -487,7 +489,7 @@ def create_order(request):
 
 @role_required("waiter", "admin")
 def add_payment(request, order_id):
-    get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+    get_object_or_404(Order.objects.filter(**({"tenant": _tenant(request)} if _tenant(request) else {})), pk=order_id, status=Order.Status.OPEN)
     if request.method == "POST":
         method = request.POST["method"]
         amount = Decimal(request.POST["amount"])
@@ -508,7 +510,7 @@ def add_payment(request, order_id):
 
 @role_required("waiter", "admin")
 def close_order(request, order_id):
-    get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+    get_object_or_404(Order.objects.filter(**({"tenant": _tenant(request)} if _tenant(request) else {})), pk=order_id, status=Order.Status.OPEN)
     if request.method == "POST":
         try:
             OrderService.close(order_id)
@@ -532,17 +534,20 @@ def dashboard(request):
             orders = Order.objects.filter(
                 created_at__range=(d, h),
                 status=Order.Status.CLOSED,
+                **({"tenant": _tenant(request)} if _tenant(request) else {}),
             ).prefetch_related("payments", "items")
         except (ValueError, IndexError):
             desde = hasta = ""
             orders = Order.objects.filter(
                 created_at__date=today,
                 status=Order.Status.CLOSED,
+                **({"tenant": _tenant(request)} if _tenant(request) else {}),
             ).prefetch_related("payments", "items")
     else:
         orders = Order.objects.filter(
             created_at__date=today,
             status=Order.Status.CLOSED,
+            **({"tenant": _tenant(request)} if _tenant(request) else {}),
         ).prefetch_related("payments", "items")
         desde = today.isoformat()
         hasta = today.isoformat()
@@ -595,6 +600,7 @@ def close_report(request):
     orders = Order.objects.filter(
         created_at__date=today,
         status=Order.Status.CLOSED,
+        **({"tenant": _tenant(request)} if _tenant(request) else {}),
     ).prefetch_related("payments", "items")
     total_sales = Decimal("0.00")
     total_cash = Decimal("0.00")
@@ -618,7 +624,7 @@ def close_report(request):
         cash_counted = Decimal(request.POST.get("cash_counted", "0"))
         expected_cash = cash_opening + total_cash
         diff = cash_counted - expected_cash
-        saved = DailyClose.objects.create(
+        saved = DailyClose.objects.create(tenant=_tenant(request),
             closed_by=request.user if request.user.is_authenticated else None,
             total_sales=total_sales,
             total_cash=total_cash,
@@ -633,7 +639,7 @@ def close_report(request):
         saved_count = orders.count()
     else:
         saved_count = 0
-    history = DailyClose.objects.all()[:20]
+    history = DailyClose.objects.filter(**({"tenant":_tenant(request)} if _tenant(request) else {}))[:20]
     return render(
         request,
         "pos/reports/close_report.html",
@@ -661,6 +667,7 @@ def sales_csv(request):
     today = django_tz.localdate()
     base = Order.objects.filter(
         status=Order.Status.CLOSED,
+        **({"tenant": _tenant(request)} if _tenant(request) else {}),
     ).prefetch_related("items", "payments")
     if desde and hasta:
         try:
@@ -721,7 +728,7 @@ def split_order(request, order_id):
     item_ids = data.get("item_ids", [])
     if not item_ids:
         return JsonResponse({"error": "No items selected"}, status=400)
-    order = get_object_or_404(Order, pk=order_id, status=Order.Status.OPEN)
+    order = get_object_or_404(Order.objects.filter(**({"tenant": _tenant(request)} if _tenant(request) else {})), pk=order_id, status=Order.Status.OPEN)
     items_to_move = OrderItem.objects.filter(
         pk__in=item_ids,
         order=order,
@@ -756,13 +763,9 @@ def split_order(request, order_id):
 
 @role_required("waiter", "admin")
 def print_receipt(request, order_id):
-    order = get_object_or_404(
-        Order.objects.select_related("table").prefetch_related(
-            "items__product",
-            "payments",
-        ),
-        pk=order_id,
-    )
+    oq = Order.objects.select_related("table").prefetch_related("items__product","payments")
+    if _tenant(request): oq = oq.filter(tenant=_tenant(request))
+    order = get_object_or_404(oq, pk=order_id)
     items = order.items.exclude(status=OrderItem.Status.CANCELLED)
     tax_totals = {}
     for i in items:
@@ -783,12 +786,9 @@ def print_receipt(request, order_id):
 
 @role_required("waiter", "kitchen", "admin")
 def print_kitchen(request, order_id):
-    order = get_object_or_404(
-        Order.objects.select_related("table").prefetch_related(
-            "items__product",
-        ),
-        pk=order_id,
-    )
+    oq = Order.objects.select_related("table").prefetch_related("items__product")
+    if _tenant(request): oq = oq.filter(tenant=_tenant(request))
+    order = get_object_or_404(oq, pk=order_id)
     return render(
         request,
         "pos/print/print_kitchen.html",
@@ -872,7 +872,7 @@ def pos_update_item_status(request, order_id, item_id):
 @role_required("waiter", "admin")
 def pos_product_options(request, product_id):
     """Devuelve la configuración de opciones de un producto para el modal POS."""
-    product = get_object_or_404(Product, pk=product_id)
+    product = (get_object_or_404(Product.objects.filter(**({"tenant":_tenant(request)} if _tenant(request) else {})), pk=product_id))
     return JsonResponse(MenuOptionService.pos_option_config(product))
 
 
@@ -880,7 +880,11 @@ def pos_product_options(request, product_id):
 def audit_logs(request):
     from gourmet.apps.accounts.models import AuditLog
 
-    logs = AuditLog.objects.select_related("user").all()[:200]
+    qs = AuditLog.objects.select_related("user")
+    tenant = _tenant(request)
+    if tenant:
+        qs = qs.filter(tenant=tenant)
+    logs = qs.all()[:200]
     return render(request, "pos/reports/audit_logs.html", {"logs": logs})
 
 
@@ -922,16 +926,16 @@ def _qr_session_key(table_code: str) -> str:
 def _session_bill(request: HttpRequest, table_code: str) -> dict[str, Any]:
     """Suma de las cuentas QR de esta sesión EN ESTA MESA."""
     ids = request.session.get(_qr_session_key(table_code), [])
-    orders = (
-        Order.objects.filter(
+    oq = Order.objects.filter(
             pk__in=ids,
             source=Order.Source.QR,
             table__code=table_code,
             status=Order.Status.OPEN,
         )
-        .prefetch_related("payments")
-        .order_by("created_at")
-    )
+    tenant = _tenant(request)
+    if tenant:
+        oq = oq.filter(tenant=tenant)
+    orders = oq.prefetch_related("payments").order_by("created_at")
     total = Decimal("0.00")
     paid = Decimal("0.00")
     count = 0
@@ -958,7 +962,7 @@ def _register_qr_order(request: HttpRequest, table_code: str, order_id: UUID) ->
 
 def _get_qr_order(request: HttpRequest, table_code: str, order_id: UUID) -> Order:
     order = get_object_or_404(
-        Order.objects.select_related("table").prefetch_related("items", "payments"),
+        Order.objects.filter(**({"tenant": _tenant(request)} if _tenant(request) else {})).select_related("table").prefetch_related("items", "payments"),
         pk=order_id,
         source=Order.Source.QR,
     )
@@ -1039,12 +1043,13 @@ def _is_staff_manager(request: HttpRequest) -> bool:
 
 
 def _manage_context(request: HttpRequest) -> dict[str, Any]:
-    to_serve: list[Any] = list(OrderService.list_to_serve())
+    to_serve: list[Any] = list(OrderService.list_to_serve(tenant=_tenant(request)))
     editable: list[Any] = list(
         OrderItem.objects.filter(
             status=OrderItem.Status.PENDING,
             order__status=Order.Status.OPEN,
             product__requires_preparation=True,
+            **({"order__tenant": _tenant(request)} if _tenant(request) else {}),
         )
         .select_related("order", "order__table", "product")
         .order_by("order__table__code", "created_at")
@@ -1203,14 +1208,17 @@ def _render_cart(request: HttpRequest, table_code: str) -> HttpResponse:
 def menu_public(request: HttpRequest, table_code: str) -> HttpResponse:
     """Vista pública del menú para autogestión por QR."""
     OrderService.auto_close_due_tables()
-    table = get_object_or_404(Table, code=table_code, is_active=True)
+    tq = Table.objects.filter(code=table_code, is_active=True)
+    if _tenant(request): tq=tq.filter(tenant=_tenant(request))
+    tenant = _tenant(request)
+    if tenant: tq = tq.filter(tenant=tenant)
+    table = get_object_or_404(tq)
     now = django_tz.localtime()
 
-    categories = (
-        Category.objects.filter(is_active=True)
-        .prefetch_related("availability_rules")
-        .order_by("sort_order", "name")
-    )
+    cq = Category.objects.filter(is_active=True)
+    tenant = _tenant(request)
+    if tenant: cq = cq.filter(tenant=tenant)
+    categories = cq.prefetch_related("availability_rules").order_by("sort_order", "name")
 
     available_categories = [
         category
@@ -1218,12 +1226,10 @@ def menu_public(request: HttpRequest, table_code: str) -> HttpResponse:
         if MenuAvailabilityService.is_category_available(category, now)
     ]
 
-    products = (
-        Product.objects.filter(category__in=available_categories)
-        .select_related("category")
-        .prefetch_related("tags")
-        .order_by("category__sort_order", "sort_order", "name")
-    )
+    pq = Product.objects.filter(category__in=available_categories)
+    tenant = _tenant(request)
+    if tenant: pq = pq.filter(tenant=tenant)
+    products = pq.select_related("category").prefetch_related("tags").order_by("category__sort_order", "sort_order", "name")
 
     return render(
         request,
@@ -1242,11 +1248,10 @@ def product_modal_public(
     table_code: str,
     product_id: UUID,
 ) -> HttpResponse:
-    get_object_or_404(Table, code=table_code, is_active=True)
-    product = get_object_or_404(
-        Product.objects.select_related("category").prefetch_related("tags"),
-        pk=product_id,
-    )
+    get_object_or_404(Table.objects.filter(code=table_code, is_active=True, **({"tenant":_tenant(request)} if _tenant(request) else {})))
+    product = pq=Product.objects.select_related("category").prefetch_related("tags")
+    if _tenant(request): pq=pq.filter(tenant=_tenant(request))
+    product = get_object_or_404(pq, pk=product_id)
     now = django_tz.localtime()
     orderable = MenuAvailabilityService.is_product_orderable(product, now)
     attachments = MenuOptionService.get_product_attachments(product)
@@ -1364,7 +1369,7 @@ def product_modal_public(
 @require_POST
 def add_to_cart(request: HttpRequest, table_code: str) -> HttpResponse:
     """Agrega producto al carrito (sesión) vía HTMX/fetch."""
-    get_object_or_404(Table, code=table_code, is_active=True)
+    get_object_or_404(Table.objects.filter(code=table_code, is_active=True, **({"tenant":_tenant(request)} if _tenant(request) else {})))
 
     raw_product_id = request.POST.get("product_id", "")
     raw_quantity = request.POST.get("quantity", "1")
@@ -1431,7 +1436,7 @@ def add_to_cart(request: HttpRequest, table_code: str) -> HttpResponse:
 @require_POST
 def remove_from_cart(request: HttpRequest, table_code: str) -> HttpResponse:
     """Elimina una línea del carrito (sesión) vía HTMX."""
-    get_object_or_404(Table, code=table_code, is_active=True)
+    get_object_or_404(Table.objects.filter(code=table_code, is_active=True, **({"tenant":_tenant(request)} if _tenant(request) else {})))
 
     line_id = request.POST.get("line_id", "")
     lines = _get_cart_lines(request, table_code)
@@ -1454,7 +1459,11 @@ def remove_from_cart(request: HttpRequest, table_code: str) -> HttpResponse:
 @require_POST
 def checkout_qr(request: HttpRequest, table_code: str) -> HttpResponse:
     """Confirma el pedido y lo envía a cocina."""
-    table = get_object_or_404(Table, code=table_code, is_active=True)
+    tq = Table.objects.filter(code=table_code, is_active=True)
+    if _tenant(request): tq=tq.filter(tenant=_tenant(request))
+    tenant = _tenant(request)
+    if tenant: tq = tq.filter(tenant=tenant)
+    table = get_object_or_404(tq)
     lines = _get_cart_lines(request, table_code)
 
     if not lines:
@@ -1523,7 +1532,7 @@ def checkout_qr(request: HttpRequest, table_code: str) -> HttpResponse:
 
 
 def customer_orders(request: HttpRequest, table_code: str) -> HttpResponse:
-    get_object_or_404(Table, code=table_code, is_active=True)
+    get_object_or_404(Table.objects.filter(code=table_code, is_active=True, **({"tenant":_tenant(request)} if _tenant(request) else {})))
     ids = request.session.get(_qr_session_key(table_code), [])
     orders: list[Any] = list(
         Order.objects.filter(
@@ -1615,7 +1624,7 @@ def customer_modify_item(
 @require_POST
 def customer_new_order(request: HttpRequest, table_code: str) -> HttpResponse:
     """Marca que el próximo checkout debe crear una orden nueva."""
-    get_object_or_404(Table, code=table_code, is_active=True)
+    get_object_or_404(Table.objects.filter(code=table_code, is_active=True, **({"tenant":_tenant(request)} if _tenant(request) else {})))
     request.session[f"qr_new_order_{table_code}"] = True
     request.session.modified = True
     messages.info(
@@ -1631,7 +1640,7 @@ def pos_to_serve(request: HttpRequest) -> HttpResponse:
     """Panel de mesero: entregar, editar y cancelar."""
     OrderService.auto_close_due_tables()
     ctx = _manage_context(request)
-    ctx["tables"] = Table.objects.filter(is_active=True).order_by("code")
+    ctx["tables"] = Table.objects.filter(is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})).order_by("code")
     return render(request, "pos/to_serve.html", ctx)
 
 
@@ -1655,7 +1664,7 @@ def pos_serve_item(request, order_id, item_id):
 def pos_serve_list(request):
     """Items listos para entregar + no-prep pendientes, en JSON para el POS."""
     items = []
-    for item in OrderService.list_to_serve():
+    for item in OrderService.list_to_serve(tenant=_tenant(request)):
         items.append(
             {
                 "id": str(item.pk),
@@ -1720,7 +1729,7 @@ def pos_modify_item(request, order_id, item_id):
 @role_required("waiter", "admin")
 def pos_table_bill(request, table_id):
     table = get_object_or_404(Table, pk=table_id)
-    bill = OrderService.table_bill(table_id)
+    bill = OrderService.table_bill(table_id, tenant=_tenant(request))
     orders = []
     for row in bill["orders"]:
         order = row["order"]
@@ -1783,7 +1792,7 @@ def _qr_menu_url(request: HttpRequest, table_code: str) -> str:
 @role_required("admin", "waiter")
 def print_qr_tables(request: HttpRequest) -> HttpResponse:
     """Vista para imprimir todos los QRs de las mesas."""
-    tables = Table.objects.filter(is_active=True).order_by("code")
+    tables = Table.objects.filter(is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})).order_by("code")
     tables_with_qr = [
         {"table": table, "url": _qr_menu_url(request, table.code)} for table in tables
     ]

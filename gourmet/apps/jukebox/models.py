@@ -24,6 +24,14 @@ class JukeboxQueueItem(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
     )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="jukebox_queue",
+        db_index=True,
+    )
     video_id: models.CharField[str, str] = models.CharField(
         max_length=50, verbose_name="Video ID"
     )

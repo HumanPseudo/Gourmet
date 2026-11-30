@@ -10,13 +10,21 @@ from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.auth import role_required
 
+
+def _tenant(request):
+    u=getattr(request,"user",None)
+    if u and u.is_authenticated and u.is_superuser:
+        return None
+    return getattr(request,"tenant",None) or getattr(u,"tenant",None)
+
+
 from .models import Table, TableLayout
 from .services import TableLayoutService
 
 
 @role_required("waiter", "admin")
 def table_layout_list(request):
-    layouts = TableLayoutService.list()
+    layouts = TableLayoutService.list(tenant=_tenant(request))
     for layout in layouts:
         layout.table_count = layout.items.count()  # type: ignore[attr-defined]
     return render(request, "pos/floor/floor_layouts.html", {"layouts": layouts})
@@ -31,7 +39,7 @@ def table_layout_create(request):
         if not name:
             messages.error(request, "El nombre del plano es requerido")
             return render(request, "pos/floor/floor_layout_form.html")
-        layout = TableLayoutService.create(name, width, height)
+        layout = TableLayoutService.create(name, width, height, tenant=_tenant(request))
         messages.success(request, f"Plano '{layout.name}' creado")
         return redirect("floor_layout_edit", layout_id=layout.pk)
     return render(request, "pos/floor/floor_layout_form.html")
@@ -39,7 +47,7 @@ def table_layout_create(request):
 
 @role_required("waiter", "admin")
 def table_layout_edit(request, layout_id):
-    layout = TableLayoutService.get(layout_id)
+    layout = TableLayoutService.get(layout_id, tenant=_tenant(request))
     if request.method == "POST":
         name = request.POST.get("name", "").strip()
         width = int(request.POST.get("width", layout.width))
@@ -51,9 +59,9 @@ def table_layout_edit(request, layout_id):
 
     items = list(layout.items.select_related("table").all())
     placed_table_ids = {item.table_id for item in items}
-    available_tables = Table.objects.filter(is_active=True).exclude(
-        pk__in=placed_table_ids
-    ).order_by("code")
+    tq=Table.objects.filter(is_active=True).exclude(pk__in=placed_table_ids)
+    if _tenant(request): tq=tq.filter(tenant=_tenant(request))
+    available_tables = tq.order_by("code")
     return render(
         request,
         "pos/floor/floor_layout_editor.html",
@@ -95,7 +103,7 @@ def table_layout_edit(request, layout_id):
 @role_required("waiter", "admin")
 @require_POST
 def table_layout_save_positions(request, layout_id):
-    layout = TableLayoutService.get(layout_id)
+    layout = TableLayoutService.get(layout_id, tenant=_tenant(request))
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError as e:
@@ -111,7 +119,7 @@ def table_layout_save_positions(request, layout_id):
 @role_required("admin")
 @require_POST
 def table_layout_delete(request, layout_id):
-    layout = get_object_or_404(TableLayout, pk=layout_id)
+    layout = get_object_or_404(TableLayout.objects.filter(**({"tenant":_tenant(request)} if _tenant(request) else {})), pk=layout_id)
     layout.delete()
     messages.success(request, "Plano eliminado")
     return redirect("floor_layout_list")
