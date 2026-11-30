@@ -1,33 +1,46 @@
 {% extends "base.html" %}
-
-{% block title %}Iniciar Sesión{% endblock %}
-
+{% block head_title %}Iniciar sesión | Gourmet{% endblock %}
+{% block container_class %}g-container{% endblock %}
 {% block content %}
-<div class="login-container" style="max-width: 400px; margin: 50px auto; padding: 20px; border: 1px solid #ccc; border-radius: 8px;">
-    <h2>Iniciar Sesión</h2>
-    
-    <form method="post">
-        {% csrf_token %}
-        
-        {% if form.errors %}
-            <div style="color: red; margin-bottom: 15px;">
-                <strong>Error:</strong> Email o contraseña incorrectos.
-            </div>
-        {% endif %}
+<div style="max-width:480px;margin:32px auto 0;">
+  <p class="g-eyebrow">Acceso</p>
+  <h1 style="margin-bottom:12px;">Iniciar sesión</h1>
+  <p class="g-lead" style="margin-bottom:32px;">Ingresa con tu cuenta para acceder al sistema de operación.</p>
 
-        <div style="margin-bottom: 15px;">
-            <label for="{{ form.username.id_for_label }}">Email:</label><br>
-            {{ form.username }}
-        </div>
+  <div class="g-panel g-panel-pad">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.errors %}
+        <div class="g-alert g-alert-error" role="alert">Email o contraseña incorrectos.</div>
+      {% endif %}
 
-        <div style="margin-bottom: 15px;">
-            <label for="{{ form.password.id_for_label }}">Contraseña:</label><br>
-            {{ form.password }}
-        </div>
+      <div class="g-field">
+        <label class="g-label" for="{{ form.username.id_for_label }}">Email</label>
+        <input
+          type="text"
+          name="{{ form.username.html_name }}"
+          id="{{ form.username.id_for_label }}"
+          value="{{ form.username.value|default:'' }}"
+          class="g-input"
+          autocomplete="username"
+          required
+        />
+      </div>
 
-        <button type="submit" style="width: 100%; padding: 10px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
-            Entrar
-        </button>
+      <div class="g-field">
+        <label class="g-label" for="{{ form.password.id_for_label }}">Contraseña</label>
+        <input
+          type="password"
+          name="{{ form.password.html_name }}"
+          id="{{ form.password.id_for_label }}"
+          class="g-input"
+          autocomplete="current-password"
+          required
+        />
+      </div>
+
+      <button type="submit" class="g-btn g-btn-primary g-btn-block">Entrar</button>
     </form>
+  </div>
 </div>
 {% endblock %}

@@ -4,8 +4,8 @@ console.info("[pos] build 2026-11-14-modal-fix");
 const FLOOR_TABLE_BOX = 56;
 const FLOOR_STATUS_COLOR = {
   available: "#2ea043",
-  occupied: "#f85149",
-  reserved: "#2f81f7",
+  occupied: "#8b4a44",
+  reserved: "#4f5f6b",
   cleaning: "#6e7681",
   out_of_service: "#6e7681",
 };
@@ -96,9 +96,9 @@ document.addEventListener("alpine:init", () => {
     serveItems: [],
     serveError: "",
     methods: [
-      { value: "cash", label: "\u{1F4B5} Efectivo", color: "#2ea043" },
-      { value: "card", label: "\u{1F4B3} Tarjeta", color: "#2f81f7" },
-      { value: "transfer", label: "\u{1F3E6} Transf.", color: "#a371f7" },
+      { value: "cash", label: "Efectivo", color: "#4a6741" },
+      { value: "card", label: "\u{1F4B3} Tarjeta", color: "#4f5f6b" },
+      { value: "transfer", label: "Transferencia", color: "#766f68" },
     ],
     taxLabels: {
       INC_8: "INC 8%",
@@ -252,10 +252,10 @@ document.addEventListener("alpine:init", () => {
       return (
         {
           pending: "#6e7681",
-          preparing: "#d29922",
+          preparing: "#b08d63",
           ready: "#2ea043",
-          served: "#2f81f7",
-          cancelled: "#f85149",
+          served: "#4f5f6b",
+          cancelled: "#8b4a44",
         }[s] || "#6e7681"
       );
     },
@@ -263,7 +263,7 @@ document.addEventListener("alpine:init", () => {
       return s === "qr" ? "QR" : "POS";
     },
     sourceColor(s) {
-      return s === "qr" ? "#2f81f7" : "#2ea043";
+      return s === "qr" ? "#4f5f6b" : "#2ea043";
     },
     async openServe() {
       window.posOpenModal("serve-modal");
@@ -361,16 +361,16 @@ document.addEventListener("alpine:init", () => {
         (FLOOR_STATUS_COLOR[t.status] || "#6e7681") +
         ";" +
         (t.table_id === this.tableId
-          ? "outline:3px solid #e6edf3;outline-offset:2px;"
+          ? "outline:3px solid var(--color-lacquer-text);outline-offset:2px;"
           : "")
       );
     },
     floorButtonStyle(t) {
       const bg =
         t.table_id === this.tableId
-          ? "#e6edf3"
+          ? "var(--color-lacquer-text)"
           : FLOOR_STATUS_COLOR[t.status] || "#6e7681";
-      const fg = t.table_id === this.tableId ? "#0d1117" : "#fff";
+      const fg = t.table_id === this.tableId ? "var(--color-lacquer)" : "#fff";
       return (
         "padding:10px 14px;border:none;border-radius:10px;color:" +
         fg +
@@ -387,8 +387,8 @@ document.addEventListener("alpine:init", () => {
         this.floorLayout.width +
         "px;height:" +
         this.floorLayout.height +
-        "px;background:#0d1117;" +
-        "border:1px solid #2a323b;border-radius:12px;max-width:100%;overflow:auto;"
+        "px;background:var(--color-lacquer);" +
+        "border:1px solid var(--color-lacquer-line);border-radius:12px;max-width:100%;overflow:auto;"
       );
     },
     async refreshFloor() {
@@ -694,14 +694,14 @@ document.addEventListener("alpine:init", () => {
         "display:flex;align-items:center;justify-content:center;padding:16px;";
       const box = document.createElement("div");
       box.style.cssText =
-        "background:#161b22;border:1px solid #2a323b;border-radius:14px;" +
+        "background:var(--color-lacquer-surface);border:1px solid var(--color-lacquer-line);border-radius:4px;" +
         "width:100%;max-width:600px;max-height:88vh;display:flex;" +
-        "flex-direction:column;overflow:hidden;color:#e6edf3;" +
-        "box-shadow:0 24px 60px rgba(0,0,0,.6);";
+        "flex-direction:column;overflow:hidden;color:var(--color-lacquer-text);" +
+        "box-shadow:0 24px 60px rgba(0,0,0,.45);";
       const header = document.createElement("div");
       header.style.cssText =
-        "padding:14px 18px;border-bottom:1px solid #2a323b;display:flex;" +
-        "justify-content:space-between;align-items:center;background:#1b2127;";
+        "padding:16px 20px;border-bottom:1px solid var(--color-lacquer-line);display:flex;" +
+        "justify-content:space-between;align-items:center;background:var(--color-lacquer-surface);";
       const h3 = document.createElement("h3");
       h3.style.cssText = "margin:0;font-size:16px;font-weight:700;";
       h3.textContent = st.product.name;
@@ -709,7 +709,7 @@ document.addEventListener("alpine:init", () => {
       closeBtn.type = "button";
       closeBtn.textContent = "\u2715";
       closeBtn.style.cssText =
-        "background:none;border:none;font-size:20px;cursor:pointer;color:#8b949e;";
+        "background:none;border:none;font-size:20px;cursor:pointer;color:var(--color-lacquer-muted);";
       closeBtn.addEventListener("click", () => this.closeOptionModal());
       header.appendChild(h3);
       header.appendChild(closeBtn);
@@ -731,9 +731,9 @@ document.addEventListener("alpine:init", () => {
         for (const v of g.values) {
           const label = document.createElement("label");
           label.style.cssText =
-            "display:flex;align-items:center;gap:10px;border:1px solid #2a323b;" +
+            "display:flex;align-items:center;gap:10px;border:1px solid var(--color-lacquer-line);" +
             "border-radius:10px;padding:9px 12px;cursor:pointer;margin-bottom:6px;" +
-            "background:#0d1117;font-size:13px;";
+            "background:var(--color-lacquer);font-size:13px;";
           const input = document.createElement("input");
           input.type = g.multiple ? "checkbox" : "radio";
           input.name = "opt_" + g.id;
@@ -758,28 +758,28 @@ document.addEventListener("alpine:init", () => {
       }
       const footer = document.createElement("div");
       footer.style.cssText =
-        "padding:14px 18px;border-top:1px solid #2a323b;background:#1b2127;" +
+        "padding:14px 18px;border-top:1px solid var(--color-lacquer-line);background:var(--color-lacquer-raised);" +
         "display:flex;justify-content:space-between;align-items:center;" +
         "gap:12px;flex-wrap:wrap;";
       footer.innerHTML =
         "<div style='display:flex;align-items:center;gap:8px;'>" +
         "<label style='font-weight:600;font-size:13px;'>Cant.</label>" +
         "<input type='number' min='1' max='99' value='1' " +
-        "style='width:64px;padding:7px;border:1px solid #2a323b;" +
-        "border-radius:8px;background:#0d1117;color:#e6edf3;' " +
+        "style='width:64px;padding:7px;border:1px solid var(--color-lacquer-line);" +
+        "border-radius:8px;background:var(--color-lacquer);color:var(--color-lacquer-text);' " +
         "data-role='opt-qty'></div>" +
         "<div style='text-align:right;'>" +
-        "<div style='font-size:12px;color:#8b949e;'>Unitario: " +
+        "<div style='font-size:12px;color:var(--color-lacquer-muted);'>Unitario: " +
         "<span data-role='opt-unit'></span></div>" +
-        "<div style='font-size:18px;font-weight:800;color:#3fb950;'>" +
+        "<div style='font-size:18px;font-weight:800;color:#6a8a60;'>" +
         "<span data-role='opt-total'></span></div></div>" +
-        "<span data-role='opt-hint' style='display:none;color:#f85149;" +
+        "<span data-role='opt-hint' style='display:none;color:#8b4a44;" +
         "font-size:12px;font-weight:600;'>Faltan opciones obligatorias (*)</span>" +
         "<div style='display:flex;gap:8px;'>" +
-        "<button type='button' data-role='opt-cancel' style='background:#30363d;" +
-        "color:#e6edf3;border:none;padding:10px 16px;border-radius:9px;" +
+        "<button type='button' data-role='opt-cancel' style='background:var(--color-lacquer-raised);" +
+        "color:var(--color-lacquer-text);border:none;padding:10px 16px;border-radius:9px;" +
         "font-weight:700;cursor:pointer;'>Cancelar</button>" +
-        "<button type='button' data-role='opt-confirm' style='background:#2ea043;" +
+        "<button type='button' data-role='opt-confirm' style='background:#4a6741;" +
         "color:#fff;border:none;padding:10px 18px;border-radius:9px;" +
         "font-weight:700;cursor:pointer;'>Agregar</button></div>";
       box.appendChild(header);

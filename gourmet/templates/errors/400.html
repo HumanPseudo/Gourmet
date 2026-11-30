@@ -1,5 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Bad Request</title></head>
-<body><h1>400 Bad Request</h1></body>
-</html>
+{% extends "base.html" %}
+{% block head_title %}Solicitud inválida | Gourmet{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin:32px auto 0;">
+  <p class="g-eyebrow">Error 400</p>
+  <h1 style="margin-bottom:12px;">Solicitud inválida</h1>
+  <p class="g-lead" style="margin-bottom:28px;">No pudimos procesar la solicitud. Revisa los datos e intenta nuevamente.</p>
+  <a href="{% url 'index' %}" class="g-btn g-btn-secondary">Volver al inicio</a>
+</div>
+{% endblock %}

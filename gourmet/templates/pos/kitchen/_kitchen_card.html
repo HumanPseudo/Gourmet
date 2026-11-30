@@ -1,58 +1,34 @@
 {% load order_tags %}
 <div
-  class="kitchen-card"
-  style="
-       --card-border: {% if item.status == 'ready' %}#28a745{% elif item.status == 'preparing' %}#fd7e14{% else %}#dee2e6{% endif %};
-       background: #fff;
-       border: 2px solid var(--card-border);
-       border-radius: 10px;
-       padding: 14px;
-       margin-bottom: 10px;
-     "
+  class="kitchen-card g-panel"
+  style="padding:18px;border-left:3px solid {% if item.status == 'ready' %}var(--color-success){% elif item.status == 'preparing' %}var(--color-warning){% else %}var(--g-line){% endif %};"
 >
-  <div
-    style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;"
-  >
-    <div style="flex:1;min-width:180px;">
-      <div
-        style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;"
-      >
-        <strong style="font-size:15px;color:#1f2937;">
-          {{ item.table_code|default:"—" }}
-        </strong>
-        <span style="font-size:11px;color:#6b7280;"> hace {{ item.elapsed }} min </span>
-        <span
-          style="
-          --badge-bg: {% if item.status == 'pending' %}#6c757d{% elif item.status == 'preparing' %}#fd7e14{% elif item.status == 'ready' %}#28a745{% else %}#0d6efd{% endif %};
-          background: var(--badge-bg);
-          color: #fff;
-          padding: 2px 8px;
-          border-radius: 999px;
-          font-size: 11px;
-          font-weight: 700;
-        "
-        >
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+    <div style="flex:1;min-width:0;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <span style="font-family:var(--font-display);font-size:1.35rem;line-height:1;">{{ item.table_code|default:"—" }}</span>
+        <span class="g-faint" style="font-size:12px;">{{ item.elapsed }} min</span>
+        <span class="g-chip {% if item.status == 'pending' %}g-chip-neutral{% elif item.status == 'preparing' %}g-chip-warning{% elif item.status == 'ready' %}g-chip-success{% else %}g-chip-info{% endif %}">
           {% if item.status == 'pending' %}Recibido{% elif item.status == 'preparing' %}Preparando{% elif item.status == 'ready' %}Listo{% else %}{{ item.status }}{% endif %}
         </span>
       </div>
-      <div style="font-size:16px;font-weight:700;color:#1f2937;">
-        {{ item.quantity }}x {{ item.product_name }}
+      <div style="font-size:16px;font-weight:600;color:var(--g-text);line-height:1.35;">
+        {{ item.quantity }} × {{ item.product_name }}
       </div>
       {% if item.selected_options %}
-        <div style="font-size:12px;color:#6b7280;margin-top:4px;">
+        <div style="font-size:13px;color:var(--g-muted);margin-top:6px;">
           {% for opt in item.selected_options %}
-            {{ opt.group_name|clean_group_name }}:
-            {{ opt.value_name }}{% if not forloop.last %}·{% endif %}
+            {{ opt.group_name|clean_group_name }}: {{ opt.value_name }}{% if not forloop.last %} · {% endif %}
           {% endfor %}
         </div>
       {% endif %}
       {% if item.notes %}
-        <div style="font-size:12px;color:#c00;margin-top:4px;font-style:italic;">
-          📝 {{ item.notes }}
+        <div style="font-size:13px;color:var(--color-danger);margin-top:8px;padding-top:8px;border-top:1px solid var(--g-line-soft);">
+          Nota: {{ item.notes }}
         </div>
       {% endif %}
     </div>
-    <div style="display:flex;flex-direction:column;gap:6px;min-width:160px;">
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:140px;">
       {% if item.status == 'pending' %}
         <button
           type="button"
@@ -60,10 +36,8 @@
           hx-vals='{"status":"preparing"}'
           hx-target="closest .kitchen-card"
           hx-swap="outerHTML"
-          style="background:#fd7e14;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:700;cursor:pointer;font-size:13px;"
-        >
-          🔥 Iniciar
-        </button>
+          class="g-btn g-btn-primary g-btn-sm"
+        >Iniciar</button>
         {% if is_admin %}
           <button
             type="button"
@@ -72,10 +46,8 @@
             hx-confirm="¿Cancelar este item pendiente?"
             hx-target="closest .kitchen-card"
             hx-swap="outerHTML"
-            style="background:#dc3545;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;"
-          >
-            Cancelar
-          </button>
+            class="g-btn g-btn-danger g-btn-sm"
+          >Cancelar</button>
         {% endif %}
       {% elif item.status == 'preparing' %}
         <button
@@ -84,10 +56,8 @@
           hx-vals='{"status":"ready"}'
           hx-target="closest .kitchen-card"
           hx-swap="outerHTML"
-          style="background:#28a745;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:700;cursor:pointer;font-size:13px;"
-        >
-          ✅ Listo
-        </button>
+          class="g-btn g-btn-accent g-btn-sm"
+        >Marcar listo</button>
         <button
           type="button"
           hx-post="{% url 'pos_update_item_status' item.order_id item.id %}"
@@ -95,15 +65,11 @@
           hx-confirm="¿Devolver a pendiente? Se revertirá inventario."
           hx-target="closest .kitchen-card"
           hx-swap="outerHTML"
-          style="background:#6c757d;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;"
-        >
-          ↩ Volver
-        </button>
+          class="g-btn g-btn-secondary g-btn-sm"
+        >Volver</button>
       {% elif item.status == 'ready' %}
-        <div
-          style="text-align:center;color:#28a745;font-weight:700;font-size:13px;padding:8px 0;"
-        >
-          ⏳ Esperando mesero
+        <div style="text-align:center;color:var(--color-success);font-size:12px;font-weight:600;padding:10px 0;letter-spacing:0.03em;">
+          Esperando entrega
         </div>
       {% endif %}
     </div>

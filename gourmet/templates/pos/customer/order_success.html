@@ -5,31 +5,31 @@
 {% block content %}
   <div style="max-width:520px;margin:40px auto;padding:16px;text-align:center;">
     <div
-      style="background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:28px 20px;"
+      style="background:var(--g-surface-alt);border:1px solid #e5e7eb;border-radius:12px;padding:28px 20px;"
     >
-      <div style="font-size:48px;">✅</div>
+      <div style="font-size:48px;"></div>
       <h1 style="font-size:20px;color:#1f2937;margin:10px 0 6px 0;">
         ¡Pedido enviado a cocina!
       </h1>
       <p style="color:#6b7280;font-size:14px;margin:0 0 4px 0;">
         Orden #{{ order.id|slice:":8" }} · Mesa {{ table.code }}
       </p>
-      <p style="color:#28a745;font-size:22px;font-weight:800;margin:10px 0 20px 0;">
+      <p style="color:var(--color-success);font-size:22px;font-weight:800;margin:10px 0 20px 0;">
         {{ order.total|floatformat:2|peso }}
       </p>
 
       <div style="display:flex;flex-direction:column;gap:10px;">
         <a
           href="{% url 'customer_order_status' table.code order.id %}"
-          style="background:#28a745;color:#fff;padding:12px;border-radius:6px;font-weight:700;text-decoration:none;"
+          style="background:var(--color-success);color:#fff;padding:12px;border-radius:6px;font-weight:700;text-decoration:none;"
         >
-          📦 Ver estado de mi pedido
+          Ver estado de mi pedido
         </a>
         <a
           href="{% url 'menu_public' table.code %}"
-          style="background:#6c757d;color:#fff;padding:12px;border-radius:6px;font-weight:700;text-decoration:none;"
+          style="background:#766f68;color:#fff;padding:12px;border-radius:6px;font-weight:700;text-decoration:none;"
         >
-          🍽️ Volver al menú
+          Volver al menú
         </a>
       </div>
     </div>

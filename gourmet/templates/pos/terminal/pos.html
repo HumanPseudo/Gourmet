@@ -1,536 +1,154 @@
 {% load static %}
 <!doctype html>
-<html lang="es">
+<html lang="es" class="g-dark">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1"
-    />
-    <meta
-      name="csrf-token"
-      content="{{ csrf_token }}"
-    />
-    <meta
-      name="out-of-stock"
-      content="[{% for id in out_of_stock_json %}"{{ id }}"{% if not forloop.last %},{% endif %}{% endfor %}]"
-    />
-    <meta
-      name="low-stock"
-      content="[{% for id in low_stock_json %}"{{ id }}"{% if not forloop.last %},{% endif %}{% endfor %}]"
-    />
-    <title>Gourmet POS</title>
-    <link
-      rel="stylesheet"
-      href="{% static 'bundles/main.css' %}"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="{{ csrf_token }}" />
+    <meta name="out-of-stock" content="[{% for id in out_of_stock_json %}&quot;{{ id }}&quot;{% if not forloop.last %},{% endif %}{% endfor %}]" />
+    <meta name="low-stock" content="[{% for id in low_stock_json %}&quot;{{ id }}&quot;{% if not forloop.last %},{% endif %}{% endfor %}]" />
+    <title>POS | Gourmet</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{% static 'bundles/main.css' %}" />
     <style>
-      :root {
-        --p-bg: #0d1117;
-        --p-surface: #161b22;
-        --p-raised: #1b2127;
-        --p-line: #2a323b;
-        --p-text: #e6edf3;
-        --p-muted: #8b949e;
-        --p-green: #2ea043;
-        --p-green-hi: #3fb950;
-        --p-blue: #2f81f7;
-        --p-amber: #d29922;
-        --p-red: #f85149;
-      }
-      [x-cloak] {
-        display: none !important;
-      }
-      [hidden] {
-        display: none !important;
-      }
-      body {
-        margin: 0;
-        background: var(--p-bg);
-        color: var(--p-text);
-        font-family:
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          sans-serif;
-      }
-      .p-scroll::-webkit-scrollbar {
-        width: 10px;
-        height: 10px;
-      }
-      .p-scroll::-webkit-scrollbar-track {
-        background: #0d1117;
-        border-radius: 8px;
-      }
-      .p-scroll::-webkit-scrollbar-thumb {
-        background: linear-gradient(180deg, #2ea043, #1f6f31);
-        border-radius: 8px;
-        border: 2px solid #0d1117;
-      }
-      .p-scroll::-webkit-scrollbar-thumb:hover {
-        background: linear-gradient(180deg, #3fb950, #2ea043);
-      }
-      .p-scroll {
-        scrollbar-width: thin;
-        scrollbar-color: #2ea043 #0d1117;
-      }
-      .p-btn {
-        border: none;
-        border-radius: 9px;
-        padding: 8px 14px;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-        color: #fff;
-        transition:
-          filter 0.15s ease,
-          transform 0.12s ease;
-      }
-      .p-btn:hover:not(:disabled) {
-        filter: brightness(1.15);
-      }
-      .p-btn:active:not(:disabled) {
-        transform: translateY(1px);
-      }
-      .p-btn:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
-      .p-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 4px 11px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 700;
-        white-space: nowrap;
-      }
-      .p-input {
-        width: 100%;
-        padding: 9px 12px;
-        border: 1px solid var(--p-line);
-        border-radius: 9px;
-        background: var(--p-bg);
-        color: var(--p-text);
-        font-size: 14px;
-        box-sizing: border-box;
-      }
-      .p-input:focus {
-        outline: 2px solid var(--p-green);
-        outline-offset: 1px;
-      }
-      .p-card {
-        background: var(--p-surface);
-        border: 1px solid var(--p-line);
-        border-radius: 12px;
-      }
-      .p-prod {
-        background: var(--p-surface);
-        border: 1px solid var(--p-line);
-        border-radius: 12px;
-        padding: 12px;
-        cursor: pointer;
-        text-align: left;
-        color: var(--p-text);
-        transition:
-          border-color 0.16s ease,
-          transform 0.16s ease;
-      }
-      .p-prod:hover {
-        border-color: var(--p-green);
-        transform: translateY(-2px);
-      }
-      .p-prod.out-of-stock {
-        opacity: 0.45;
-      }
-      .p-modal {
-        position: fixed;
-        inset: 0;
-        z-index: 3000;
-        background: rgba(1, 4, 9, 0.76);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-      }
-      .p-modal-box {
-        background: var(--p-surface);
-        border: 1px solid var(--p-line);
-        border-radius: 14px;
-        width: 100%;
-        max-width: 640px;
-        max-height: 88vh;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
-      }
-      .p-modal-head {
-        padding: 13px 16px;
-        border-bottom: 1px solid var(--p-line);
-        background: var(--p-raised);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
-      a.p-nav {
-        color: var(--p-muted);
-        text-decoration: none;
-        font-size: 13px;
-        font-weight: 600;
-      }
-      a.p-nav:hover {
-        color: var(--p-green-hi);
-      }
+      body { margin: 0; background: var(--color-lacquer); color: var(--color-lacquer-text); font-family: var(--font-body); }
+      .pos-shell { min-height: 100vh; }
+      .pos-header { display:flex; align-items:center; gap:20px; flex-wrap:wrap; padding:14px 24px; border-bottom:1px solid var(--color-lacquer-line); background: rgba(20,18,16,.96); position:sticky; top:0; z-index:50; }
+      .pos-brand { font-family: var(--font-display); font-size:1.5rem; letter-spacing:.08em; text-transform:uppercase; color:var(--color-lacquer-text); text-decoration:none; }
+      .pos-nav { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+      .pos-nav a, a.p-nav { color: var(--color-lacquer-muted); text-decoration:none; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
+      .pos-nav a:hover, a.p-nav:hover { color: var(--color-lacquer-text); }
+      .pos-main { display:flex; gap:24px; padding:24px; align-items:flex-start; }
+      .pos-catalog { flex:1; min-width:0; }
+      .pos-side { width:440px; min-width:360px; flex-shrink:0; }
+      .p-btn { background: var(--color-lacquer-raised); color: var(--color-lacquer-text); border:1px solid var(--color-lacquer-line); border-radius:2px; padding:9px 14px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; }
+      .p-btn:hover:not(:disabled) { border-color: var(--color-brass-soft); color:#fff; opacity:1; }
+      .p-btn:disabled { opacity:.45; cursor:not-allowed; }
+      .p-btn-primary { background: var(--color-brass-soft); color:#141210; border-color:var(--color-brass-soft); }
+      .p-btn-primary:hover:not(:disabled) { background:#c9a577; }
+      .p-chip { display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; background:rgba(176,141,99,.14); color:var(--color-brass-soft); }
+      .p-input { width:100%; padding:11px 12px; border:1px solid var(--color-lacquer-line); border-radius:2px; background:#191614; color:var(--color-lacquer-text); font:inherit; font-size:14px; }
+      .p-input:focus { outline:none; border-color:var(--color-brass-soft); box-shadow:0 0 0 3px rgba(176,141,99,.12); }
+      .p-card { background: var(--color-lacquer-surface); border:1px solid var(--color-lacquer-line); border-radius:4px; }
+      .p-prod { background: var(--color-lacquer-surface); border:1px solid var(--color-lacquer-line); border-radius:4px; padding:14px; cursor:pointer; text-align:left; color:var(--color-lacquer-text); transition:border-color .2s, background .2s; }
+      .p-prod:hover { border-color: var(--color-brass-soft); background: var(--color-lacquer-raised); }
+      .p-prod.out-of-stock { opacity:.45; }
+      .p-modal { background: rgba(20,18,16,.62); }
+      .p-modal-box { background: var(--color-lacquer-surface); border:1px solid var(--color-lacquer-line); border-radius:4px; box-shadow:0 24px 60px rgba(0,0,0,.45); }
+      .p-modal-head { padding:16px 20px; border-bottom:1px solid var(--color-lacquer-line); background:var(--color-lacquer-surface); display:flex; justify-content:space-between; align-items:center; gap:12px; }
+      .p-scroll { scrollbar-width: thin; scrollbar-color: #5a524a transparent; }
+      .p-scroll::-webkit-scrollbar { width:8px; height:8px; }
+      .p-scroll::-webkit-scrollbar-thumb { background:#5a524a; border-radius:4px; }
+      @media (max-width: 1100px) { .pos-main { flex-direction:column; } .pos-side { width:100%; min-width:0; } }
     </style>
-    <script
-      src="{% static 'pos.js' %}?v=20261116"
-      defer
-    ></script>
-    <script
-      src="{% static 'vendor/alpine.min.js' %}"
-      defer
-    ></script>
+    <script src="{% static 'pos.js' %}?v=20261130" defer></script>
+    <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
   </head>
-
-  <body x-data="posApp">
-    <header
-      style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 16px;background:#161b22;border-bottom:1px solid #2a323b;"
-    >
-      <strong style="font-size:15px;">Gourmet POS</strong>
-
-      <nav style="display:flex;gap:12px;flex-wrap:wrap;">
-        <a
-          class="p-nav"
-          href="{% url 'order_list' %}"
-          >📋 rdenes</a
-        >
-        <a
-          class="p-nav"
-          href="{% url 'kitchen' %}"
-          >🍳 Cocina</a
-        >
-        <a
-          class="p-nav"
-          href="{% url 'floor_view' %}"
-          >🗺 Piso</a
-        >
-        <a
-          class="p-nav"
-          href="{% url 'reservation_calendar' %}"
-          >📅 Reservas</a
-        >
-        <a
-          class="p-nav"
-          href="{% url 'print_qr_tables' %}"
-          >📱 QRs</a
-        >
+  <body x-data="posApp" class="pos-shell">
+    <header class="pos-header">
+      <a href="{% url 'index' %}" class="pos-brand">Gourmet</a>
+      <nav class="pos-nav" aria-label="POS">
+        <a class="p-nav" href="{% url 'order_list' %}">Órdenes</a>
+        <a class="p-nav" href="{% url 'kitchen' %}">Cocina</a>
+        <a class="p-nav" href="{% url 'floor_view' %}">Piso</a>
+        <a class="p-nav" href="{% url 'reservation_calendar' %}">Reservas</a>
+        <a class="p-nav" href="{% url 'print_qr_tables' %}">QR</a>
         {% if user.is_superuser or user.role.name == 'admin' %}
-          <a
-            class="p-nav"
-            href="{% url 'dashboard' %}"
-            >📊 Dashboard</a
-          >
-          <a
-            class="p-nav"
-            href="{% url 'inventory_list' %}"
-            >📦 Inventario</a
-          >
+          <a class="p-nav" href="{% url 'dashboard' %}">Dashboard</a>
+          <a class="p-nav" href="{% url 'inventory_list' %}">Inventario</a>
         {% endif %}
       </nav>
-
-      <div
-        style="margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"
-      >
-        <button
-          type="button"
-          class="p-btn"
-          style="background:#30363d;"
-          data-modal-open="floor-modal"
-          @click="refreshFloor()"
-        >
-          🗺 Mesa: <span x-text="currentTableCode"></span>
-        </button>
-
-        <span
-          class="p-chip"
-          style="background:#1f6f31;"
-          x-show="targetOrder"
-          x-cloak
-          x-text="'Cuenta #' + (targetOrder ? targetOrder.short : '')"
-        ></span>
-
-        <button
-          type="button"
-          class="p-btn"
-          style="background:#2ea043;"
-          data-modal-open="serve-modal"
-          @click="refreshServe()"
-        >
-          🍽 Para entregar
-        </button>
-
-        <button
-          type="button"
-          class="p-btn"
-          style="background:#f85149;"
-          @click="resetAll()"
-        >
-          ⟳ Nueva
-        </button>
-
-        <a
-          class="p-nav"
-          href="{% url 'index' %}"
-          >Salir</a
-        >
+      <div style="margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="p-btn" data-modal-open="floor-modal" @click="refreshFloor()">Mesa: <span x-text="currentTableCode"></span></button>
+        <span class="p-chip" x-show="targetOrder" x-cloak x-text="'Cuenta #' + (targetOrder ? targetOrder.short : '')"></span>
+        <button type="button" class="p-btn" data-modal-open="serve-modal" @click="refreshServe()">Para entregar</button>
+        <button type="button" class="p-btn" @click="resetAll()">Nueva orden</button>
+        <a class="p-nav" href="{% url 'index' %}">Salir</a>
       </div>
     </header>
 
-    <div
-      x-show="loadError"
-      x-cloak
-      style="margin:10px 16px;padding:10px 14px;border-radius:9px;background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.4);color:#ff9b95;font-size:13px;"
-      x-text="loadError"
-    ></div>
+    <div x-show="loadError" x-cloak style="margin:16px 24px 0;padding:12px 14px;border:1px solid rgba(139,74,68,.35);background:rgba(139,74,68,.12);color:#e8b0aa;font-size:13px;" x-text="loadError"></div>
 
-    <div style="display:flex;gap:14px;padding:14px 16px;align-items:flex-start;">
-      <main style="flex:1;min-width:0;">
-        <input
-          type="search"
-          class="p-input"
-          placeholder="Buscar producto..."
-          x-model="search"
-          style="margin-bottom:12px;"
-        />
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-          <button
-            type="button"
-            class="p-btn"
-            :style="'background:' + (activeCat === '' ? '#2f81f7' : '#21262d')"
-            @click="activeCat = ''"
-          >
-            Todas
-          </button>
-          <template
-            x-for="c in categories"
-            :key="c.id"
-          >
-            <button
-              type="button"
-              class="p-btn"
-              :style="'background:' + (activeCat === c.id ? '#2f81f7' : '#21262d')"
-              @click="activeCat = c.id"
-              x-text="c.name"
-            ></button>
-          </template>
-          <span
-            class="p-chip"
-            style="background:#21262d;color:#8b949e;"
-            x-show="outOfStock.length"
-            >Sin stock</span
-          >
-          <span
-            class="p-chip"
-            style="background:#3d2f00;color:#d29922;"
-            x-show="lowStock.length"
-            >⚠ Bajo stock</span
-          >
+    <div class="pos-main">
+      <main class="pos-catalog">
+        <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--color-lacquer-line);">
+          <div>
+            <p style="font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--color-lacquer-muted);margin:0 0 8px;">Terminal</p>
+            <h1 style="font-family:var(--font-display);font-size:2rem;font-weight:500;margin:0;line-height:1.1;">Punto de venta</h1>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="p-chip" x-show="outOfStock.length" style="background:rgba(139,74,68,.15);color:#d89a93;">Sin stock</span>
+            <span class="p-chip" x-show="lowStock.length" style="background:rgba(138,106,47,.18);color:#d4b07a;">Stock bajo</span>
+          </div>
         </div>
 
-        <div
-          class="p-scroll"
-          style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:calc(100vh - 210px);overflow-y:auto;padding-right:4px;"
-        >
-          <template
-            x-for="p in filteredProducts"
-            :key="p.id"
-          >
-            <button
-              type="button"
-              class="p-prod"
-              :class="stockClass(p.id)"
-              @click="addItem(p)"
-            >
-              <div
-                style="font-size:13px;font-weight:700;line-height:1.3;"
-                x-text="p.name"
-              ></div>
-              <div
-                style="font-size:15px;font-weight:800;color:#3fb950;margin-top:8px;"
-                x-text="_formatPeso(p.price)"
-              ></div>
-              <div
-                x-show="p.has_options"
-                style="font-size:10px;color:#8b949e;margin-top:4px;font-weight:700;"
-              >
-                ⚙ con opciones
-              </div>
+        <input type="search" class="p-input" placeholder="Buscar producto..." x-model="search" style="margin-bottom:14px;" />
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+          <button type="button" class="p-btn" :style="activeCat === '' ? 'background:var(--color-brass-soft);color:#141210;border-color:var(--color-brass-soft);' : ''" @click="activeCat = ''">Todas</button>
+          <template x-for="c in categories" :key="c.id">
+            <button type="button" class="p-btn" :style="activeCat === c.id ? 'background:var(--color-brass-soft);color:#141210;border-color:var(--color-brass-soft);' : ''" @click="activeCat = c.id" x-text="c.name"></button>
+          </template>
+        </div>
+
+        <div class="p-scroll" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;max-height:calc(100vh - 260px);overflow-y:auto;padding-right:4px;">
+          <template x-for="p in filteredProducts" :key="p.id">
+            <button type="button" class="p-prod" :class="stockClass(p.id)" @click="addItem(p)">
+              <div style="font-size:13px;font-weight:600;line-height:1.35;margin-bottom:10px;" x-text="p.name"></div>
+              <div style="font-family:var(--font-display);font-size:1.35rem;color:var(--color-brass-soft);line-height:1;" x-text="_formatPeso(p.price)"></div>
+              <div x-show="p.has_options" style="font-size:10px;color:var(--color-lacquer-muted);margin-top:8px;letter-spacing:.04em;text-transform:uppercase;">Con opciones</div>
             </button>
           </template>
-          <p
-            x-show="!filteredProducts.length"
-            style="grid-column:1/-1;text-align:center;color:#8b949e;padding:30px;"
-          >
-            No hay productos que coincidan.
-          </p>
+          <p x-show="!filteredProducts.length" style="grid-column:1/-1;text-align:center;color:var(--color-lacquer-muted);padding:32px;">No hay productos que coincidan.</p>
         </div>
       </main>
 
-      <aside style="width:440px;min-width:400px;flex-shrink:0;">
-        <section
-          class="p-card"
-          style="padding:14px;margin-bottom:14px;"
-        >
-          <div
-            style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"
-          >
-            <strong style="font-size:14px;"
-              >Carrito (<span x-text="cart.length"></span>)</strong
-            >
-            <span
-              style="font-size:11px;color:#8b949e;"
-              x-text="currentTableCode"
-            ></span>
+      <aside class="pos-side">
+        <section class="p-card" style="padding:18px;margin-bottom:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--color-lacquer-line);">
+            <div>
+              <p style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--color-lacquer-muted);margin:0 0 4px;">Carrito</p>
+              <strong style="font-size:14px;font-weight:500;" x-text="cart.length + ' item(s)'"></strong>
+            </div>
+            <span style="font-size:12px;color:var(--color-lacquer-muted);" x-text="currentTableCode"></span>
           </div>
 
-          <label
-            style="display:block;font-size:11px;color:#8b949e;font-weight:700;margin-bottom:5px;"
-          >
-            CLIENTE (OPCIONAL) · identifica la orden en el listado
-          </label>
-          <input
-            type="text"
-            class="p-input"
-            placeholder="Ej: Laura Gómez"
-            x-model="customerName"
-            style="margin-bottom:10px;"
-          />
+          <label style="display:block;font-size:11px;color:var(--color-lacquer-muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;">Cliente (opcional)</label>
+          <input type="text" class="p-input" placeholder="Nombre del cliente" x-model="customerName" style="margin-bottom:14px;" />
 
-          <div
-            x-show="!cart.length"
-            style="text-align:center;color:#8b949e;font-size:13px;padding:16px 0;"
-          >
-            Selecciona productos
-          </div>
+          <div x-show="!cart.length" style="text-align:center;color:var(--color-lacquer-muted);font-size:13px;padding:20px 0;border:1px dashed var(--color-lacquer-line);">Selecciona productos para comenzar</div>
 
-          <div
-            class="p-scroll"
-            x-show="cart.length"
-            style="max-height:26vh;overflow-y:auto;"
-          >
-            <template
-              x-for="(i, idx) in cart"
-              :key="i.line_key"
-            >
-              <div
-                style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed #21262d;"
-              >
+          <div class="p-scroll" x-show="cart.length" style="max-height:26vh;overflow-y:auto;">
+            <template x-for="(i, idx) in cart" :key="i.line_key">
+              <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--color-lacquer-line);">
                 <div style="flex:1;min-width:0;">
-                  <div
-                    style="font-size:12.5px;font-weight:700;"
-                    x-text="i.name"
-                  ></div>
-                  <div
-                    style="font-size:11px;color:#8b949e;"
-                    x-text="_formatPeso(i.price) + ' c/u'"
-                  ></div>
+                  <div style="font-size:13px;font-weight:600;" x-text="i.name"></div>
+                  <div style="font-size:12px;color:var(--color-lacquer-muted);" x-text="_formatPeso(i.price) + ' c/u'"></div>
                 </div>
                 <div style="display:flex;align-items:center;gap:4px;">
-                  <button
-                    type="button"
-                    class="p-btn"
-                    style="background:#21262d;padding:3px 8px;"
-                    @click="changeQty(idx, -1)"
-                  >
-                    −
-                  </button>
-                  <span
-                    style="min-width:20px;text-align:center;font-weight:700;font-size:13px;"
-                    x-text="i.qty"
-                  ></span>
-                  <button
-                    type="button"
-                    class="p-btn"
-                    style="background:#21262d;padding:3px 8px;"
-                    @click="changeQty(idx, 1)"
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    class="p-btn"
-                    style="background:#21262d;color:#f85149;padding:3px 8px;"
-                    @click="removeItem(idx)"
-                  >
-                    ✕
-                  </button>
+                  <button type="button" class="p-btn" style="padding:4px 9px;" @click="changeQty(idx, -1)">−</button>
+                  <span style="min-width:24px;text-align:center;font-weight:600;font-size:13px;" x-text="i.qty"></span>
+                  <button type="button" class="p-btn" style="padding:4px 9px;" @click="changeQty(idx, 1)">+</button>
+                  <button type="button" class="p-btn" style="padding:4px 9px;color:#d89a93;" @click="removeItem(idx)">×</button>
                 </div>
               </div>
             </template>
           </div>
 
-          <div
-            x-show="cart.length"
-            style="margin-top:10px;"
-          >
-            <div
-              style="display:flex;justify-content:space-between;font-size:12px;color:#8b949e;"
-            >
-              <span>Subtotal</span><span x-text="_formatPeso(subtotal)"></span>
-            </div>
-            <template
-              x-for="(amount, label) in taxBreakdown"
-              :key="label"
-            >
-              <div
-                style="display:flex;justify-content:space-between;font-size:11px;color:#8b949e;"
-              >
-                <span x-text="label"></span><span x-text="_formatPeso(amount)"></span>
-              </div>
+          <div x-show="cart.length" style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--color-lacquer-muted);margin-bottom:4px;"><span>Subtotal</span><span x-text="_formatPeso(subtotal)"></span></div>
+            <template x-for="(amount, label) in taxBreakdown" :key="label">
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--color-lacquer-muted);margin-bottom:4px;"><span x-text="label"></span><span x-text="_formatPeso(amount)"></span></div>
             </template>
-            <div
-              style="display:flex;justify-content:space-between;font-size:17px;font-weight:900;margin-top:6px;"
-            >
-              <span>Total</span
-              ><span
-                style="color:#3fb950;"
-                x-text="_formatPeso(total)"
-              ></span>
+            <div style="display:flex;justify-content:space-between;font-size:1.35rem;font-family:var(--font-display);margin-top:10px;padding-top:10px;border-top:1px solid var(--color-lacquer-line);">
+              <span>Total</span><span style="color:var(--color-brass-soft);" x-text="_formatPeso(total)"></span>
             </div>
-
-            <div
-              x-show="createOrderError"
-              x-text="createOrderError"
-              style="margin-top:8px;font-size:12px;color:#ff9b95;"
-            ></div>
-
-            <button
-              type="button"
-              class="p-btn"
-              x-show="!billOrders.length"
-              style="width:100%;background:#2f81f7;padding:12px;margin-top:10px;font-size:14px;"
-              @click="createOrder()"
-            >
-              🛒 Crear orden
-            </button>
-
-            <button
-              type="button"
-              class="p-btn"
-              x-show="billOrders.length"
-              style="width:100%;background:linear-gradient(135deg,#d29922,#a97400);padding:12px;margin-top:10px;font-size:14px;"
-              @click="addItems()"
-            >
-              ➕ Agregar items
-            </button>
-            <div
-              x-show="billOrders.length"
-              style="font-size:11px;color:#8b949e;text-align:center;margin-top:6px;"
-              x-text="targetOrder ? ('Se agregará a la cuenta #' + targetOrder.short) : 'Se creará una cuenta nueva'"
-            ></div>
+            <div x-show="createOrderError" x-text="createOrderError" style="margin-top:10px;font-size:12px;color:#d89a93;"></div>
+            <button type="button" class="p-btn p-btn-primary" x-show="!billOrders.length" style="width:100%;margin-top:14px;padding:12px;" @click="createOrder()">Crear orden</button>
+            <button type="button" class="p-btn p-btn-primary" x-show="billOrders.length" style="width:100%;margin-top:14px;padding:12px;" @click="addItems()">Agregar items</button>
+            <div x-show="billOrders.length" style="font-size:11px;color:var(--color-lacquer-muted);text-align:center;margin-top:8px;" x-text="targetOrder ? ('Se agregará a la cuenta #' + targetOrder.short) : 'Se creará una cuenta nueva'"></div>
           </div>
         </section>
 
@@ -538,105 +156,43 @@
       </aside>
     </div>
 
-    <!-- ══ Modal: piso (imperativo) ══ -->
-    <div
-      class="p-modal"
-      id="floor-modal"
-      hidden
-    >
-      <div
-        class="p-modal-box"
-        style="max-width:820px;"
-      >
+    <div class="p-modal" id="floor-modal" hidden>
+      <div class="p-modal-box" style="max-width:820px;">
         <div class="p-modal-head">
-          <h3 style="margin:0;font-size:15px;font-weight:800;">Seleccionar mesa</h3>
-          <button
-            type="button"
-            class="p-btn"
-            style="background:none;color:#8b949e;font-size:18px;"
-            data-modal-close
-          >
-            ✕
-          </button>
+          <h3 style="margin:0;font-family:var(--font-display);font-size:1.5rem;font-weight:500;">Seleccionar mesa</h3>
+          <button type="button" class="p-btn" style="padding:6px 10px;" data-modal-close>Cerrar</button>
         </div>
-        <div
-          class="p-scroll"
-          style="padding:16px;overflow:auto;"
-        >
-          <div
-            style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#8b949e;margin-bottom:12px;"
-          >
-            <span>🟢 Libre</span><span>🔴 Ocupada</span> <span>🔵 Reservada</span
-            ><span>⚪ Limpieza / fuera de servicio</span>
+        <div class="p-scroll" style="padding:20px;overflow:auto;">
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--color-lacquer-muted);margin-bottom:16px;">
+            <span>Libre</span><span>Ocupada</span><span>Reservada</span><span>Limpieza / fuera de servicio</span>
           </div>
-
           <template x-if="floorLayout">
             <div :style="floorBoardStyle()">
-              <template
-                x-for="t in floorItems"
-                :key="t.table_id"
-              >
-                <div
-                  :style="floorItemStyle(t)"
-                  @click="selectTable(t)"
-                >
+              <template x-for="t in floorItems" :key="t.table_id">
+                <div :style="floorItemStyle(t)" @click="selectTable(t)">
                   <span x-text="t.code"></span>
-                  <span
-                    x-show="t.order_count > 1"
-                    style="font-size:9px;font-weight:800;"
-                    x-text="t.order_count + ' cuentas'"
-                  ></span>
+                  <span x-show="t.order_count > 1" style="font-size:9px;font-weight:700;" x-text="t.order_count + ' cuentas'"></span>
                 </div>
               </template>
             </div>
           </template>
-
-          <h4 style="margin:16px 0 8px;font-size:13px;color:#8b949e;">Otras mesas</h4>
+          <h4 style="margin:20px 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-lacquer-muted);">Otras mesas</h4>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <template
-              x-for="t in floorUnplaced"
-              :key="t.table_id"
-            >
-              <button
-                type="button"
-                :style="floorButtonStyle(t)"
-                @click="selectTable(t)"
-              >
+            <template x-for="t in floorUnplaced" :key="t.table_id">
+              <button type="button" class="p-btn" :style="floorButtonStyle(t)" @click="selectTable(t)">
                 <span x-text="t.code"></span>
-                <span
-                  x-show="t.order_count > 1"
-                  x-text="' (' + t.order_count + ')'"
-                ></span>
+                <span x-show="t.order_count > 1" x-text="' (' + t.order_count + ')' "></span>
               </button>
             </template>
-            <span
-              x-show="!floorUnplaced.length"
-              style="color:#8b949e;font-size:13px;"
-            >
-              No hay mesas adicionales.
-            </span>
+            <span x-show="!floorUnplaced.length" style="color:var(--color-lacquer-muted);font-size:13px;">No hay mesas adicionales.</span>
           </div>
-
           <template x-if="noTableOrders.length">
-            <div style="margin-top:18px;">
-              <h4 style="margin:0 0 8px;font-size:13px;color:#8b949e;">
-                📋 Órdenes sin mesa
-              </h4>
+            <div style="margin-top:20px;">
+              <h4 style="margin:0 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-lacquer-muted);">Órdenes sin mesa</h4>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <template
-                  x-for="o in noTableOrders"
-                  :key="o.order_id"
-                >
-                  <button
-                    type="button"
-                    class="p-btn"
-                    style="background:#21262d;"
-                    @click="selectNoTableOrder(o)"
-                  >
-                    <span
-                      x-text="o.customer_name || ('#' + o.order_id.slice(0,8))"
-                    ></span>
-                    · <span x-text="'$ ' + o.total"></span>
+                <template x-for="o in noTableOrders" :key="o.order_id">
+                  <button type="button" class="p-btn" @click="selectNoTableOrder(o)">
+                    <span x-text="o.customer_name || ('#' + o.order_id.slice(0,8))"></span> · <span x-text="_formatPeso(o.total)"></span>
                   </button>
                 </template>
               </div>
@@ -646,98 +202,32 @@
       </div>
     </div>
 
-    <!-- ══ Modal: para entregar (imperativo) ══ -->
-    <div
-      class="p-modal"
-      id="serve-modal"
-      hidden
-    >
+    <div class="p-modal" id="serve-modal" hidden>
       <div class="p-modal-box">
         <div class="p-modal-head">
-          <h3 style="margin:0;font-size:15px;font-weight:800;">🍽 Para entregar</h3>
+          <h3 style="margin:0;font-family:var(--font-display);font-size:1.5rem;font-weight:500;">Para entregar</h3>
           <div style="display:flex;gap:8px;">
-            <button
-              type="button"
-              class="p-btn"
-              style="background:#30363d;"
-              @click="refreshServe()"
-            >
-              ⟳
-            </button>
-            <button
-              type="button"
-              class="p-btn"
-              style="background:none;color:#8b949e;font-size:18px;"
-              data-modal-close
-            >
-              ✕
-            </button>
+            <button type="button" class="p-btn" @click="refreshServe()">Actualizar</button>
+            <button type="button" class="p-btn" data-modal-close>Cerrar</button>
           </div>
         </div>
-        <div
-          class="p-scroll"
-          style="padding:16px;overflow-y:auto;"
-        >
-          <p
-            x-show="serveError"
-            x-text="serveError"
-            style="color:#ff9b95;font-size:13px;"
-          ></p>
-          <template
-            x-for="si in serveItems"
-            :key="si.id"
-          >
-            <div
-              style="border:1px solid #2a323b;border-left:3px solid #2ea043;border-radius:10px;padding:12px;margin-bottom:10px;background:#0d1117;"
-            >
-              <div
-                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"
-              >
-                <strong
-                  style="font-size:13px;"
-                  x-text="si.table_code"
-                ></strong>
-                <span
-                  class="p-chip"
-                  :style="'background:' + statusColor(si.status)"
-                  x-text="statusLabel(si.status)"
-                ></span>
+        <div class="p-scroll" style="padding:20px;overflow-y:auto;">
+          <p x-show="serveError" x-text="serveError" style="color:#d89a93;font-size:13px;"></p>
+          <template x-for="si in serveItems" :key="si.id">
+            <div style="border:1px solid var(--color-lacquer-line);border-left:3px solid var(--color-success);border-radius:4px;padding:14px;margin-bottom:10px;background:#191614;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <strong style="font-family:var(--font-display);font-size:1.2rem;font-weight:500;" x-text="si.table_code"></strong>
+                <span class="p-chip" :style="'background:rgba(176,141,99,.14);color:var(--color-brass-soft);'" x-text="statusLabel(si.status)"></span>
               </div>
-              <div
-                style="font-weight:700;font-size:14px;"
-                x-text="si.quantity + '× ' + si.product_name"
-              ></div>
-              <div
-                x-show="si.options_label"
-                x-text="si.options_label"
-                style="font-size:11px;color:#8b949e;margin-top:3px;"
-              ></div>
-              <div style="display:flex;gap:6px;margin-top:10px;">
-                <button
-                  type="button"
-                  class="p-btn"
-                  style="flex:1;background:#2f81f7;"
-                  @click="serveItem(si)"
-                >
-                  🍽 Entregar
-                </button>
-                <button
-                  type="button"
-                  class="p-btn"
-                  style="background:#f85149;"
-                  @click="cancelServeItem(si)"
-                >
-                  🗑
-                </button>
+              <div style="font-weight:600;font-size:14px;" x-text="si.quantity + '× ' + si.product_name"></div>
+              <div x-show="si.options_label" x-text="si.options_label" style="font-size:12px;color:var(--color-lacquer-muted);margin-top:3px;"></div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <button type="button" class="p-btn p-btn-primary" style="flex:1;" @click="serveItem(si)">Entregar</button>
+                <button type="button" class="p-btn" style="color:#d89a93;" @click="cancelServeItem(si)">Cancelar</button>
               </div>
             </div>
           </template>
-          <p
-            x-show="!serveItems.length && !serveError"
-            style="text-align:center;color:#8b949e;padding:24px;"
-          >
-            Nada pendiente por entregar.
-          </p>
+          <p x-show="!serveItems.length && !serveError" style="text-align:center;color:var(--color-lacquer-muted);padding:24px;">Nada pendiente por entregar.</p>
         </div>
       </div>
     </div>

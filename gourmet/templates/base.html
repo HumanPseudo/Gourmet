@@ -1,131 +1,72 @@
 {% load static %}
 <!doctype html>
-<html>
+<html lang="es">
   <head>
-    <title>{% block head_title %}{% endblock %}</title>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token }}" />
+    <title>{% block head_title %}Gourmet{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700&display=swap"
       rel="stylesheet"
-      href="{% static 'bundles/main.css' %}"
     />
+    <link rel="stylesheet" href="{% static 'bundles/main.css' %}" />
+    {% block extra_head %}{% endblock %}
   </head>
-  <body>
-
-    <nav
-      style="padding: 10px; background: #f8f9fa; border-bottom: 1px solid #dee2e6; margin-bottom: 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;"
-    >
-      <a
-        href="{% url 'index' %}"
-        style="font-weight: bold; text-decoration: none; color: #333; font-size: 16px;"
-        >Gourmet</a
-      >
-      {% if user.is_authenticated %}
-        {% if user.is_superuser %}
-          <a
-            href="{% url 'admin:index' %}"
-            style="color:#6c757d;text-decoration:none;font-size:13px;"
-            >⚙ Admin Django</a
-          >
-
-        {% endif %}
-        {% if user.is_staff %}
-          <a
-            href="{% url 'pos' %}"
-            style="color:#007bff;text-decoration:none;font-size:13px;"
-            >🖥 POS</a
-          >
-          <a
-            href="{% url 'kitchen' %}"
-            style="color:#17a2b8;text-decoration:none;font-size:13px;"
-            >🍳 Cocina</a
-          >
-          <a
-            href="{% url 'pos_to_serve' %}"
-            style="color:#fff;text-decoration:none;font-size:13px;"
-            >🍽 Para entregar</a
-          >
-          <a
-            href="{% url 'order_list' %}"
-            style="color:#28a745;text-decoration:none;font-size:13px;"
-            >📋 Órdenes</a
-          >
-          <a
-            href="{% url 'floor_view' %}"
-            style="color:#20c997;text-decoration:none;font-size:13px;"
-            >🗺 Piso</a
-          >
-          <a
-            href="{% url 'reservation_calendar' %}"
-            style="color:#6f42c1;text-decoration:none;font-size:13px;"
-            >📅 Reservas</a
-          >
-          <a
-            href="{% url 'print_qr_tables' %}"
-            style="color:#fd7e14;text-decoration:none;font-size:13px;"
-            >📱 Generar QRs</a
-          >
-          {% if user.is_superuser or user.role.name == 'admin' %}
-            <a
-              href="{% url 'dashboard' %}"
-              style="color:#ffc107;text-decoration:none;font-size:13px;"
-              >📊 Dashboard</a
-            >
-            <a
-              href="{% url 'inventory_list' %}"
-              style="color:#6c757d;text-decoration:none;font-size:13px;"
-              >📦 Inventario</a
-            >
+  <body class="g-shell{% block body_class %}{% endblock %}">
+    <header class="g-header">
+      <div class="g-header-inner">
+        <a href="{% url 'index' %}" class="g-brand" aria-label="Gourmet inicio">Gourmet</a>
+        <nav class="g-nav" aria-label="Principal">
+          {% if user.is_authenticated %}
+            {% if user.is_staff %}
+              <a class="g-nav-link" href="{% url 'pos' %}">POS</a>
+              <a class="g-nav-link" href="{% url 'kitchen' %}">Cocina</a>
+              <a class="g-nav-link" href="{% url 'pos_to_serve' %}">Para entregar</a>
+              <a class="g-nav-link" href="{% url 'order_list' %}">Órdenes</a>
+              <a class="g-nav-link" href="{% url 'floor_view' %}">Piso</a>
+              <a class="g-nav-link" href="{% url 'reservation_calendar' %}">Reservas</a>
+              <a class="g-nav-link" href="{% url 'print_qr_tables' %}">QR</a>
+              {% if user.is_superuser or user.role.name == 'admin' %}
+                <a class="g-nav-link" href="{% url 'dashboard' %}">Dashboard</a>
+                <a class="g-nav-link" href="{% url 'inventory_list' %}">Inventario</a>
+              {% endif %}
+              {% if user.is_superuser %}
+                <a class="g-nav-link" href="{% url 'admin:index' %}">Admin</a>
+              {% endif %}
+            {% endif %}
+            <div class="g-nav-meta">
+              <span>{{ user.name|default:user.email }}</span>
+              <form action="{% url 'logout' %}" method="post" style="display:inline;margin:0;">
+                {% csrf_token %}
+                <button type="submit" class="g-nav-link">Cerrar sesión</button>
+              </form>
+            </div>
+          {% else %}
+            <div class="g-nav-meta">
+              <a class="g-nav-link" href="{% url 'login' %}">Iniciar sesión</a>
+            </div>
           {% endif %}
-        {% endif %}
-        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
-          <span style="font-size:13px;color:#666;"
-            >{{ user.name|default:user.email }}</span
-          >
-          <form
-            action="{% url 'logout' %}"
-            method="post"
-            style="display: inline;"
-          >
-            {% csrf_token %}
-            <button
-              type="submit"
-              style="background: none; border: none; color: #007bff; cursor: pointer; text-decoration: underline; padding: 0; font-size:13px;"
-            >
-              Cerrar Sesión
-            </button>
-          </form>
-        </div>
-      {% else %}
-        <div style="margin-left: auto;">
-          <a
-            href="{% url 'login' %}"
-            style="color:#007bff;text-decoration:none;font-size:13px;margin-left:8px;"
-            >Iniciar Sesión</a
-          >
-        </div>
-      {% endif %}
-    </nav>
-    <div id="container">
-      {% if messages %}
-        {% for message in messages %}
-          <div
-            class="alert alert-{{ message.tags }}"
-            style="padding: 10px; margin-bottom: 10px; border-radius: 4px; background-color: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460;"
-          >
-            {{ message }}
-          </div>
-        {% endfor %}
-      {% endif %}
+        </nav>
+      </div>
+    </header>
 
-      {% block content %}
-      {% endblock %}
-    </div>
+    <main id="container" class="{% block container_class %}g-container{% endblock %}">
+      {% if messages %}
+        <div class="mb-6" style="margin-bottom:24px;">
+          {% for message in messages %}
+            <div class="g-alert g-alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+
     <script src="{% static 'vendor/htmx.min.js' %}"></script>
     <script src="{% static 'htmx-csrf.js' %}"></script>
-    <script
-      defer
-      src="{% static 'vendor/alpine.min.js' %}"
-    ></script>
+    <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+    {% block extra_scripts %}{% endblock %}
   </body>
 </html>
