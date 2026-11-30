@@ -63,7 +63,7 @@
         {% endif %}
       </nav>
       <div style="margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <button type="button" id="theme-toggle" class="p-btn" onclick="window.gourmetTheme && window.gourmetTheme.toggle()">Tema oscuro</button>
+        <button type="button" id="theme-toggle" class="p-btn">Tema oscuro</button>
         <button type="button" class="p-btn" data-modal-open="floor-modal" @click="refreshFloor()">Mesa: <span x-text="currentTableCode"></span></button>
         <span class="p-chip" x-show="targetOrder" x-cloak x-text="'Cuenta #' + (targetOrder ? targetOrder.short : '')"></span>
         <button type="button" class="p-btn" data-modal-open="serve-modal" @click="refreshServe()">Para entregar</button>

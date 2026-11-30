@@ -40,7 +40,7 @@
               {% endif %}
             {% endif %}
             <div class="g-nav-meta">
-              <button type="button" id="theme-toggle" class="g-nav-link" onclick="window.gourmetTheme && window.gourmetTheme.toggle()">Tema oscuro</button>
+              <button type="button" id="theme-toggle" class="g-nav-link">Tema oscuro</button>
               <span>{{ user.name|default:user.email }}</span>
               <form action="{% url 'logout' %}" method="post" style="display:inline;margin:0;">
                 {% csrf_token %}
@@ -49,7 +49,7 @@
             </div>
           {% else %}
             <div class="g-nav-meta">
-              <button type="button" id="theme-toggle" class="g-nav-link" onclick="window.gourmetTheme && window.gourmetTheme.toggle()">Tema oscuro</button>
+              <button type="button" id="theme-toggle" class="g-nav-link">Tema oscuro</button>
               <a class="g-nav-link" href="{% url 'login' %}">Iniciar sesión</a>
             </div>
           {% endif %}
