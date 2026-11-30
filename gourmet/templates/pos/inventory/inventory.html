@@ -82,7 +82,7 @@
                 <input type="number" name="cost_price" value="{{ item.cost_price|default:'' }}" step="0.01" style="padding: 4px 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; width: 80px;">
                 <button type="submit" style="background: #007bff; color: #fff; border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 12px;">Guardar</button>
               </form>
-              <form method="post" action="{% url 'inventory_delete' item.id %}" style="display:inline;margin-top:4px;" onsubmit="return confirm('¿Eliminar {{ item.name }}?')">
+              <form method="post" action="{% url 'inventory_delete' item.id %}" style="display:inline;margin-top:4px;" onsubmit="return confirm('¿Eliminar {{ item.name|escapejs }}?')">
                 {% csrf_token %}
                 <button type="submit" style="background:none;border:none;color:#dc3545;cursor:pointer;font-size:12px;padding:2px 0;">Eliminar</button>
               </form>
