@@ -44,6 +44,11 @@
             {% endif %}
             <div class="g-nav-meta">
               <button type="button" id="theme-toggle" class="g-nav-link">Tema oscuro</button>
+              {% if request.tenant %}
+                <span class="g-nav-link" style="opacity:.85;">Tenant: {{ request.tenant.name }}</span>
+              {% elif user.is_superuser %}
+                <span class="g-nav-link" style="opacity:.65;">Tenant: global</span>
+              {% endif %}
               <span>{{ user.name|default:user.email }}</span>
               <form action="{% url 'logout' %}" method="post" style="display:inline;margin:0;">
                 {% csrf_token %}
