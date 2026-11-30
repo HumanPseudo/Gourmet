@@ -94,7 +94,6 @@
 [hidden] { display: none !important; }
 
 @layer components {
-  /* Shell */
   .g-shell { min-height: 100vh; background: var(--g-bg); }
   .g-header {
     position: sticky; top: 0; z-index: 100;
@@ -124,7 +123,6 @@
   .g-container { max-width: 1200px; margin: 0 auto; padding: 40px 24px 64px; }
   .g-container-wide { max-width: 1400px; margin: 0 auto; padding: 32px 24px 64px; }
 
-  /* Type */
   .g-eyebrow {
     font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
     color: var(--g-muted); margin-bottom: 12px;
@@ -134,7 +132,6 @@
   .g-faint { color: var(--g-faint); }
   .g-mono { font-family: var(--font-mono); font-size: 0.92em; }
 
-  /* Panels */
   .g-panel {
     background: var(--g-surface);
     border: 1px solid var(--g-line);
@@ -146,7 +143,6 @@
     display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   }
 
-  /* Buttons */
   .g-btn {
     appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     padding: 10px 18px; border-radius: var(--g-radius); border: 1px solid transparent;
@@ -166,7 +162,6 @@
   .g-btn-sm { padding: 7px 12px; font-size: 11px; }
   .g-btn-block { width: 100%; }
 
-  /* Inputs */
   .g-label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--g-muted); margin-bottom: 6px; }
   .g-input, .g-select, .g-textarea {
     width: 100%; padding: 11px 12px; border-radius: var(--g-radius);
@@ -179,7 +174,6 @@
   }
   .g-field { margin-bottom: 20px; }
 
-  /* Status */
   .g-chip {
     display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
     border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
@@ -192,7 +186,6 @@
   .g-chip-info { background: var(--color-info-wash); color: var(--color-info); }
   .g-chip-accent { background: var(--g-accent-wash); color: var(--g-accent); }
 
-  /* Tables */
   .g-table-wrap { overflow-x: auto; border: 1px solid var(--g-line); border-radius: var(--g-radius-md); background: var(--g-surface); }
   .g-table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .g-table th {
@@ -203,20 +196,17 @@
   .g-table tbody tr:last-child td { border-bottom: none; }
   .g-table tbody tr:hover { background: rgba(247,245,242,.7); }
 
-  /* Alerts */
   .g-alert { padding: 14px 16px; border: 1px solid var(--g-line); border-radius: var(--g-radius); font-size: 14px; margin-bottom: 16px; }
   .g-alert-info, .g-alert-success { background: var(--color-success-wash); color: var(--color-success); border-color: rgba(74,103,65,.15); }
   .g-alert-warning { background: var(--color-warning-wash); color: var(--color-warning); border-color: rgba(138,106,47,.15); }
   .g-alert-error, .g-alert-danger { background: var(--color-danger-wash); color: var(--color-danger); border-color: rgba(139,74,68,.15); }
 
-  /* Grid / stats */
   .g-stat { padding: 20px 0; border-top: 1px solid var(--g-line); }
   .g-stat-label { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--g-muted); margin-bottom: 8px; }
   .g-stat-value { font-family: var(--font-display); font-size: 2rem; line-height: 1.1; color: var(--g-text); font-variant-numeric: tabular-nums; }
   .g-stat-value-sm { font-size: 1.5rem; }
   .g-divider { height: 1px; background: var(--g-line); border: 0; margin: 24px 0; }
 
-  /* Dark lacquer variant (POS/KDS) */
   .g-dark {
     --g-bg: var(--color-lacquer);
     --g-surface: var(--color-lacquer-surface);
@@ -241,7 +231,6 @@
   .g-dark .g-table th { background: transparent; }
   .g-dark .g-table tbody tr:hover { background: rgba(255,255,255,.02); }
 
-  /* POS compatibility aliases (keep JS/CSS hooks working) */
   .p-modal[hidden] { display: none !important; }
   .p-modal {
     position: fixed; inset: 0; z-index: 3000; background: rgba(20,18,16,.62);
