@@ -1,5 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Not Found</title></head>
-<body><h1>404 Not Found</h1></body>
-</html>
+{% extends "base.html" %}
+{% block head_title %}No encontrado | Gourmet{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin:32px auto 0;">
+  <p class="g-eyebrow">Error 404</p>
+  <h1 style="margin-bottom:12px;">Página no encontrada</h1>
+  <p class="g-lead" style="margin-bottom:28px;">La página que buscas no existe o fue movida.</p>
+  <a href="{% url 'index' %}" class="g-btn g-btn-secondary">Volver al inicio</a>
+</div>
+{% endblock %}

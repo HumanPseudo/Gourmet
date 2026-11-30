@@ -1,75 +1,76 @@
 {% extends "base.html" %}
-
-{% block head_title %}Dashboard | {{ project_name }}{% endblock %}
-
+{% block head_title %}Inicio | {{ project_name }}{% endblock %}
 {% block content %}
-  <div style="padding: 20px; max-width: 800px; margin: 0 auto;">
-    <h1 style="margin-bottom: 8px;">Bienvenido a {{ project_name }}</h1>
+<div style="max-width:960px;">
+  <p class="g-eyebrow">{{ project_name }}</p>
+  <h1 style="margin-bottom:16px;">Operación de sala, con calma y precisión.</h1>
+  <p class="g-lead" style="margin-bottom:40px;">Accede a los módulos del sistema según tu rol. Cada herramienta está diseñada para acompañar el ritmo del servicio.</p>
 
-    {% if user.is_authenticated %}
-      <div
-        style="background: #e9ecef; padding: 20px; border-radius: 8px; margin-bottom: 20px;"
-      >
-        <p><strong>Email:</strong> {{ user.email }}</p>
-        <p><strong>Nombre:</strong> {{ user.name|default:"No especificado" }}</p>
-        <p><strong>Rol:</strong> {{ user.role.name|default:"Sin rol asignado" }}</p>
+  {% if user.is_authenticated %}
+    <div class="g-panel g-panel-pad" style="margin-bottom:32px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:24px;">
+        <div>
+          <div class="g-label">Usuario</div>
+          <div style="font-size:15px;">{{ user.name|default:user.email }}</div>
+        </div>
+        <div>
+          <div class="g-label">Email</div>
+          <div style="font-size:15px;">{{ user.email }}</div>
+        </div>
+        <div>
+          <div class="g-label">Rol</div>
+          <div style="font-size:15px;">{{ user.role.name|default:"Sin rol asignado" }}</div>
+        </div>
       </div>
+    </div>
 
-      <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-        {% if user.is_staff %}
-          {% if user.is_admin or user.is_waiter %}
-          <a
-            href="{% url 'pos' %}"
-            style="background: #007bff; color: #fff; padding: 20px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; flex: 1; text-align: center; min-width: 140px;"
-            >POS</a
-          >
-          {% endif %}
-          {% if user.is_admin or user.is_waiter or user.is_kitchen %}
-          <a
-            href="{% url 'kitchen' %}"
-            style="background: #17a2b8; color: #fff; padding: 20px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; flex: 1; text-align: center; min-width: 140px;"
-            >Cocina</a
-          >
-          <a
-            href="{% url 'order_list' %}"
-            style="background: #28a745; color: #fff; padding: 20px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; flex: 1; text-align: center; min-width: 140px;"
-            >Órdenes</a
-          >
-          {% endif %}
-          {% if user.is_admin %}
-            <a
-              href="{% url 'dashboard' %}"
-              style="background: #ffc107; color: #333; padding: 20px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; flex: 1; text-align: center; min-width: 140px;"
-              >Dashboard</a
-            >
-            <a
-              href="{% url 'inventory_list' %}"
-              style="background: #6c757d; color: #fff; padding: 20px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; flex: 1; text-align: center; min-width: 140px;"
-              >Inventario</a
-            >
-          {% endif %}
-          {% if user.is_superuser %}
-            <a
-              href="{% url 'admin:index' %}"
-              style="background: #343a40; color: #fff; padding: 20px 32px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 16px; flex: 1; text-align: center; min-width: 140px;"
-              >Admin Django</a
-            >
-          {% endif %}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:var(--g-line);border:1px solid var(--g-line);">
+      {% if user.is_staff %}
+        {% if user.is_admin or user.is_waiter %}
+          <a href="{% url 'pos' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Servicio</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">POS</div>
+            <div class="g-muted" style="font-size:14px;">Terminal de punto de venta y cuentas.</div>
+          </a>
         {% endif %}
-      </div>
-    {% else %}
-      <div
-        style="background: #fff3cd; padding: 20px; border-radius: 8px; border: 1px solid #ffeeba;"
-      >
-        <p style="margin-bottom: 12px;">
-          Explora nuestro menú o inicia sesión para acceder al sistema.
-        </p>
-        <a
-          href="{% url 'login' %}"
-          style="background: #007bff; color: #fff; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block; margin-left: 8px;"
-          >Iniciar Sesión</a
-        >
-      </div>
-    {% endif %}
-  </div>
+        {% if user.is_admin or user.is_waiter or user.is_kitchen %}
+          <a href="{% url 'kitchen' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Cocina</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">KDS</div>
+            <div class="g-muted" style="font-size:14px;">Flujo de preparación en tiempo real.</div>
+          </a>
+          <a href="{% url 'order_list' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Servicio</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Órdenes</div>
+            <div class="g-muted" style="font-size:14px;">Estado, cobro y detalle de pedidos.</div>
+          </a>
+        {% endif %}
+        {% if user.is_admin %}
+          <a href="{% url 'dashboard' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Gestión</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Dashboard</div>
+            <div class="g-muted" style="font-size:14px;">Ventas, pagos y productos destacados.</div>
+          </a>
+          <a href="{% url 'inventory_list' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Gestión</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Inventario</div>
+            <div class="g-muted" style="font-size:14px;">Insumos, stock, movimientos y recetas.</div>
+          </a>
+        {% endif %}
+        {% if user.is_superuser %}
+          <a href="{% url 'admin:index' %}" style="background:var(--g-surface);padding:28px;text-decoration:none;display:block;">
+            <div class="g-label">Sistema</div>
+            <div style="font-family:var(--font-display);font-size:1.75rem;color:var(--g-text);margin-bottom:8px;">Admin</div>
+            <div class="g-muted" style="font-size:14px;">Administración avanzada de Django.</div>
+          </a>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="g-panel g-panel-pad" style="max-width:560px;">
+      <p class="g-muted" style="margin-bottom:20px;">Explora el menú público o inicia sesión para acceder al sistema.</p>
+      <a href="{% url 'login' %}" class="g-btn g-btn-primary">Iniciar sesión</a>
+    </div>
+  {% endif %}
+</div>
 {% endblock %}

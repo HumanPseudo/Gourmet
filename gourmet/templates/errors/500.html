@@ -1,5 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Server Error</title></head>
-<body><h1>500 Server Error</h1></body>
-</html>
+{% extends "base.html" %}
+{% block head_title %}Error del servidor | Gourmet{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin:32px auto 0;">
+  <p class="g-eyebrow">Error 500</p>
+  <h1 style="margin-bottom:12px;">Error interno</h1>
+  <p class="g-lead" style="margin-bottom:28px;">Ocurrió un error inesperado. Intenta nuevamente en unos momentos.</p>
+  <a href="{% url 'index' %}" class="g-btn g-btn-secondary">Volver al inicio</a>
+</div>
+{% endblock %}

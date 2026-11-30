@@ -5,7 +5,7 @@
   hx-get="{% url 'customer_order_status' table_code order.id %}"
   hx-trigger="every 15s"
   hx-swap="outerHTML"
-  style="background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;"
+  style="background:var(--g-surface-alt);border:1px solid #e5e7eb;border-radius:10px;padding:16px;"
 >
   <div
     style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;"
@@ -17,13 +17,13 @@
     <div style="display:flex;gap:6px;align-items:center;">
       {% if paid %}
         <span
-          style="background:#0d6efd;color:#fff;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;"
+          class="g-chip g-chip-info"
         >
-          💳 Pagado
+          Pagado
         </span>
       {% endif %}
       <span
-        style="background:#28a745;color:#fff;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;"
+        style="background:var(--color-success);color:#fff;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:700;"
       >
         {{ overall_label }}
       </span>
@@ -43,7 +43,7 @@
       {% for item in items %}
         <tr style="border-bottom:1px solid #f0f0f0;">
           <td style="padding:10px 0;">
-            <div style="font-weight:600;color:#333;">
+            <div style="font-weight:600;color:var(--g-text);">
               {{ item.quantity }}x {{ item.product_name }}
             </div>
             {% if item.selected_options %}
@@ -55,13 +55,13 @@
               </div>
             {% endif %}
           </td>
-          <td style="padding:10px 0;text-align:right;color:#666;">
+          <td style="padding:10px 0;text-align:right;color:var(--g-muted);">
             {{ item.product_price|floatformat:2|peso }}
           </td>
           <td style="padding:10px 8px;text-align:center;">
             <span
               style="
-              --badge-bg: {% if item.status == 'pending' %}#6c757d{% elif item.status == 'preparing' %}#fd7e14{% elif item.status == 'ready' %}#28a745{% else %}#0d6efd{% endif %};
+              --badge-bg: {% if item.status == 'pending' %}#766f68{% elif item.status == 'preparing' %}#8a6a2f{% elif item.status == 'ready' %}#4a6741{% else %}#4f5f6b{% endif %};
               padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;color:#fff;
               background: var(--badge-bg);
             "
@@ -75,7 +75,7 @@
                 hx-get="{% url 'product_modal_public' table_code item.product_id %}?edit_item={{ item.id }}"
                 hx-target="#product-modal-container"
                 hx-swap="innerHTML"
-                style="background:#007bff;color:#fff;border:none;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer;margin-right:6px;"
+                style="background:var(--g-text);color:#fff;border:none;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer;margin-right:6px;"
               >
                 Modificar
               </button>
@@ -88,7 +88,7 @@
                 hx-target="#order-status-box"
                 hx-swap="outerHTML"
                 hx-confirm="¿Cancelar este item?"
-                style="background:#dc3545;color:#fff;border:none;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer;"
+                style="background:var(--color-danger);color:#fff;border:none;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer;"
               >
                 Cancelar
               </button>

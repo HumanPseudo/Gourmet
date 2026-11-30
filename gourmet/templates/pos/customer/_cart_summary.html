@@ -3,7 +3,7 @@
 <div
   id="cart-summary"
   x-data="{ open: false }"
-  style="position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff; border-top: 2px solid #dee2e6; padding: 12px 20px; box-shadow: 0 -4px 12px rgba(0,0,0,0.1); z-index: 1000;"
+  style="position: fixed; bottom: 0; left: 0; right: 0; background:var(--g-surface-alt); border-top: 1px solid var(--g-line); padding: 12px 20px; box-shadow: 0 -4px 12px rgba(0,0,0,0.1); z-index: 1000;"
 >
   <!-- MODAL DEL CARRITO -->
   <div
@@ -14,18 +14,18 @@
   >
     <div
       @click.away="open = false"
-      style="background: #ffffff; border-radius: 8px; width: 100%; max-width: 560px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.2);"
+      style="background:var(--g-surface-alt)fff; border-radius: 8px; width: 100%; max-width: 560px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.2);"
     >
       <div
-        style="padding: 14px 16px; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; align-items: center; background: #f8f9fa;"
+        style="padding: 14px 16px; border-bottom:1px solid var(--g-line-soft); display: flex; justify-content: space-between; align-items: center; background:var(--g-surface);"
       >
-        <h3 style="margin: 0; font-size: 16px; font-weight: bold; color: #333;">
+        <h3 style="margin: 0; font-size: 16px; font-weight: bold; color:var(--g-text);">
           Tu Carrito
         </h3>
         <button
           type="button"
           @click="open = false"
-          style="background: none; border: none; font-size: 22px; cursor: pointer; color: #666; line-height: 1;"
+          style="background: none; border: none; font-size: 22px; cursor: pointer; color:var(--g-muted); line-height: 1;"
         >
           &times;
         </button>
@@ -44,7 +44,7 @@
           <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
             <thead>
               <tr
-                style="border-bottom: 2px solid #dee2e6; text-align: left; color: #666; font-size: 12px;"
+                style="border-bottom:1px solid var(--g-line); text-align: left; color:var(--g-muted); font-size: 12px;"
               >
                 <th style="padding-bottom: 8px;">Producto</th>
                 <th style="padding-bottom: 8px; text-align: center;">Cant.</th>
@@ -58,11 +58,11 @@
                 <tr
                   style="border-bottom: 1px solid #f0f0f0; --opacity: {% if line.invalid %}0.65{% else %}1{% endif %};"
                 >
-                  <td style="padding: 10px 0; color: #333;">
+                  <td style="padding: 10px 0; color:var(--g-text);">
                     <div style="font-weight: 600;">
                       {{ line.product_name }}
                       {% if line.invalid %}
-                        <span style="color:#dc3545; font-size:11px; font-weight:700;">
+                        <span style="color:var(--color-danger); font-size:11px; font-weight:700;">
                           (No disponible)</span
                         >
                       {% endif %}
@@ -73,14 +73,14 @@
                       </div>
                     {% endif %}
                   </td>
-                  <td style="padding: 10px 0; text-align: center; color: #666;">
+                  <td style="padding: 10px 0; text-align: center; color:var(--g-muted);">
                     {{ line.quantity }}
                   </td>
-                  <td style="padding: 10px 0; text-align: right; color: #666;">
+                  <td style="padding: 10px 0; text-align: right; color:var(--g-muted);">
                     {{ line.unit_price|floatformat:2|peso }}
                   </td>
                   <td
-                    style="padding: 10px 0; text-align: right; font-weight: bold; color: #28a745;"
+                    style="padding: 10px 0; text-align: right; font-weight: bold; color:var(--color-success);"
                   >
                     {{ line.total|floatformat:2|peso }}
                   </td>
@@ -99,7 +99,7 @@
                       />
                       <button
                         type="submit"
-                        style="background: #dc3545; color: #fff; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px;"
+                        style="background:var(--color-danger); color: #fff; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px;"
                         title="Eliminar del carrito"
                       >
                         Eliminar
@@ -112,7 +112,7 @@
           </table>
         {% else %}
           <p
-            style="text-align: center; color: #6c757d; margin: 20px 0; font-size: 14px;"
+            style="text-align: center; color:var(--g-muted); margin: 20px 0; font-size: 14px;"
           >
             No hay productos en el carrito todavía.
           </p>
@@ -120,18 +120,18 @@
       </div>
 
       <div
-        style="padding: 14px 16px; border-top: 1px solid #dee2e6; background: #f8f9fa; display: flex; justify-content: space-between; align-items: center;"
+        style="padding: 14px 16px; border-top: 1px solid var(--g-line); background:var(--g-surface); display: flex; justify-content: space-between; align-items: center;"
       >
         <div>
-          <span style="font-size: 13px; color: #666;">Total: </span>
-          <strong style="font-size: 18px; color: #28a745;"
+          <span style="font-size: 13px; color:var(--g-muted);">Total: </span>
+          <strong style="font-size: 18px; color:var(--color-success);"
             >{{ cart_total|floatformat:2|peso }}</strong
           >
         </div>
         <button
           type="button"
           @click="open = false"
-          style="background: #6c757d; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold;"
+          style="background:#766f68; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: bold;"
         >
           Cerrar
         </button>
@@ -147,15 +147,15 @@
       <button
         type="button"
         @click="open = true"
-        style="background: #f8f9fa; border: 1px solid #ced4da; padding: 6px 12px; border-radius: 6px; font-size: 14px; font-weight: bold; color: #333; cursor: pointer; display: flex; align-items: center; gap: 6px;"
+        style="background:var(--g-surface); border: 1px solid #ced4da; padding: 6px 12px; border-radius: 6px; font-size: 14px; font-weight: bold; color:var(--g-text); cursor: pointer; display: flex; align-items: center; gap: 6px;"
       >
         {{ cart_count }} item{{ cart_count|pluralize }}
         <span
-          style="font-size: 11px; color: #007bff; text-decoration: underline; margin-left: 2px;"
+          style="font-size: 11px; color:var(--g-accent); text-decoration: underline; margin-left: 2px;"
           >(Ver detalle)</span
         >
       </button>
-      <span style="font-size: 20px; font-weight: bold; color: #28a745;"
+      <span style="font-size: 20px; font-weight: bold; color:var(--color-success);"
         >{{ cart_total|floatformat:2|peso }}</span
       >
     </div>
@@ -171,7 +171,7 @@
           type="submit"
           {% if has_invalid %}disabled{% endif %}
           style="
-                            --btn-bg: {% if has_invalid %}#d1d5db{% else %}#28a745{% endif %};
+                            --btn-bg: {% if has_invalid %}#c7c0b8{% else %}var(--color-success){% endif %};
                             --btn-color: {% if has_invalid %}#6b7280{% else %}#ffffff{% endif %};
                             --btn-cursor: {% if has_invalid %}not-allowed{% else %}pointer{% endif %};
                             background: var(--btn-bg);
@@ -184,7 +184,7 @@
         </button>
       </form>
     {% else %}
-      <span style="color: #6c757d; font-style: italic; font-size: 13px;"
+      <span style="color:var(--g-muted); font-style: italic; font-size: 13px;"
         >Agrega productos al carrito</span
       >
     {% endif %}

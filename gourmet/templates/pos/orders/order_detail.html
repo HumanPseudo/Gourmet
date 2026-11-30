@@ -4,44 +4,42 @@
 {% block content %}
 <style>
 .amount-lg { font-size:28px; font-weight:700; }
-.pay-box { background:#f8f9fa; border:2px solid #28a745; border-radius:12px; padding:20px; margin-bottom:24px; }
+.pay-box { background:var(--g-surface); border:1px solid var(--g-line);border-left:3px solid var(--color-success); border-radius:12px; padding:20px; margin-bottom:24px; }
 .pay-box .row { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
 .pay-box label { display:block; font-size:12px; font-weight:600; margin-bottom:4px; color:#555; }
 .pay-box select, .pay-box input { padding:10px; border:1px solid #ccc; border-radius:6px; font-size:15px; }
 </style>
 
 <div style="padding:20px;max-width:900px;margin:0 auto;">
-  <a href="{% url 'order_list' %}" style="color:#007bff;text-decoration:none;font-size:14px;">&larr; Órdenes</a>
-
-  <div style="display:flex;justify-content:space-between;align-items:start;margin:12px 0 20px;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
     <div>
-      <h1 style="margin:0;font-size:22px;">Orden #{{ order.pk|stringformat:".8s" }}</h1>
+      <div><p class="g-eyebrow">Orden</p><h1 style="margin-bottom:8px;">#{{ order.pk|stringformat:".8s" }}</h1>
       <div style="display:flex;gap:12px;margin-top:6px;flex-wrap:wrap;">
-        <span style="background:{% if order.status == 'open' %}#28a745{% elif order.status == 'closed' %}#6c757d{% else %}#dc3545{% endif %};color:#fff;padding:3px 10px;border-radius:12px;font-size:12px;">{{ order.status }}</span>
-        <span style="color:#666;font-size:13px;">Mesa: <strong>{{ order.table.code|default:"—" }}</strong></span>
-        {% if order.customer_name %}<span style="color:#666;font-size:13px;">Cliente: <strong>{{ order.customer_name }}</strong></span>{% endif %}
-        <span style="color:#999;font-size:13px;">{{ order.created_at|date:"d/m H:i" }}</span>
+        <span style="background:{% if order.status == 'open' %}var(--color-success-wash){% elif order.status == 'closed' %}#f0ede8{% else %}var(--color-danger-wash){% endif %};color:{% if order.status == 'open' %}var(--color-success){% elif order.status == 'closed' %}var(--g-muted){% else %}var(--color-danger){% endif %};padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;">{{ order.status }}</span>
+        <span style="color:var(--g-muted);font-size:13px;">Mesa: <strong>{{ order.table.code|default:"—" }}</strong></span>
+        {% if order.customer_name %}<span style="color:var(--g-muted);font-size:13px;">Cliente: <strong>{{ order.customer_name }}</strong></span>{% endif %}
+        <span style="color:var(--g-faint);font-size:13px;">{{ order.created_at|date:"d/m H:i" }}</span>
       </div>
     </div>
     <div style="text-align:right;">
-      <div class="amount-lg">{{ order.total|floatformat:2|peso }}</div>
-      <div style="color:#999;font-size:12px;">Subtotal: {{ order.subtotal|floatformat:2|peso }}</div>
+      <div style="font-family:var(--font-display);font-size:2.4rem;line-height:1;">{{ order.total|floatformat:2|peso }}</div>
+      <div class="g-muted" style="font-size:13px;margin-top:4px;">Subtotal {{ order.subtotal|floatformat:2|peso }}</div></div>
     </div>
   </div>
 
   {% if order.notes %}
-  <div style="background:#f8f9fa;padding:10px 14px;border-radius:6px;margin-bottom:20px;border-left:3px solid #6c757d;font-size:13px;">
+  <div style="background:var(--g-surface);padding:10px 14px;border-radius:6px;margin-bottom:20px;border-left:3px solid var(--g-line);font-size:13px;">
     <strong>Notas:</strong> {{ order.notes }}
   </div>
   {% endif %}
 
   {% if order.status == 'open' %}
-  <div class="pay-box">
+  <div class="g-panel g-panel-pad" style="margin-bottom:28px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <div style="font-weight:700;font-size:16px;">Cobrar</div>
+      <div style="font-family:var(--font-display);font-size:1.5rem;">Cobrar</div>
       <div style="text-align:right;">
         <div style="font-size:12px;color:#888;">Pagado: {{ total_paid|floatformat:2|peso }}</div>
-        <div style="font-size:20px;font-weight:700;color:#dc3545;">Falta: {{ pending|floatformat:2|peso }}</div>
+        <div style="font-size:1.35rem;font-weight:600;color:var(--color-danger);font-family:var(--font-display);">Falta {{ pending|floatformat:2|peso }}</div>
       </div>
     </div>
     <meta name="csrf-token" content="{{ csrf_token }}">
@@ -49,7 +47,7 @@
       {% csrf_token %}
       <div>
         <label>Método</label>
-        <select name="method" required>
+        <select name="method" required class="g-select">
           <option value="cash">Efectivo</option>
           <option value="card">Tarjeta</option>
           <option value="transfer">Transferencia</option>
@@ -58,21 +56,21 @@
       </div>
       <div>
         <label>Monto</label>
-        <input type="number" name="amount" step="0.01" value="{{ pending|floatformat:2 }}" required style="width:130px;">
+        <input type="number" name="amount" step="0.01" value="{{ pending|floatformat:2 }}" required class="g-input" style="width:140px;">
       </div>
       <div>
         <label>Referencia</label>
-        <input type="text" name="reference" placeholder="opcional" style="width:140px;">
+        <input type="text" name="reference" placeholder="Opcional" class="g-input" style="width:160px;">
       </div>
-      <button type="submit" style="background:#28a745;color:#fff;border:none;padding:10px 28px;border-radius:6px;font-size:16px;font-weight:700;cursor:pointer;">Cobrar</button>
+      <button type="submit" class="g-btn g-btn-primary">Cobrar</button>
     </form>
 
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
-      <a href="{% url 'print_receipt' order.pk %}" target="_blank" style="background:#17a2b8;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;font-size:13px;">Recibo</a>
-      <a href="{% url 'print_kitchen' order.pk %}" target="_blank" style="background:#fd7e14;color:#fff;padding:8px 18px;border-radius:6px;text-decoration:none;font-weight:600;font-size:13px;">Cocina</a>
+      <a href="{% url 'print_receipt' order.pk %}" target="_blank" class="g-btn g-btn-secondary g-btn-sm">Recibo</a>
+      <a href="{% url 'print_kitchen' order.pk %}" target="_blank" class="g-btn g-btn-secondary g-btn-sm">Comanda cocina</a>
       <form method="post" action="{% url 'close_order' order.pk %}" style="margin-left:auto;">
         {% csrf_token %}
-        <button type="submit" style="background:#17a2b8;color:#fff;border:none;padding:8px 24px;border-radius:6px;font-size:15px;font-weight:700;cursor:pointer;">Cerrar orden</button>
+        <button type="submit" class="g-btn g-btn-primary g-btn-sm">Cerrar orden</button>
       </form>
     </div>
   </div>
@@ -80,7 +78,7 @@
   <div style="margin-bottom:20px;">
     <form method="post" action="{% url 'reopen_order' order.pk %}" style="display:inline;">
       {% csrf_token %}
-      <button type="submit" style="background:#fd7e14;color:#fff;border:none;padding:8px 20px;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;" onclick="return confirm('¿Reabrir esta orden?')">Reabrir orden</button>
+      <button type="submit" style="background:transparent;color:var(--color-warning);border:1px solid rgba(138,106,47,.3);padding:8px 16px;border-radius:2px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;" onclick="return confirm('¿Reabrir esta orden?')">Reabrir orden</button>
     </form>
   </div>
   {% endif %}
@@ -88,12 +86,12 @@
   <h2 style="font-size:16px;margin-bottom:10px;">Items ({{ order.items.count }})</h2>
   <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
     <thead>
-      <tr style="background:#f8f9fa;text-align:left;">
-        {% if order.status == 'open' %}<th style="padding:8px 10px;border-bottom:2px solid #dee2e6;width:30px;"></th>{% endif %}
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">Producto</th>
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">P/U</th>
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">Cant</th>
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">Estado</th>
+      <tr style="background:var(--g-surface);text-align:left;">
+        {% if order.status == 'open' %}<th style="padding:8px 10px;border-bottom:1px solid var(--g-line);width:30px;"></th>{% endif %}
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">Producto</th>
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">P/U</th>
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">Cant</th>
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">Estado</th>
       </tr>
     </thead>
     <tbody>
@@ -104,12 +102,12 @@
         {% endif %}
         <td style="padding:8px 10px;">
           {{ item.product_name }}
-          {% if item.notes %}<br><small style="color:#666;">{{ item.notes }}</small>{% endif %}
+          {% if item.notes %}<br><small style="color:var(--g-muted);">{{ item.notes }}</small>{% endif %}
         </td>
         <td style="padding:8px 10px;">{{ item.product_price|floatformat:2|peso }}</td>
         <td style="padding:8px 10px;">{{ item.quantity }}</td>
         <td style="padding:8px 10px;">
-          <span style="background:{% if item.status == 'pending' %}#17a2b8{% elif item.status == 'preparing' %}#ffc107{% elif item.status == 'ready' %}#28a745{% elif item.status == 'served' %}#6c757d{% else %}#dc3545{% endif %};color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;">{{ item.status }}</span>
+          <span style="background:{% if item.status == 'pending' %}var(--color-info-wash){% elif item.status == 'preparing' %}var(--color-warning-wash){% elif item.status == 'ready' %}var(--color-success-wash){% elif item.status == 'served' %}#f0ede8{% else %}var(--color-danger-wash){% endif %};color:{% if item.status == 'pending' %}var(--color-info){% elif item.status == 'preparing' %}var(--color-warning){% elif item.status == 'ready' %}var(--color-success){% elif item.status == 'served' %}var(--g-muted){% else %}var(--color-danger){% endif %};padding:3px 8px;border-radius:999px;font-size:11px;font-weight:600;">{{ item.status }}</span>
         </td>
       </tr>
       {% endfor %}
@@ -123,11 +121,11 @@
   <h2 style="font-size:16px;margin-bottom:10px;">Pagos ({{ order.payments.count }})</h2>
   <table style="width:100%;border-collapse:collapse;">
     <thead>
-      <tr style="background:#f8f9fa;text-align:left;">
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">Método</th>
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">Monto</th>
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">Referencia</th>
-        <th style="padding:8px 10px;border-bottom:2px solid #dee2e6;">Fecha</th>
+      <tr style="background:var(--g-surface);text-align:left;">
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">Método</th>
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">Monto</th>
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">Referencia</th>
+        <th style="padding:8px 10px;border-bottom:1px solid var(--g-line);">Fecha</th>
       </tr>
     </thead>
     <tbody>
@@ -139,7 +137,7 @@
         <td style="padding:8px 10px;">{{ payment.created_at|date:"d/m H:i" }}</td>
       </tr>
       {% empty %}
-      <tr><td colspan="4" style="padding:20px;text-align:center;color:#999;">Sin pagos</td></tr>
+      <tr><td colspan="4" style="padding:20px;text-align:center;color:var(--g-faint);">Sin pagos</td></tr>
       {% endfor %}
     </tbody>
   </table>

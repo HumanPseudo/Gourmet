@@ -1,123 +1,84 @@
 {% load currency %}
 
-<section style="margin-bottom:28px;">
-  <h2 style="font-size:17px;color:#1f2937;margin-bottom:10px;">
-    ✅ Listos para entregar ({{ to_serve|length }})
-  </h2>
-  <div
-    style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;"
-  >
+<section style="margin-bottom:40px;">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+    <h2 style="font-size:1.5rem;">Listos para entregar</h2>
+    <span class="g-chip g-chip-neutral">{{ to_serve|length }}</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;">
     {% for item in to_serve %}
-      <div
-        style="
-        --card-border: {% if item.status == 'ready' %}#28a745{% else %}#dee2e6{% endif %};
-        background:#fff;border:2px solid var(--card-border);border-radius:10px;padding:14px;"
-      >
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"
-        >
-          <strong style="font-size:14px;color:#1f2937;">{{ item.table_code }}</strong>
-          <span
-            style="
-            --badge-bg: {% if item.status == 'ready' %}#28a745{% else %}#6c757d{% endif %};
-            background:var(--badge-bg);color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;"
-          >
+      <div class="g-panel" style="padding:16px;border-left:3px solid {% if item.status == 'ready' %}var(--color-success){% else %}var(--g-line){% endif %};">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+          <strong style="font-family:var(--font-display);font-size:1.25rem;font-weight:500;">{{ item.table_code }}</strong>
+          <span class="g-chip {% if item.status == 'ready' %}g-chip-success{% else %}g-chip-neutral{% endif %}">
             {% if item.status == 'ready' %}Listo{% else %}Sin preparación{% endif %}
           </span>
         </div>
-        <div style="font-size:16px;font-weight:700;color:#1f2937;">
-          {{ item.quantity }}x {{ item.product_name }}
-        </div>
+        <div style="font-size:15px;font-weight:600;color:var(--g-text);">{{ item.quantity }} × {{ item.product_name }}</div>
         {% include "pos/_order_item_options.html" with item=item %}
-        <div style="display:flex;gap:6px;margin-top:10px;">
+        <div style="display:flex;gap:8px;margin-top:14px;">
           <button
             type="button"
             hx-post="{% url 'pos_serve_item' item.order_id item.id %}"
             hx-target="#to-serve-board"
             hx-swap="innerHTML"
-            style="flex:1;background:#0d6efd;color:#fff;border:none;padding:8px;border-radius:6px;font-weight:700;cursor:pointer;"
-          >
-            🍽 Entregar
-          </button>
+            class="g-btn g-btn-primary g-btn-sm"
+            style="flex:1;"
+          >Entregar</button>
           {% if item.status == 'ready' %}
             <button
               type="button"
-              class="js-cancel-ready"
+              class="js-cancel-ready g-btn g-btn-danger g-btn-sm"
               data-url="{% url 'pos_cancel_ready' item.order_id item.id %}"
-              style="background:#dc3545;color:#fff;border:none;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:12px;"
               title="Cancelar item listo (requiere motivo)"
-            >
-              🗑
-            </button>
+            >Cancelar</button>
           {% endif %}
         </div>
       </div>
-      {% empty %}
-      <p
-        style="grid-column:1/-1;text-align:center;color:#6b7280;background:#f9fafb;border-radius:10px;padding:20px;"
-      >
-        Nada pendiente de entregar.
-      </p>
+    {% empty %}
+      <div class="g-panel g-panel-pad" style="grid-column:1/-1;text-align:center;color:var(--g-muted);">Nada pendiente de entregar.</div>
     {% endfor %}
   </div>
 </section>
 
 <section>
-  <h2 style="font-size:17px;color:#1f2937;margin-bottom:10px;">
-    ✏️ Items pendientes (modificar / cancelar)
-  </h2>
-  <div
-    style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;"
-  >
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+    <h2 style="font-size:1.5rem;">Items pendientes</h2>
+    <span class="g-chip g-chip-neutral">{{ editable|length }}</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;">
     {% for item in editable %}
-      <div
-        style="background:#fff;border:2px solid #dee2e6;border-radius:10px;padding:14px;"
-      >
-        <div
-          style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"
-        >
-          <strong style="font-size:14px;color:#1f2937;">{{ item.table_code }}</strong>
-          <span
-            style="background:#6c757d;color:#fff;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;"
-          >
-            Recibido
-          </span>
+      <div class="g-panel" style="padding:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+          <strong style="font-family:var(--font-display);font-size:1.25rem;font-weight:500;">{{ item.table_code }}</strong>
+          <span class="g-chip g-chip-neutral">Recibido</span>
         </div>
-        <div style="font-size:15px;font-weight:700;color:#1f2937;">
-          {{ item.quantity }}x {{ item.product_name }}
-          <span style="font-weight:400;color:#6b7280;font-size:12px;">
-            {{ item.product_price|floatformat:2|peso }}
-          </span>
+        <div style="font-size:15px;font-weight:600;color:var(--g-text);">
+          {{ item.quantity }} × {{ item.product_name }}
+          <span style="font-weight:400;color:var(--g-muted);font-size:13px;">{{ item.product_price|floatformat:2|peso }}</span>
         </div>
         {% include "pos/_order_item_options.html" with item=item %}
-        <div style="display:flex;gap:6px;margin-top:10px;">
+        <div style="display:flex;gap:8px;margin-top:14px;">
           {% if item.product_id %}
             <button
               type="button"
               hx-get="{% url 'product_modal_public' item.table_code item.product_id %}?edit_item={{ item.id }}"
               hx-target="#mesero-modal-container"
               hx-swap="innerHTML"
-              style="flex:1;background:#007bff;color:#fff;border:none;padding:8px;border-radius:6px;cursor:pointer;font-size:12px;"
-            >
-              ✏️ Modificar
-            </button>
+              class="g-btn g-btn-secondary g-btn-sm"
+              style="flex:1;"
+            >Modificar</button>
           {% endif %}
           <button
             type="button"
-            class="js-cancel-pending"
+            class="js-cancel-pending g-btn g-btn-danger g-btn-sm"
             data-url="{% url 'pos_remove_item' item.order_id item.id %}"
-            style="flex:1;background:#dc3545;color:#fff;border:none;padding:8px;border-radius:6px;cursor:pointer;font-size:12px;"
-          >
-            🗑 Cancelar
-          </button>
+            style="flex:1;"
+          >Cancelar</button>
         </div>
       </div>
-      {% empty %}
-      <p
-        style="grid-column:1/-1;text-align:center;color:#6b7280;background:#f9fafb;border-radius:10px;padding:20px;"
-      >
-        No hay items pendientes.
-      </p>
+    {% empty %}
+      <div class="g-panel g-panel-pad" style="grid-column:1/-1;text-align:center;color:var(--g-muted);">No hay items pendientes.</div>
     {% endfor %}
   </div>
 </section>

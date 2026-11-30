@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block head_title %}Acceso denegado{% endblock %}
+{% block head_title %}Acceso denegado | Gourmet{% endblock %}
 {% block content %}
-<div style="padding: 40px; text-align: center;">
-  <h1>403 — Acceso denegado</h1>
-  <p style="color: #666;">No tienes permisos para acceder a esta página.</p>
-  <a href="{% url 'index' %}" style="color: #007bff;">Volver al inicio</a>
+<div style="max-width:560px;margin:32px auto 0;">
+  <p class="g-eyebrow">Error 403</p>
+  <h1 style="margin-bottom:12px;">Acceso denegado</h1>
+  <p class="g-lead" style="margin-bottom:28px;">No tienes permisos para acceder a esta página.</p>
+  <a href="{% url 'index' %}" class="g-btn g-btn-secondary">Volver al inicio</a>
 </div>
 {% endblock %}

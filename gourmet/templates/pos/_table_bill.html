@@ -1,18 +1,18 @@
 {% load static %}
 <style>
   .gbill {
-    --gb-bg: #0d1117;
-    --gb-surface: #161b22;
-    --gb-raised: #1b2127;
-    --gb-line: #2a323b;
-    --gb-text: #e6edf3;
-    --gb-muted: #8b949e;
-    --gb-green: #2ea043;
-    --gb-green-hi: #3fb950;
-    --gb-blue: #2f81f7;
-    --gb-amber: #d29922;
-    --gb-red: #f85149;
-    --gb-violet: #a371f7;
+    --gb-bg: var(--color-lacquer);
+    --gb-surface: var(--color-lacquer-surface);
+    --gb-raised: var(--color-lacquer-raised);
+    --gb-line: var(--color-lacquer-line);
+    --gb-text: var(--color-lacquer-text);
+    --gb-muted: var(--color-lacquer-muted);
+    --gb-green: #4a6741;
+    --gb-green-hi: #6a8a60;
+    --gb-blue: #4f5f6b;
+    --gb-amber: #b08d63;
+    --gb-red: #8b4a44;
+    --gb-violet: #766f68;
     color: var(--gb-text);
     font-size: 13px;
   }
@@ -21,42 +21,42 @@
     height: 10px;
   }
   .gscroll::-webkit-scrollbar-track {
-    background: #0d1117;
-    border-radius: 8px;
+    background: var(--color-lacquer);
+    border-radius: 2px;
   }
   .gscroll::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, #2ea043, #1f6f31);
-    border-radius: 8px;
-    border: 2px solid #0d1117;
+    background: linear-gradient(180deg, #4a6741, #3d5636);
+    border-radius: 2px;
+    border: 2px solid var(--color-lacquer);
   }
   .gscroll::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(180deg, #3fb950, #2ea043);
+    background: linear-gradient(180deg, #6a8a60, #4a6741);
   }
   .gscroll {
     scrollbar-width: thin;
-    scrollbar-color: #2ea043 #0d1117;
+    scrollbar-color: #5a524a var(--color-lacquer);
   }
   .gbill-card {
     background: var(--gb-surface);
     border: 1px solid var(--gb-line);
-    border-radius: 12px;
+    border-radius: 4px;
     overflow: hidden;
     transition:
       border-color 0.18s ease,
       transform 0.18s ease;
   }
   .gbill-card:hover {
-    border-color: #3d4956;
+    border-color: #4a433d;
   }
   .gbill-card.is-target {
     border-color: var(--gb-green);
     box-shadow:
-      0 0 0 1px rgba(46, 160, 67, 0.35),
+      0 0 0 1px rgba(176,141,99,0.25),
       0 6px 20px rgba(0, 0, 0, 0.35);
   }
   .gbill-btn {
     border: none;
-    border-radius: 8px;
+    border-radius: 2px;
     padding: 7px 10px;
     font-size: 12px;
     font-weight: 700;
@@ -91,14 +91,14 @@
   .gbill-bar {
     height: 6px;
     border-radius: 999px;
-    background: #21262d;
+    background: var(--color-lacquer-line);
     overflow: hidden;
   }
   .gbill-bar > i {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #2ea043, #3fb950, #a3e635);
+    background: linear-gradient(90deg, #4a6741, #6a8a60, #b08d63);
     transition: width 0.45s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .gbill-row {
@@ -106,7 +106,7 @@
     gap: 8px;
     align-items: flex-start;
     padding: 8px 0;
-    border-bottom: 1px dashed #21262d;
+    border-bottom: 1px dashed var(--color-lacquer-line);
   }
   .gbill-row:last-child {
     border-bottom: none;
@@ -127,7 +127,7 @@
     content: "";
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, transparent, #2a323b, transparent);
+    background: linear-gradient(90deg, transparent, var(--color-lacquer-line), transparent);
   }
   .gbill-modal[hidden] {
     display: none !important;
@@ -136,7 +136,7 @@
     position: fixed;
     inset: 0;
     z-index: 3200;
-    background: rgba(1, 4, 9, 0.76);
+    background: rgba(20,18,16,.62);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -145,7 +145,7 @@
   .gbill-modal-box {
     background: var(--gb-surface);
     border: 1px solid var(--gb-line);
-    border-radius: 14px;
+    border-radius: 4px;
     width: 100%;
     max-width: 440px;
     max-height: 86vh;
@@ -374,7 +374,7 @@
                     @click="removeOrderItem(o.id, i.id)"
                     title="Quitar item"
                   >
-                    ✕
+                    ×
                   </button>
                 </div>
               </div>
@@ -428,7 +428,7 @@
                 :style="'background:' + (targetOrder && targetOrder.id === o.id ? '#2ea043' : '#30363d')"
                 @click="setTarget(o.id)"
               >
-                ➕ Destino
+                Destino
               </button>
               <button
                 type="button"
@@ -437,7 +437,7 @@
                 :disabled="orderSettled(o)"
                 @click="openPay(o.id)"
               >
-                💳 Cobrar
+                Cobrar
               </button>
               <button
                 type="button"
@@ -488,7 +488,7 @@
       :disabled="billSettled"
       @click="openPay(null)"
     >
-      💳 Cobrar toda la mesa · <span x-text="_formatPeso(billRemaining)"></span>
+      Cobrar toda la mesa · <span x-text="_formatPeso(billRemaining)"></span>
     </button>
     <div
       x-show="billSettled"
@@ -515,7 +515,7 @@
           style="background:none;color:#8b949e;font-size:18px;"
           data-modal-close
         >
-          ✕
+          ×
         </button>
       </div>
       <div
@@ -631,7 +631,7 @@
           style="background:none;color:#8b949e;font-size:18px;"
           data-modal-close
         >
-          ✕
+          ×
         </button>
       </div>
       <div

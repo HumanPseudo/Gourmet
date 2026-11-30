@@ -1,72 +1,40 @@
 {% extends "base.html" %}
 {% block head_title %}Cocina | Gourmet{% endblock %}
-
+{% block container_class %}g-container-wide{% endblock %}
 {% block content %}
-  <div
-    style="max-width:1400px;margin:0 auto;padding:16px;"
-    hx-get="{% url 'kitchen' %}"
-    hx-trigger="every 10s"
-    hx-target="#kitchen-board"
-    hx-select="#kitchen-board"
-    hx-swap="outerHTML"
-  >
-    <div
-      style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;"
-    >
-      <h1 style="margin:0;font-size:20px;color:#1f2937;">🍳 Cocina (KDS)</h1>
-      <div style="display:flex;gap:14px;font-size:13px;flex-wrap:wrap;">
-        <span
-          style="
-        --badge-bg: #6c757d;
-        background: var(--badge-bg);
-        color: #fff;
-        padding: 4px 10px;
-        border-radius: 999px;
-      "
-        >
-          Recibidos: <strong>{{ pending_count }}</strong>
-        </span>
-        <span
-          style="
-        --badge-bg: #fd7e14;
-        background: var(--badge-bg);
-        color: #fff;
-        padding: 4px 10px;
-        border-radius: 999px;
-      "
-        >
-          Preparando: <strong>{{ preparing_count }}</strong>
-        </span>
-        <span
-          style="
-        --badge-bg: #28a745;
-        background: var(--badge-bg);
-        color: #fff;
-        padding: 4px 10px;
-        border-radius: 999px;
-      "
-        >
-          Listos: <strong>{{ ready_count }}</strong>
-        </span>
-      </div>
+<div
+  hx-get="{% url 'kitchen' %}"
+  hx-trigger="every 10s"
+  hx-target="#kitchen-board"
+  hx-select="#kitchen-board"
+  hx-swap="outerHTML"
+>
+  <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+    <div>
+      <p class="g-eyebrow">Servicio</p>
+      <h1>Cocina</h1>
     </div>
-
-    <div
-      id="kitchen-board"
-      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-      style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;"
-    >
-      {% for table_code, items in groups.items %}
-        {% for item in items %}
-          {% include "pos/kitchen/_kitchen_card.html" %}
-        {% endfor %}
-        {% empty %}
-        <p
-          style="grid-column:1/-1;text-align:center;color:#6b7280;background:#f9fafb;border-radius:10px;padding:30px;"
-        >
-          No hay items en cocina.
-        </p>
-      {% endfor %}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <span class="g-chip g-chip-neutral">Recibidos <strong>{{ pending_count }}</strong></span>
+      <span class="g-chip g-chip-warning">Preparando <strong>{{ preparing_count }}</strong></span>
+      <span class="g-chip g-chip-success">Listos <strong>{{ ready_count }}</strong></span>
     </div>
   </div>
+
+  <div
+    id="kitchen-board"
+    hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+    style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;"
+  >
+    {% for table_code, items in groups.items %}
+      {% for item in items %}
+        {% include "pos/kitchen/_kitchen_card.html" %}
+      {% endfor %}
+    {% empty %}
+      <div class="g-panel g-panel-pad" style="grid-column:1/-1;text-align:center;color:var(--g-muted);padding:48px 24px;">
+        No hay items en cocina.
+      </div>
+    {% endfor %}
+  </div>
+</div>
 {% endblock %}
