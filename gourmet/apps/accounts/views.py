@@ -50,10 +50,15 @@ def superadmin_dashboard(request):
             messages.success(request, f"Tenant {tenant.name} creado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
     tenants = Tenant.objects.all().order_by("name")
+    active_tenant_id = request.session.get("active_tenant_id")
     return render(
         request,
         "admin/superadmin_dashboard.html",
-        {"tenants": tenants, "module_registry": MODULE_REGISTRY},
+        {
+            "tenants": tenants,
+            "module_registry": MODULE_REGISTRY,
+            "active_tenant_id": str(active_tenant_id) if active_tenant_id else "",
+        },
     )
 
 
