@@ -34,7 +34,10 @@
           <td><code>{{ tenant.slug }}</code></td>
           <td>{{ tenant.domain|default:"-" }}</td>
           <td>{% if tenant.is_active %}Activo{% else %}Inactivo{% endif %}</td>
-          <td style="text-align:right;display:flex;gap:8px;justify-content:end;">
+          <td style="text-align:right;display:flex;gap:8px;justify-content:end;align-items:center;">
+            {% if active_tenant_id == tenant.id|stringformat:"s" %}
+              <span class="g-badge" style="background:#1f7a3d;color:#fff;padding:4px 8px;border-radius:999px;font-size:12px;">Activo</span>
+            {% endif %}
             <form method="post" action="{% url 'superadmin_select_tenant' tenant.id %}">{% csrf_token %}<button class="g-btn g-btn-secondary g-btn-sm" type="submit">Seleccionar</button></form>
             <a class="g-btn g-btn-primary g-btn-sm" href="{% url 'superadmin_tenant_detail' tenant.id %}">Gestionar</a>
           </td>
