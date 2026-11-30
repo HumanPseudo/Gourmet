@@ -11,6 +11,7 @@
 
   function apply(theme, persist) {
     root.setAttribute("data-theme", theme);
+    root.classList.toggle("g-dark", theme === "dark");
     root.style.colorScheme = theme;
     const btn = document.getElementById("theme-toggle");
     if (btn) {
@@ -22,14 +23,19 @@
     if (persist) localStorage.setItem(key, theme);
   }
 
-  apply(preferred(), false);
+  function sync() { apply(preferred(), false); }
+
+  sync();
+  document.addEventListener("DOMContentLoaded", sync);
 
   window.gourmetTheme = {
     toggle() { apply(root.getAttribute("data-theme") === "dark" ? "light" : "dark", true); },
     apply,
   };
 
-  if (media && !localStorage.getItem(key)) {
-    media.addEventListener("change", (e) => apply(e.matches ? "dark" : "light", false));
+  if (media) {
+    media.addEventListener("change", (e) => {
+      if (!localStorage.getItem(key)) apply(e.matches ? "dark" : "light", false);
+    });
   }
 })();
