@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .auth import role_required
-from .models import Tenant, TenantModule, User
+from .models import Role, Tenant, TenantModule, User
 from .tenancy import MODULE_REGISTRY, ensure_tenant_modules, tenant_module_map
 
 
@@ -36,6 +36,19 @@ def tenant_admin_only(view):
 
 @superadmin_only
 def superadmin_dashboard(request):
+    if request.method == "POST":
+        name = (request.POST.get("name") or "").strip()
+        slug = (request.POST.get("slug") or "").strip()
+        domain = (request.POST.get("domain") or "").strip().lower()
+        if not name or not slug:
+            messages.error(request, "Nombre y slug son requeridos")
+        elif Tenant.objects.filter(slug=slug).exists():
+            messages.error(request, "El slug ya existe")
+        else:
+            tenant = Tenant.objects.create(name=name, slug=slug, domain=domain, business_name=name)
+            ensure_tenant_modules(tenant)
+            messages.success(request, f"Tenant {tenant.name} creado")
+            return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
     tenants = Tenant.objects.all().order_by("name")
     return render(
         request,
@@ -48,8 +61,36 @@ def superadmin_dashboard(request):
 def superadmin_tenant_detail(request, tenant_id):
     tenant = get_object_or_404(Tenant, pk=tenant_id)
     ensure_tenant_modules(tenant)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "update_tenant":
+            tenant.name = (request.POST.get("name") or tenant.name).strip()
+            tenant.slug = (request.POST.get("slug") or tenant.slug).strip()
+            tenant.domain = (request.POST.get("domain") or "").strip().lower()
+            tenant.business_name = (request.POST.get("business_name") or "").strip()
+            tenant.business_nit = (request.POST.get("business_nit") or "").strip()
+            tenant.auto_close_minutes = int(request.POST.get("auto_close_minutes") or tenant.auto_close_minutes)
+            tenant.is_active = request.POST.get("is_active") == "on"
+            tenant.save()
+            messages.success(request, "Tenant actualizado")
+            return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
+        if action == "create_user":
+            email = (request.POST.get("email") or "").strip().lower()
+            name = (request.POST.get("user_name") or "").strip()
+            password = request.POST.get("password") or ""
+            role_name = request.POST.get("role") or "admin"
+            if not email or not password:
+                messages.error(request, "Email y contraseña requeridos")
+            elif User.objects.filter(email=email).exists():
+                messages.error(request, "El email ya existe")
+            else:
+                role, _ = Role.objects.get_or_create(tenant=tenant, name=role_name)
+                User.objects.create_user(email=email, password=password, name=name, tenant=tenant, role=role, is_staff=True)
+                messages.success(request, f"Usuario {email} creado")
+            return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
     modules = TenantModule.objects.filter(tenant=tenant).order_by("module")
     users = User.objects.filter(tenant=tenant).select_related("role").order_by("email")
+    roles = Role.objects.filter(tenant=tenant).order_by("name")
     return render(
         request,
         "admin/superadmin_tenant_detail.html",
@@ -57,6 +98,7 @@ def superadmin_tenant_detail(request, tenant_id):
             "tenant": tenant,
             "modules": modules,
             "users": users,
+            "roles": roles,
             "module_registry": MODULE_REGISTRY,
         },
     )

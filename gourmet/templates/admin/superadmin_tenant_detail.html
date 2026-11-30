@@ -4,10 +4,27 @@
 <div style="margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
   <p class="g-eyebrow">Superadmin / Tenant</p>
   <h1>{{ tenant.name }}</h1>
-  <p class="g-muted"><code>{{ tenant.slug }}</code> · {% if tenant.is_active %}Activo{% else %}Inactivo{% endif %}</p>
+  <p class="g-muted"><code>{{ tenant.slug }}</code> {% if tenant.domain %}· {{ tenant.domain }}{% endif %}</p>
   <div style="display:flex;gap:8px;margin-top:12px;">
     <a href="{% url 'superadmin_dashboard' %}" class="g-btn g-btn-secondary g-btn-sm">Volver</a>
     <a href="{% url 'admin:index' %}" class="g-btn g-btn-secondary g-btn-sm">Django Admin</a>
+  </div>
+</div>
+
+<div class="g-panel" style="margin-bottom:24px;">
+  <div class="g-panel-header"><h3 style="font-size:1.35rem;">Configuración tenant</h3></div>
+  <div style="padding:16px 24px 24px;">
+    <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;">{% csrf_token %}
+      <input type="hidden" name="action" value="update_tenant">
+      <div><label class="g-label">Nombre</label><input class="g-input" name="name" value="{{ tenant.name }}"></div>
+      <div><label class="g-label">Slug</label><input class="g-input" name="slug" value="{{ tenant.slug }}"></div>
+      <div><label class="g-label">Dominio</label><input class="g-input" name="domain" value="{{ tenant.domain }}"></div>
+      <div><label class="g-label">Nombre negocio</label><input class="g-input" name="business_name" value="{{ tenant.business_name }}"></div>
+      <div><label class="g-label">NIT</label><input class="g-input" name="business_nit" value="{{ tenant.business_nit }}"></div>
+      <div><label class="g-label">Auto-cierre (min)</label><input class="g-input" name="auto_close_minutes" type="number" value="{{ tenant.auto_close_minutes }}"></div>
+      <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="is_active" {% if tenant.is_active %}checked{% endif %}> Activo</label>
+      <div><button class="g-btn g-btn-primary" type="submit">Guardar</button></div>
+    </form>
   </div>
 </div>
 
@@ -20,7 +37,7 @@
         <tbody>
         {% for m in modules %}
           <tr>
-            <td>{{ m.get_module_display|default:m.module }}</td>
+            <td>{{ m.module }}</td>
             <td>{% if m.enabled %}<span style="color:green;">Activo</span>{% else %}<span style="color:#999;">Inactivo</span>{% endif %}</td>
             <td style="text-align:right;">
               <form method="post" action="{% url 'superadmin_toggle_module' tenant.id m.module %}">{% csrf_token %}
@@ -28,8 +45,6 @@
               </form>
             </td>
           </tr>
-        {% empty %}
-          <tr><td colspan="3" class="g-muted">Sin módulos.</td></tr>
         {% endfor %}
         </tbody>
       </table>
@@ -39,18 +54,20 @@
   <section class="g-panel">
     <div class="g-panel-header"><h3 style="font-size:1.35rem;">Usuarios del tenant</h3></div>
     <div style="padding:8px 24px 20px;">
+      <form method="post" style="display:grid;gap:8px;margin-bottom:16px;">{% csrf_token %}
+        <input type="hidden" name="action" value="create_user">
+        <input class="g-input" name="email" placeholder="email" required>
+        <input class="g-input" name="user_name" placeholder="nombre">
+        <input class="g-input" name="password" type="password" placeholder="contraseña" required>
+        <select class="g-input" name="role"><option value="admin">admin</option><option value="waiter">waiter</option><option value="kitchen">kitchen</option></select>
+        <button class="g-btn g-btn-primary g-btn-sm" type="submit">Crear usuario</button>
+      </form>
       <table class="g-table" style="border:none;">
         <thead><tr><th>Email</th><th>Rol</th><th>Staff</th></tr></thead>
         <tbody>
         {% for u in users %}
-          <tr>
-            <td>{{ u.email }}</td>
-            <td>{{ u.role.name|default:"-" }}</td>
-            <td>{% if u.is_staff %}Sí{% else %}No{% endif %}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="3" class="g-muted">Sin usuarios.</td></tr>
-        {% endfor %}
+          <tr><td>{{ u.email }}</td><td>{{ u.role.name|default:"-" }}</td><td>{% if u.is_staff %}Sí{% else %}No{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="3" class="g-muted">Sin usuarios.</td></tr>{% endfor %}
         </tbody>
       </table>
     </div>

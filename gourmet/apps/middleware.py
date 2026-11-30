@@ -16,32 +16,43 @@ class RequestIDMiddleware:
 
 
 class TenantMiddleware:
-    """Resolve current tenant for authenticated users and superadmin selection."""
+    """Resolve tenant from domain, session/superadmin selection, or user."""
 
     SESSION_KEY = "active_tenant_id"
-    HEADER = "HTTP_X_TENANT_SLUG"
 
     def __init__(self, get_response):
         self.get_response = get_response
+
+    def _resolve_by_host(self, Tenant, request):
+        host = request.get_host().split(":")[0].lower()
+        if not host:
+            return None
+        tenant = Tenant.objects.filter(is_active=True, domain__iexact=host).first()
+        if tenant:
+            return tenant
+        slug = host.split(".")[0]
+        return Tenant.objects.filter(is_active=True, slug=slug).first()
 
     def __call__(self, request):
         request.tenant = None
         user = getattr(request, "user", None)
         from gourmet.apps.accounts.models import Tenant
 
+        host_tenant = self._resolve_by_host(Tenant, request)
+        request.tenant = host_tenant
+
         if user is not None and user.is_authenticated:
             if user.is_superuser:
-                slug = request.headers.get("X-Tenant-Slug") or request.GET.get(
-                    "tenant"
-                )
+                slug = request.headers.get("X-Tenant-Slug") or request.GET.get("tenant")
                 tenant_id = request.session.get(self.SESSION_KEY)
                 qs = Tenant.objects.filter(is_active=True)
                 if slug:
-                    request.tenant = qs.filter(slug=slug).first()
-                    if request.tenant:
-                        request.session[self.SESSION_KEY] = str(request.tenant.id)
-                elif tenant_id:
+                    t = qs.filter(slug=slug).first()
+                    if t:
+                        request.tenant = t
+                        request.session[self.SESSION_KEY] = str(t.id)
+                elif tenant_id and request.tenant is None:
                     request.tenant = qs.filter(id=tenant_id).first()
             else:
-                request.tenant = getattr(user, "tenant", None)
+                request.tenant = getattr(user, "tenant", None) or host_tenant
         return self.get_response(request)

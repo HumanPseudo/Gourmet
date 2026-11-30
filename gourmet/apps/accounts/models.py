@@ -18,7 +18,19 @@ class Tenant(models.Model):
     )
     name: models.CharField[str, str] = models.CharField(max_length=150)
     slug: models.SlugField[str, str] = models.SlugField(max_length=80, unique=True)
+    domain: models.CharField[str, str] = models.CharField(
+        max_length=255, blank=True, default="", db_index=True
+    )
     is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)
+    business_name: models.CharField[str, str] = models.CharField(
+        max_length=150, blank=True, default=""
+    )
+    business_nit: models.CharField[str, str] = models.CharField(
+        max_length=50, blank=True, default=""
+    )
+    auto_close_minutes: models.PositiveIntegerField[int, int] = (
+        models.PositiveIntegerField(default=30)
+    )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 

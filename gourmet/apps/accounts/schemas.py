@@ -34,8 +34,22 @@ class TenantOut(Schema):
     id: UUID
     name: str
     slug: str
+    domain: str = ""
     is_active: bool
+    business_name: str = ""
+    business_nit: str = ""
+    auto_close_minutes: int = 30
     model_config = {"from_attributes": True}
+
+
+class TenantIn(Schema):
+    name: str
+    slug: str
+    domain: str = ""
+    is_active: bool = True
+    business_name: str = ""
+    business_nit: str = ""
+    auto_close_minutes: int = 30
 
 
 class TenantModuleOut(Schema):
