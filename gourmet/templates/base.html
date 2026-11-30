@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html lang="es">
+<html lang="es"><script>(function(){try{var t=localStorage.getItem("gourmet-theme");if(!t){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -13,6 +13,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="{% static 'bundles/main.css' %}" />
+    <script src="{% static 'theme.js' %}"></script>
     {% block extra_head %}{% endblock %}
   </head>
   <body class="g-shell{% block body_class %}{% endblock %}">
@@ -38,6 +39,7 @@
               {% endif %}
             {% endif %}
             <div class="g-nav-meta">
+              <button type="button" id="theme-toggle" class="g-nav-link" onclick="window.gourmetTheme && window.gourmetTheme.toggle()">Tema oscuro</button>
               <span>{{ user.name|default:user.email }}</span>
               <form action="{% url 'logout' %}" method="post" style="display:inline;margin:0;">
                 {% csrf_token %}
@@ -46,6 +48,7 @@
             </div>
           {% else %}
             <div class="g-nav-meta">
+              <button type="button" id="theme-toggle" class="g-nav-link" onclick="window.gourmetTheme && window.gourmetTheme.toggle()">Tema oscuro</button>
               <a class="g-nav-link" href="{% url 'login' %}">Iniciar sesión</a>
             </div>
           {% endif %}
