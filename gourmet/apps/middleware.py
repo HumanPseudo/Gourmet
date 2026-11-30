@@ -51,8 +51,10 @@ class TenantMiddleware:
                     if t:
                         request.tenant = t
                         request.session[self.SESSION_KEY] = str(t.id)
-                elif tenant_id and request.tenant is None:
-                    request.tenant = qs.filter(id=tenant_id).first()
+                elif tenant_id:
+                    t = qs.filter(id=tenant_id).first()
+                    if t:
+                        request.tenant = t
             else:
                 request.tenant = getattr(user, "tenant", None) or host_tenant
         return self.get_response(request)
