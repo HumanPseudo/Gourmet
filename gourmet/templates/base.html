@@ -15,13 +15,25 @@
     />
     <link rel="stylesheet" href="{% static 'bundles/main.css' %}" />
     <link rel="stylesheet" href="{% static 'theme.css' %}?v=20261130" />
+    {% if brand.accent %}
+      <style>
+        :root[data-theme], :root {
+          --g-accent: {{ brand.accent }} !important;
+          --g-focus: {{ brand.accent }} !important;
+          --g-accent-soft: color-mix(in srgb, {{ brand.accent }} 75%, white) !important;
+          --g-accent-wash: color-mix(in srgb, {{ brand.accent }} 12%, transparent) !important;
+        }
+      </style>
+    {% endif %}
     <script src="{% static 'theme.js' %}?v=20261130"></script>
     {% block extra_head %}{% endblock %}
   </head>
   <body class="g-shell{% block body_class %}{% endblock %}">
     <header class="g-header">
       <div class="g-header-inner">
-        <a href="{% url 'index' %}" class="g-brand" aria-label="Gourmet inicio">Gourmet</a>
+        <a href="{% url 'index' %}" class="g-brand" aria-label="{{ brand.name }} inicio">
+          {% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="{{ brand.name }}" style="height:32px;width:auto;display:block;">{% else %}{{ brand.name }}{% endif %}
+        </a>
         <nav class="g-nav" aria-label="Principal">
           {% if user.is_authenticated %}
             {% if user.is_staff %}

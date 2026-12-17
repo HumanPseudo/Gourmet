@@ -5,9 +5,28 @@ import uuid
 from typing import Any, TypeVar
 
 from django.contrib.auth.models import AbstractUser, UserManager
+from django.core.files.storage import storages
+from django.core.validators import RegexValidator
 from django.db import models
 
 _T = TypeVar("_T", bound="User")
+
+
+def _brand_storage():
+    """Same bucket as menu images (local disk or S3)."""
+    return storages["menu_images"]
+
+
+def tenant_logo_upload_to(instance: Tenant, filename: str) -> str:
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "png"
+    return f"tenants/{instance.slug}/logo-{uuid.uuid4().hex[:8]}.{ext}"
+
+
+def _validate_logo(value) -> None:
+    from gourmet.apps.menu.models import validate_image_extension, validate_image_size
+
+    validate_image_extension(value)
+    validate_image_size(value)
 
 
 class Tenant(models.Model):
@@ -30,6 +49,19 @@ class Tenant(models.Model):
     )
     auto_close_minutes: models.PositiveIntegerField[int, int] = (
         models.PositiveIntegerField(default=30)
+    )
+    logo: models.ImageField = models.ImageField(
+        upload_to=tenant_logo_upload_to,
+        storage=_brand_storage,
+        validators=[_validate_logo],
+        blank=True,
+        null=True,
+    )
+    accent_color: models.CharField[str, str] = models.CharField(
+        max_length=7,
+        blank=True,
+        default="",
+        validators=[RegexValidator(r"^#[0-9a-fA-F]{6}$", "Usa un color hex #RRGGBB")],
     )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)

@@ -7,12 +7,14 @@ import hashlib
 from django.core.cache import cache
 from django.http import HttpRequest
 
+from .net import client_ip
+
 MAX_FAILURES = 5
 WINDOW_SECONDS = 15 * 60
 
 
 def _key(email: str, request: HttpRequest | None) -> str:
-    ip = request.META.get("REMOTE_ADDR", "") if request is not None else ""
+    ip = client_ip(request) if request is not None else ""
     raw = f"{email.strip().lower()}|{ip}".encode()
     return "login-fail:" + hashlib.sha256(raw).hexdigest()
 

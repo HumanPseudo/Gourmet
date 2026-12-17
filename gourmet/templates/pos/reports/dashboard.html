@@ -24,7 +24,8 @@
     <input type="date" id="hasta" name="hasta" value="{{ hasta }}" class="g-input" style="width:auto;">
   </div>
   <button type="submit" class="g-btn g-btn-primary">Filtrar</button>
-  <a href="{% url 'sales_csv' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar CSV</a>
+  <a href="{% url 'sales_xlsx' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar Excel</a>
+  <a href="{% url 'sales_csv' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">CSV</a>
 </form>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:24px;margin-bottom:36px;border-top:1px solid var(--g-line);">
@@ -121,7 +122,7 @@
           <tr>
             <td style="padding-left:0;color:var(--g-text-soft);">
               {{ m.name }}
-              <div style="font-size:12px;color:var(--g-faint);font-variant-numeric:tabular-nums;">venta {{ m.revenue|floatformat:0|peso }} · costo {{ m.cost|floatformat:0|peso }}</div>
+              <div style="font-size:12px;color:var(--g-faint);font-variant-numeric:tabular-nums;">venta {{ m.revenue|floatformat:0|peso }} · costo {{ m.cost|floatformat:0|peso }} · precio sugerido {{ m.suggested|peso }}</div>
             </td>
             <td style="padding-right:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;">{{ m.margin_pct }}%</td>
           </tr>

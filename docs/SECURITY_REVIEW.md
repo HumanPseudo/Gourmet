@@ -30,6 +30,9 @@ Verificación al cierre: `ruff` 0, `mypy` 0, `pytest` 214/214, Playwright 12/12,
 | 13 | Baja | La navbar mostraba a todo el staff enlaces que luego daban 403 | Enlaces según rol (mínimo privilegio en la interfaz) | — | 5.15 |
 | 14 | Baja | `500.html` heredaba de `base.html` (consultas a la base y `{% url %}`), así que podía fallar al mostrar un error | Página 500 autónoma | — | 8.16 |
 | 15 | Baja | Sesión de 2 semanas en terminales POS compartidas | `SESSION_COOKIE_AGE` de 12 h | 800-63B 7.2 | 8.5 |
+| 16 | Alta | Zona horaria `UTC`: el corte diario cerraba a las 7 p. m. hora Colombia y las validaciones de fecha se corrían 5 h | `TIME_ZONE` configurable, `America/Bogota` por defecto | SSDF PW.7 | 8.17 |
+| 17 | Media | IP del cliente tomada de `REMOTE_ADDR`: detrás de un proxy todos comparten IP (bloqueo de login y límites aplicarían a todos) | `client_ip()` con `TRUSTED_PROXY_HOPS`; ignora entradas de `X-Forwarded-For` escritas por el cliente | 800-63B 5.2.2 | 8.5, 8.15 |
+| 18 | Media | Reservas públicas anónimas | Límite de 5/hora por IP contado en base de datos (vale con varios workers), validación de fecha/teléfono/personas, aviso Ley 1581, 404 si el módulo está apagado | SSDF PW.1 | 5.34, 8.26 |
 
 ## Controles que ya estaban bien
 
@@ -45,7 +48,7 @@ Verificación al cierre: `ruff` 0, `mypy` 0, `pytest` 214/214, Playwright 12/12,
 | Riesgo | Recomendación | Referencia |
 |---|---|---|
 | Los tokens de API se guardan en claro (son la PK) | Guardar el hash SHA-256 y mostrar el token una sola vez | 800-63B 5.1.1.2 · ISO 8.24 |
-| La caché `LocMemCache` es por proceso: con varios workers el bloqueo de login se diluye | Usar Redis en producción (AGENTS.md lo prevé) | ISO 8.5 |
+| La caché `LocMemCache` es por proceso: con varios workers el bloqueo de login se diluye (las reservas públicas ya cuentan en BD) | Usar Redis en producción (AGENTS.md lo prevé) | ISO 8.5 |
 | El checkout QR es anónimo y no tiene límite de pedidos por sesión | Throttle por mesa/sesión y confirmación del mesero para la primera orden | SSDF PW.1 |
 | Los íconos SVG de badges se sirven desde `/media/`; abiertos directamente ejecutarían scripts | Servir `/media/` con `Content-Security-Policy: sandbox` o sanear el SVG al subirlo (solo los sube el superadmin) | ISO 8.28 |
 | Un usuario no superusuario sin tenant ve datos sin scope (modo de un solo tenant) | En despliegues multitenant, hacer obligatorio `tenant` para el staff | ISO 8.3 |

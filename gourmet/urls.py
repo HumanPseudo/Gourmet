@@ -57,9 +57,11 @@ from gourmet.apps.orders.views import (
     print_receipt,
     reopen_order,
     sales_csv,
+    sales_xlsx,
     split_order,
 )
 from gourmet.apps.reservations.views import (
+    public_reservation,
     reservation_calendar,
     reservation_cancel,
     reservation_list,
@@ -144,6 +146,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("pos/inventory/recipes/", recipe_list, name="recipe_list"),
     path("pos/close-report/", close_report, name="close_report"),
     path("pos/reports/sales.csv", sales_csv, name="sales_csv"),
+    path("pos/reports/sales.xlsx", sales_xlsx, name="sales_xlsx"),
     path("pos/priority/<uuid:item_id>/", pos_set_priority, name="pos_set_priority"),
     path(
         "pos/orders/<uuid:order_id>/items/<uuid:item_id>/status/",
@@ -241,6 +244,12 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="pos_modify_item",
     ),
     path("pos/reservations/", reservation_list, name="reservation_list"),
+    path("reservar/", public_reservation, name="public_reservation"),
+    path(
+        "reservar/<slug:slug>/",
+        public_reservation,
+        name="public_reservation_tenant",
+    ),
     path(
         "pos/reservations/calendar/",
         reservation_calendar,

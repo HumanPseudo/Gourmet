@@ -49,7 +49,7 @@ def inventory_list(request):
             item.unit = request.POST.get("unit", "unit")
             item.min_stock = Decimal(request.POST.get("min_stock", "0"))
             cp = request.POST.get("cost_price")
-            item.cost_price = Decimal(cp) if cp else None
+            item.set_cost_price(Decimal(cp) if cp else None)
             item.save()
             messages.success(request, f"Insumo '{item.name}' actualizado")
         return HttpResponseRedirect(request.path)
@@ -62,10 +62,24 @@ def inventory_list(request):
     )
     low_stock = InventoryService.low_stock_items(tenant=tenant)
     total_value = sum((i.stock * i.cost_price) for i in items if i.cost_price)
+    cost_rises = [
+        {
+            "item": i,
+            "pct": i.cost_increase_pct,
+            "dishes": sorted({r.product.name for r in i.recipes.all()}),
+        }
+        for i in items.prefetch_related("recipes__product")
+        if i.cost_increase_pct
+    ]
     return render(
         request,
         "pos/inventory/inventory.html",
-        {"items": items, "low_stock": low_stock, "total_value": total_value},
+        {
+            "items": items,
+            "low_stock": low_stock,
+            "total_value": total_value,
+            "cost_rises": cost_rises,
+        },
     )
 
 
