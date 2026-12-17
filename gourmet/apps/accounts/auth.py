@@ -1,8 +1,11 @@
 import functools
+from datetime import timedelta
 from typing import Any
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from ninja.errors import HttpError
 from ninja.security import HttpBearer
 
@@ -13,13 +16,16 @@ from .tenancy import tenant_has_module
 class TokenAuth(HttpBearer):
     def authenticate(self, request: HttpRequest, token: str) -> Any:
         try:
-            user = (
-                AuthToken.objects.select_related("user", "user__tenant", "user__role")
-                .get(key=token)
-                .user
-            )
+            auth_token = AuthToken.objects.select_related(
+                "user", "user__tenant", "user__role"
+            ).get(key=token)
         except AuthToken.DoesNotExist:
             return None
+        ttl = timedelta(hours=settings.API_TOKEN_TTL_HOURS)
+        if auth_token.created < timezone.now() - ttl:
+            auth_token.delete()
+            return None
+        user = auth_token.user
         if not user.is_active:
             return None
         setattr(request, "tenant", getattr(user, "tenant", None))  # noqa: B010

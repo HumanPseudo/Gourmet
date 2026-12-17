@@ -235,7 +235,7 @@ if _has_supabase_storage and config.SUPABASE_STORAGE_ENDPOINT:
 
 SECURE_CSP: dict[str, list[str]] = {
     "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE],
     "style-src": [CSP.SELF, "'unsafe-inline'"],
     "img-src": _img_src,
 }
@@ -286,6 +286,7 @@ NINJA_DEFAULT_THROTTLE_RATES: dict[str, str] = {
 
 # Session
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
+SESSION_COOKIE_AGE = 12 * 60 * 60  # one service shift on shared POS terminals
 
 
 def log_format() -> str:
@@ -405,6 +406,7 @@ PEAR_API_URL = config.PEAR_API_URL
 BUSINESS_NAME = config.BUSINESS_NAME
 BUSINESS_NIT = config.BUSINESS_NIT
 TAX_RESPONSIBLE = config.TAX_RESPONSIBLE
+API_TOKEN_TTL_HOURS = config.API_TOKEN_TTL_HOURS
 
 # Warnings to silence in development
 SILENCED_SYSTEM_CHECKS: list[str] = []

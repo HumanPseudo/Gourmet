@@ -31,7 +31,7 @@ dependencies = [
   "django-cors-headers==4.9.0",
   "django-ninja==1.6.2",
   "django-storages[s3]==1.14.6 ",
-  "django==6.0.5",
+  "django==6.0.11",
   "goodconf[yaml]==7.0.0",
   "gunicorn==25.3.0",
   "psycopg==3.3.3",

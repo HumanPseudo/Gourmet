@@ -1,7 +1,8 @@
 {% load static %}
 <!doctype html>
-<html lang="es"><script>(function(){try{var t=localStorage.getItem("gourmet-theme");if(!t){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
+<html lang="es">
   <head>
+    <script nonce="{{ csp_nonce }}">(function(){try{var t=localStorage.getItem("gourmet-theme");if(!t){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token }}" />
@@ -84,6 +85,7 @@
 
     <script src="{% static 'vendor/htmx.min.js' %}"></script>
     <script src="{% static 'htmx-csrf.js' %}"></script>
+    <script src="{% static 'ui-actions.js' %}"></script>
     <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
     {% block extra_scripts %}{% endblock %}
   </body>

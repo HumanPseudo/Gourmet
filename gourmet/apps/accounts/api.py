@@ -9,6 +9,7 @@ from ninja.pagination import paginate
 from ninja.throttling import AnonRateThrottle, AuthRateThrottle
 from ninja.types import DictStrAny
 
+from gourmet.apps.accounts import lockout
 from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.exceptions import register_exception_handlers
 from gourmet.apps.inventory.api import router as inventory_router
@@ -72,15 +73,19 @@ def register(
     "/auth/login",
     auth=None,
     tags=["Auth"],
-    response={200: AuthTokenOut, 401: MessageOut},
+    response={200: AuthTokenOut, 401: MessageOut, 429: MessageOut},
     summary="Login and get auth token",
 )
 def login_view(
     request: HttpRequest, payload: LoginIn
 ) -> tuple[int, AuthTokenOut | dict[str, str]]:
+    if lockout.is_locked(payload.email, request):
+        return 429, {"detail": "Too many failed attempts, try again later"}
     user = UserService.login(email=payload.email, password=payload.password)
     if not isinstance(user, User):
+        lockout.register_failure(payload.email, request)
         return 401, {"detail": "Invalid credentials"}
+    lockout.reset(payload.email, request)
     token = AuthToken.create_token(user)
     return 200, AuthTokenOut(token=token.key, user=UserOut.model_validate(user))
 

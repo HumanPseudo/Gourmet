@@ -62,7 +62,7 @@
           <td><span class="g-chip {% if r.status == 'confirmed' %}g-chip-success{% else %}g-chip-danger{% endif %}">{% if r.status == 'confirmed' %}Confirmada{% else %}Cancelada{% endif %}</span></td>
           <td>
             {% if r.status == 'confirmed' %}
-              <form method="post" action="{% url 'reservation_cancel' r.id %}" onsubmit="return confirm('¿Cancelar la reserva de {{ r.customer_name|escapejs }}?')">
+              <form method="post" action="{% url 'reservation_cancel' r.id %}" data-confirm="¿Cancelar la reserva de {{ r.customer_name }}?">
                 {% csrf_token %}
                 <button type="submit" class="g-btn g-btn-ghost g-btn-sm" style="color:var(--color-danger);padding-left:0;">Cancelar</button>
               </form>

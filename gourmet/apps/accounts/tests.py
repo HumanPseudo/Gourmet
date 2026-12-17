@@ -281,3 +281,111 @@ class NavbarVisibilityTests(TestCase):
         self.client.force_login(self._staff("waiter"))
         body = self.client.get("/").content.decode()
         assert 'href="/pos/"' in body
+
+
+ENSURE_SUPERUSER = "gourmet.apps.accounts.management.commands.ensure_superuser"
+
+
+class SecurityHardeningTests(TestCase):
+    def setUp(self) -> None:
+        from django.core.cache import cache
+
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="lock@test.com", password="correct-horse-9", is_staff=True
+        )
+
+    def _web_login(self, password: str):
+        return self.client.post(
+            "/accounts/login/", {"username": "lock@test.com", "password": password}
+        )
+
+    def test_web_login_locks_after_repeated_failures(self) -> None:
+        for _ in range(5):
+            self._web_login("wrong")
+        response = self._web_login("correct-horse-9")
+        assert response.status_code == 200
+        errors = response.context["form"].errors.as_data()["__all__"]
+        assert errors[0].code == "locked"
+
+    def test_web_login_success_resets_counter(self) -> None:
+        for _ in range(4):
+            self._web_login("wrong")
+        assert self._web_login("correct-horse-9").status_code == 302
+
+    def test_api_login_locks_after_repeated_failures(self) -> None:
+        url = "/api/auth/login"
+        bad = {"email": "lock@test.com", "password": "wrong"}
+        for _ in range(5):
+            self.client.post(url, bad, content_type="application/json")
+        good = {"email": "lock@test.com", "password": "correct-horse-9"}
+        response = self.client.post(url, good, content_type="application/json")
+        assert response.status_code == 429
+
+    def test_expired_api_token_is_rejected_and_deleted(self) -> None:
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        token = AuthToken.create_token(self.user)
+        AuthToken.objects.filter(pk=token.pk).update(
+            created=timezone.now() - timedelta(hours=721)
+        )
+        response = self.client.get(
+            "/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {token.key}"
+        )
+        assert response.status_code == 401
+        assert not AuthToken.objects.filter(pk=token.pk).exists()
+
+    def test_ensure_superuser_skips_without_password_in_production(self) -> None:
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        with (
+            mock.patch(
+                "gourmet.apps.accounts.management.commands.ensure_superuser.config"
+            ) as cfg,
+            mock.patch.dict(
+                "os.environ", {"SUPERUSER_EMAIL": "root@test.com"}, clear=False
+            ),
+        ):
+            cfg.DJANGO_ENV = "production"
+            import os
+
+            os.environ.pop("SUPERUSER_PASSWORD", None)
+            call_command("ensure_superuser")
+        assert not User.objects.filter(email="root@test.com").exists()
+
+    def test_ensure_superuser_rejects_weak_password_in_production(self) -> None:
+        from unittest import mock
+
+        from django.core.management import CommandError, call_command
+
+        env = {"SUPERUSER_EMAIL": "root@test.com", "SUPERUSER_PASSWORD": "admin"}
+        with (
+            mock.patch(
+                "gourmet.apps.accounts.management.commands.ensure_superuser.config"
+            ) as cfg,
+            mock.patch.dict("os.environ", env),
+            self.assertRaises(CommandError),
+        ):
+            cfg.DJANGO_ENV = "production"
+            call_command("ensure_superuser")
+
+    def test_deploy_check_flags_wildcard_allowed_hosts(self) -> None:
+        from .checks import wildcard_allowed_hosts
+
+        with self.settings(ALLOWED_HOSTS=["*"]):
+            assert [e.id for e in wildcard_allowed_hosts(None)] == ["gourmet.E001"]
+        with self.settings(ALLOWED_HOSTS=["pos.example.com"]):
+            assert wildcard_allowed_hosts(None) == []
+
+    def test_login_events_are_audited(self) -> None:
+        from .models import AuditLog
+
+        self._web_login("wrong")
+        self._web_login("correct-horse-9")
+        actions = list(AuditLog.objects.values_list("action", flat=True))
+        assert "auth.login_failed" in actions
+        assert "auth.login" in actions
