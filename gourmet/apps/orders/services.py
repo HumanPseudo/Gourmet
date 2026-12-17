@@ -112,11 +112,19 @@ class OrderService:
         discount_amount: Decimal = Decimal("0.00"),
         source: str = Order.Source.POS,
         tenant=None,
+        opened_by=None,
     ) -> Order:
         if table_id:
             tqs = Table.objects.filter(pk=table_id, is_active=True)
             if tenant is not None:
                 tqs = tqs.filter(tenant=tenant)
+            else:
+                # QR and table-bound orders belong to the table's restaurant.
+                tenant = (
+                    Table.objects.filter(pk=table_id)
+                    .values_list("tenant", flat=True)
+                    .first()
+                )
             tqs.update(status=Table.Status.OCCUPIED)
         return Order.objects.create(
             table_id=table_id,
@@ -124,7 +132,8 @@ class OrderService:
             notes=notes,
             discount_amount=discount_amount,
             source=source,
-            tenant=tenant,
+            tenant_id=tenant.pk if hasattr(tenant, "pk") else tenant,
+            opened_by=opened_by,
         )
 
     @staticmethod
@@ -363,12 +372,8 @@ class OrderService:
             OrderService._deduct_inventory(item.product, item.quantity)
         elif effect == "reverse" and item.product_id:
             OrderService._reverse_inventory(item.product_id, item.quantity)
-        elif effect == "waste":
-            logger.warning(
-                "WASTE: item %s (%s) cancelado en ready",
-                item.pk,
-                item.product_name,
-            )
+        elif effect == "waste" and item.product_id:
+            OrderService._record_waste(item.product_id, item.quantity, reason)
         return item
 
     @staticmethod
@@ -713,6 +718,20 @@ class OrderService:
                     item.stock,
                     needed,
                 )
+
+    @staticmethod
+    def _record_waste(product_id: UUID, quantity: int, reason: str = "") -> None:
+        """Ingredients were already deducted when cooking; log them as waste."""
+        recipes = ProductRecipe.objects.filter(product_id=product_id).select_related(
+            "item"
+        )
+        for recipe in recipes:
+            InventoryMovement.objects.create(
+                item=recipe.item,
+                type=InventoryMovement.Type.WASTE,
+                quantity=recipe.quantity * quantity,
+                reference=f"merma:{reason}"[:100],
+            )
 
     @staticmethod
     def _reverse_inventory(product_id: UUID, quantity: int) -> None:

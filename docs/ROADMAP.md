@@ -6,10 +6,10 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | Fase | Avance |
 |---|---|
 | 1 — POS completo | 30/32 |
-| 2 — Gestión de negocio | 6/26 |
-| 3 — Back office | 0/19 |
+| 2 — Gestión de negocio | 10/26 |
+| 3 — Back office | 2/19 |
 | 4 — Integraciones | 3/13 |
-| 5 — Multi-tenant | 11/18 |
+| 5 — Multi-tenant | 12/18 |
 
 ## MVP piloto (decidido 2026-12-17)
 
@@ -98,10 +98,10 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 
 - [x] Dashboard principal: ventas por rango de fechas (día, semana, mes)
 - [x] Top 10 platos más vendidos
-- [ ] Ventas por mesero (requiere guardar quién abre la orden)
-- [ ] Ventas por categoría
-- [ ] Horas pico
-- [ ] Margen de ganancia por plato
+- [x] Ventas por mesero (la orden guarda quién la abre)
+- [x] Ventas por categoría
+- [x] Horas pico
+- [x] Margen de ganancia por plato (costo de receta)
 - [x] Exportar ventas a CSV
 - [x] Corte de caja con pagos por medio y cuadre ventas vs. pagos
 - [ ] Exportar a Excel/PDF
@@ -152,10 +152,10 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 
 
 - [ ] Costo real por plato (ingredientes + mano de obra)
-- [ ] Margen de ganancia por plato
+- [x] Margen de ganancia por plato
 - [ ] Alerta cuando el costo sube
 - [ ] Sugerencia de precio de venta
-- [ ] Waste tracking (merma) — hoy la cancelación de un ítem listo solo se registra en log
+- [x] Waste tracking (merma): cancelar un ítem listo registra movimiento `waste` con motivo
 
 ### 3.3 Nómina básica
 
@@ -214,7 +214,7 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 - [ ] Logo, favicon e imágenes propias (bucket/prefix por tenant)
 - [ ] Colorimetría y tipografía por tenant (theming con variables CSS)
 - [x] Nombre comercial y NIT por tenant
-- [ ] Usar nombre/NIT del tenant en el comprobante (hoy sale de la config global)
+- [x] Comprobante y QR con nombre/NIT del tenant
 - [ ] Idioma por tenant (i18n) y formatos de moneda/fecha/número
 
 ### 5.3 Configuración operativa por cliente
@@ -241,7 +241,7 @@ persona con el código actual.
 
 | # | Bloque | Ítems | Días |
 |---|---|---|---|
-| 1 | Reportes que faltan | 2.1 ventas por mesero (+ campo en Order), categoría, horas pico, margen por plato, Excel/PDF | 3–4 |
+| 1 | Reportes que faltan | ~~mesero, categoría, horas pico, margen~~ ✅; queda Excel/PDF | 1 |
 | 2 | Cierre Fase 1 y 5 | 1.3 link público de reservas y recordatorios por email; comprobante con marca del tenant; logo/colores por tenant; pruebas de fuga por módulo; imágenes por tenant | 4–5 |
 | 3 | Costos y merma | 3.2 costo y margen por plato, alerta de costo, precio sugerido, merma como movimiento de inventario con motivo | 3 |
 | 4 | Clientes y promociones | 2.3 modelo Cliente, historial, frecuentes, notas/alergias, puntos; 2.4 happy hour, día de la semana, cupones, 2x1/combos, descuento a frecuentes | 6–8 |

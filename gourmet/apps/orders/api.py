@@ -52,7 +52,10 @@ def list_active_orders(request: HttpRequest) -> Any:
 def create_order(request: HttpRequest, payload: OrderCreateIn) -> tuple[int, OrderOut]:
     tenant = _tenant(request)
     order = OrderService.create(
-        table_id=payload.table_id, notes=payload.notes, tenant=tenant
+        table_id=payload.table_id,
+        notes=payload.notes,
+        tenant=tenant,
+        opened_by=request.auth,  # type: ignore[attr-defined]
     )
     return 201, OrderOut.model_validate(order)
 

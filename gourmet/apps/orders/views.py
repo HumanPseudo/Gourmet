@@ -132,19 +132,21 @@ def pos_create_order(request):
         return JsonResponse({"error": f"Invalid JSON: {e}"}, status=400)
     try:
         with transaction.atomic():
-            order = _create_pos_order(data)
+            order = _create_pos_order(data, request)
         log_audit(request, "order.created", str(order.pk)[:8])
         return JsonResponse(_order_json(order))
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=400)
 
 
-def _create_pos_order(data: dict) -> Order:
+def _create_pos_order(data: dict, request: HttpRequest) -> Order:
     order = OrderService.create(
         table_id=data.get("table_id"),
         notes=data.get("notes", ""),
         customer_name=data.get("customer_name", ""),
         discount_amount=Decimal(str(data.get("discount_amount", 0))),
+        tenant=_tenant(request),
+        opened_by=request.user,
     )
     for item in data.get("items", []):
         _add_pos_item(order, item)
@@ -519,7 +521,12 @@ def create_order(request):
         product_ids = request.POST.getlist("product_id")
         quantities = request.POST.getlist("quantity")
 
-        order = OrderService.create(table_id=table_id, notes=notes)
+        order = OrderService.create(
+            table_id=table_id,
+            notes=notes,
+            tenant=_tenant(request),
+            opened_by=request.user,
+        )
         log_audit(request, "order.created", str(order.pk)[:8])
 
         for pid, qty in zip(product_ids, quantities, strict=False):
@@ -621,8 +628,19 @@ def dashboard(request):
     by_method: dict[str, Decimal] = {}
     item_count = 0
     top_products: dict[str, int] = {}
+    by_category: dict[str, Decimal] = {}
+    by_hour: dict[int, int] = {}
+    by_waiter: dict[str, Decimal] = {}
+    product_sales: dict[Any, list] = {}
 
+    orders = orders.select_related("opened_by").prefetch_related(
+        "items__product__category"
+    )
     for o in orders:
+        hour = django_tz.localtime(o.created_at).hour
+        by_hour[hour] = by_hour.get(hour, 0) + 1
+        waiter = o.opened_by.email if o.opened_by else "QR / sin asignar"
+        by_waiter[waiter] = by_waiter.get(waiter, Decimal("0.00")) + o.total
         total_sales += o.total
         total_discount += o.discount_amount
         for p in o.payments.all():
@@ -634,8 +652,38 @@ def dashboard(request):
             total_tax += tax
             name = i.product_name
             top_products[name] = top_products.get(name, 0) + i.quantity
+            line_total = i.product_price * i.quantity
+            category = (
+                i.product.category.name
+                if i.product and i.product.category
+                else "Sin categoría"
+            )
+            by_category[category] = (
+                by_category.get(category, Decimal("0.00")) + line_total
+            )
+            if i.product_id:
+                entry = product_sales.setdefault(i.product_id, [name, 0, Decimal("0")])
+                entry[1] += i.quantity
+                entry[2] += line_total
 
     top_sorted = sorted(top_products.items(), key=lambda x: -x[1])[:10]
+    unit_costs = _unit_costs(list(product_sales))
+    margins = []
+    for pid, (name, qty, revenue) in product_sales.items():
+        if pid not in unit_costs:
+            continue
+        cost = unit_costs[pid] * qty
+        margin_pct = ((revenue - cost) / revenue * 100) if revenue else Decimal("0")
+        margins.append(
+            {
+                "name": name,
+                "revenue": revenue.quantize(Decimal("0.01")),
+                "cost": cost.quantize(Decimal("0.01")),
+                "margin_pct": margin_pct.quantize(Decimal("0.1")),
+            }
+        )
+    margins.sort(key=lambda m: m["margin_pct"])
+    peak_max = max(by_hour.values(), default=0)
 
     return render(
         request,
@@ -652,8 +700,33 @@ def dashboard(request):
             "by_method": by_method,
             "item_count": item_count,
             "top_products": top_sorted,
+            "by_category": sorted(by_category.items(), key=lambda x: -x[1]),
+            "by_waiter": sorted(by_waiter.items(), key=lambda x: -x[1]),
+            "by_hour": [
+                (h, by_hour[h], int(by_hour[h] * 100 / peak_max))
+                for h in sorted(by_hour)
+            ],
+            "margins": margins,
         },
     )
+
+
+def _unit_costs(product_ids: list) -> dict:
+    """Recipe cost per unit for products whose ingredients all have a cost."""
+    from gourmet.apps.inventory.models import ProductRecipe
+
+    costs: dict = {}
+    incomplete = set()
+    for r in ProductRecipe.objects.filter(product_id__in=product_ids).select_related(
+        "item"
+    ):
+        if r.item.cost_price is None:
+            incomplete.add(r.product_id)
+            continue
+        costs[r.product_id] = costs.get(r.product_id, Decimal("0")) + (
+            r.quantity * r.item.cost_price
+        )
+    return {pid: c for pid, c in costs.items() if pid not in incomplete}
 
 
 def _close_summary(day: Any, tenant: Any = None) -> dict[str, Any]:
@@ -889,8 +962,10 @@ def print_receipt(request, order_id):
             "order": order,
             "lines": [(i, i.product_price * i.quantity) for i in items],
             "tax_totals": tax_totals,
-            "business_name": settings.BUSINESS_NAME,
-            "business_nit": settings.BUSINESS_NIT,
+            "business_name": (order.tenant and order.tenant.business_name)
+            or settings.BUSINESS_NAME,
+            "business_nit": (order.tenant and order.tenant.business_nit)
+            or settings.BUSINESS_NIT,
             "tax_responsible": settings.TAX_RESPONSIBLE,
             "accepted_invoices": order.invoices.filter(status=Invoice.Status.ACCEPTED),
         },
@@ -1969,6 +2044,7 @@ def print_qr_tables(request: HttpRequest) -> HttpResponse:
         "pos/print/print_qr_tables.html",
         {
             "tables": tables_with_qr,
-            "business_name": settings.BUSINESS_NAME,
+            "business_name": getattr(_tenant(request), "business_name", "")
+            or settings.BUSINESS_NAME,
         },
     )
