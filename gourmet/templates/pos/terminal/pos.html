@@ -98,7 +98,7 @@
 
         <div class="p-scroll" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;max-height:calc(100vh - 260px);overflow-y:auto;padding-right:4px;">
           <template x-for="p in filteredProducts" :key="p.id">
-            <button type="button" class="p-prod" :class="stockClass(p.id)" @click="addItem(p)">
+            <button type="button" class="p-prod" :class="stockClass(p.id)" :disabled="outOfStock.includes(p.id)" @click="addItem(p)">
               <div style="font-size:13px;font-weight:600;line-height:1.35;margin-bottom:10px;" x-text="p.name"></div>
               <div style="font-family:var(--font-display);font-size:1.35rem;color:var(--g-accent-soft);line-height:1;" x-text="_formatPeso(p.price)"></div>
               <div x-show="p.has_options" style="font-size:10px;color:var(--g-muted);margin-top:8px;letter-spacing:.04em;text-transform:uppercase;">Con opciones</div>

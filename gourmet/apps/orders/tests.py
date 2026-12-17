@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.http import Http404
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from gourmet.apps.accounts.models import AuthToken, Role, User
 from gourmet.apps.menu.models import Category, Product
@@ -1126,6 +1127,7 @@ class MVPPilotTests(TestCase):
     def _paid_closed_order(self, paid: Decimal, method: str = "cash") -> Order:
         order = OrderService.create(table_id=None, notes="")
         OrderService.add_item(order.pk, self.product.pk, 1, "")
+        order.items.update(status=OrderItem.Status.SERVED)
         OrderService.checkout(order.pk)
         if paid:
             OrderService.pay(order.pk, method, paid, "")
@@ -1244,3 +1246,20 @@ class MVPPilotTests(TestCase):
 
         assert peso("-") == "-"
         assert peso("1234.5") == "$ 1.234,50"
+
+    def test_close_summary_is_scoped_to_tenant(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        from .views import _close_summary
+
+        a = Tenant.objects.create(name="A", slug="a")
+        b = Tenant.objects.create(name="B", slug="b")
+        order_a = self._paid_closed_order(Decimal("21600.00"))
+        order_b = self._paid_closed_order(Decimal("1000.00"))
+        Order.objects.filter(pk=order_a.pk).update(tenant=a)
+        Order.objects.filter(pk=order_b.pk).update(tenant=b)
+        today = timezone.localdate(order_a.closed_at)
+        summary = _close_summary(today, a)
+        assert summary["order_count"] == 1
+        assert summary["balanced"] is True
+        assert _close_summary(today, b)["unpaid"][0]["order"].pk == order_b.pk

@@ -553,6 +553,7 @@ document.addEventListener("alpine:init", () => {
       });
     },
     addItem(p) {
+      if (this.outOfStock.includes(p.id)) return;
       if (p.has_options) {
         this.openOptionModal(p);
         return;

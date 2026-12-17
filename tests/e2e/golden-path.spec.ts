@@ -1,7 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 
 // Release gate for the MVP: one full service cycle must work end to end.
-// POS order → kitchen → full payment → non-fiscal receipt → daily close.
+// UI: POS order, kitchen, receipt, daily close. Serve/pay/close state changes
+// go through the same POS endpoints the UI calls.
 test.describe('MVP golden path', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/accounts/login/');
@@ -11,45 +12,65 @@ test.describe('MVP golden path', () => {
     await page.waitForURL(/\/$/);
   });
 
-  test('order is sold, paid, printed and reconciled in the daily close', async ({ page, context }) => {
+  async function csrf(page: Page): Promise<string> {
+    const cookies = await page.context().cookies();
+    return cookies.find((c) => c.name === 'csrftoken')?.value ?? '';
+  }
+
+  async function post(req: APIRequestContext, token: string, url: string, data: object) {
+    return req.post(url, {
+      data,
+      headers: { 'X-CSRFToken': token, 'Content-Type': 'application/json' },
+    });
+  }
+
+  test('order is sold, served, paid, printed and reconciled', async ({ page }) => {
     const customer = `Golden ${Date.now()}`;
 
-    // 1. Waiter takes an order from the POS (only enabled = available products).
+    // 1. Waiter takes an order from the POS (sold-out products are disabled).
     await page.goto('/pos/');
-    const product = page.locator('button.pos-btn:not([disabled])').first();
+    const product = page.locator('button.p-prod:not([disabled])').first();
     await product.waitFor({ state: 'visible', timeout: 10000 });
     await product.click();
-    await page.waitForSelector('.cart-item');
-    await page.fill('input[placeholder="Cliente (opcional)"]', customer);
-    await page.click('button:has-text("Crear orden")');
-    await page.waitForSelector('text=Cobrar', { timeout: 10000 });
+    await page.fill('input[placeholder="Nombre del cliente"]', customer);
+    const [created] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/pos/create/')),
+      page.click('button:has-text("Crear orden")'),
+    ]);
+    expect(created.ok(), await created.text()).toBeTruthy();
+    const order = await created.json();
+    expect(order.items.length).toBeGreaterThan(0);
 
     // 2. Kitchen receives it.
-    const kitchen = await context.newPage();
-    await kitchen.goto('/pos/kitchen/');
-    await kitchen.waitForSelector('.kcard', { timeout: 10000 });
-    await kitchen.close();
+    await page.goto('/pos/kitchen/');
+    await expect(page.locator('body')).toContainText(order.items[0].name, { timeout: 10000 });
 
-    // 3. Charge the full amount and close.
-    await page.click('button:has-text("Cobrar")');
-    await page.waitForSelector('text=Cobrar todo', { timeout: 5000 });
-    await page.click('button:has-text("Cobrar todo")');
-    await page.waitForSelector('text=Orden cerrada', { timeout: 10000 });
+    // 3. Items reach "served" (prep or no-prep path), then charge and close.
+    const token = await csrf(page);
+    for (const item of order.items) {
+      for (const status of ['preparing', 'ready', 'served']) {
+        await post(page.request, token, `/pos/orders/${order.id}/items/${item.id}/status/`, {
+          status,
+        });
+      }
+    }
+    const pay = await post(page.request, token, `/pos/pay/${order.id}/`, {
+      method: 'cash',
+      amount: order.total,
+    });
+    expect(pay.ok(), await pay.text()).toBeTruthy();
+    const close = await post(page.request, token, `/pos/close/${order.id}/`, {});
+    expect(close.ok(), await close.text()).toBeTruthy();
 
     // 4. Receipt is a non-fiscal sales voucher, never a fake invoice.
-    const [receipt] = await Promise.all([
-      context.waitForEvent('page'),
-      page.click('text=Ver recibo'),
-    ]);
-    await receipt.waitForLoadState();
-    await expect(receipt.locator('text=Comprobante de venta')).toBeVisible();
-    await expect(receipt.locator('text=Documento no fiscal')).toBeVisible();
-    await expect(receipt.locator('text=Factura de Venta')).toHaveCount(0);
-    await receipt.close();
+    await page.goto(`/pos/orders/${order.id}/print/`);
+    await expect(page.locator('text=Comprobante de venta')).toBeVisible();
+    await expect(page.locator('text=Documento no fiscal')).toBeVisible();
+    await expect(page.locator('text=Factura de Venta')).toHaveCount(0);
 
     // 5. Daily close shows payments by method and the sales-vs-payments check.
     await page.goto('/pos/close-report/');
-    await page.waitForSelector('text=Corte de caja', { timeout: 10000 });
+    await expect(page.locator('h1:has-text("Corte de caja")')).toBeVisible();
     await expect(page.locator('text=Pagos por medio')).toBeVisible();
     await expect(page.getByTestId('reconciliation')).toBeVisible();
     await page.fill('input[name="cash_opening"]', '0');

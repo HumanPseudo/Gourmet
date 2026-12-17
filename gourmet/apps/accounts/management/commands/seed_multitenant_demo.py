@@ -11,7 +11,7 @@ from gourmet.apps.accounts.models import Role, Tenant
 from gourmet.apps.accounts.tenancy import ensure_tenant_modules
 from gourmet.apps.inventory.models import InventoryItem, ProductRecipe
 from gourmet.apps.menu.models import Category, Product
-from gourmet.apps.orders.models import Order, OrderItem, Payment
+from gourmet.apps.orders.models import Invoice, Order, OrderItem, Payment
 from gourmet.apps.orders.services import OrderService
 from gourmet.apps.reservations.models import Reservation
 from gourmet.apps.tables.models import Table, TableLayout, TableLayoutItem
@@ -144,7 +144,11 @@ class Command(BaseCommand):
             ProductRecipe.objects.get_or_create(product=first_product, item=inv, defaults={"quantity": Decimal("1")})
 
             # clean old demo orders for idempotency
-            Order.objects.filter(tenant=tenant, notes__startswith="[DEMO]").delete()
+            demo_orders = Order.objects.filter(
+                tenant=tenant, notes__startswith="[DEMO]"
+            )
+            Invoice.objects.filter(order__in=demo_orders).delete()
+            demo_orders.delete()
 
             now = timezone.now()
             o1 = OrderService.create(table_id=tables["M1"].id, notes="[DEMO] pagada", tenant=tenant)
