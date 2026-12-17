@@ -1,4 +1,15 @@
-# 🐱 Roadmap: Gourmet → SIESA
+# Roadmap: Gourmet → SIESA
+
+Estado al 2026-12-17: **Fase 1 completa salvo 1.3**, **Fase 5 (multi-tenant) casi
+completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
+
+| Fase | Avance |
+|---|---|
+| 1 — POS completo | 30/32 |
+| 2 — Gestión de negocio | 10/26 |
+| 3 — Back office | 2/19 |
+| 4 — Integraciones | 3/13 |
+| 5 — Multi-tenant | 12/18 |
 
 ## MVP piloto (decidido 2026-12-17)
 
@@ -14,7 +25,16 @@ Piloto con restaurante pequeño **sin INC ni IVA** (< 3.500 UVT): no requiere DE
 Fuera del MVP: todo lo que sigue sin marcar abajo. DEE POS entra cuando un cliente
 sea responsable de INC/IVA.
 
-## Fase 1 — POS Completo (2-3 semanas)
+## v1 estable (2026-12-17)
+
+- [x] Suite en verde: ruff, mypy, pytest (214) y Playwright (12)
+- [x] Revisión de seguridad NIST/ISO: ver `docs/SECURITY_REVIEW.md`
+- [x] Dependencias sin vulnerabilidades conocidas (pip-audit, npm audit)
+- [ ] Pendiente: hash de tokens API, Redis en producción, MFA superadmin
+
+---
+
+## Fase 1 — POS Completo
 
 Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 
@@ -72,21 +92,26 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 
 ---
 
-## Fase 2 — Gestión de Negocio (2-3 semanas)
+## Fase 2 — Gestión de Negocio
 
 ### 2.1 Reportes y Dashboard
 
-- [ ] Dashboard principal: ventas del día, semana, mes
-- [ ] Top 10 platos más vendidos
-- [ ] Ventas por mesero
-- [ ] Ventas por categoría
-- [ ] Horas pico
-- [ ] Margen de ganancia por plato
+- [x] Dashboard principal: ventas por rango de fechas (día, semana, mes)
+- [x] Top 10 platos más vendidos
+- [x] Ventas por mesero (la orden guarda quién la abre)
+- [x] Ventas por categoría
+- [x] Horas pico
+- [x] Margen de ganancia por plato (costo de receta)
+- [x] Exportar ventas a CSV
+- [x] Corte de caja con pagos por medio y cuadre ventas vs. pagos
 - [ ] Exportar a Excel/PDF
 
 ### 2.2 Multi-sucursal
 
-- [ ] Modelo Company/Sucursal
+La empresa ya es el tenant (ver Fase 5). Falta el nivel sucursal dentro de una empresa.
+
+- [x] Modelo Company (Tenant) con datos aislados por empresa
+- [ ] Modelo Sucursal dentro de la empresa
 - [ ] Datos aislados por sucursal
 - [ ] Vista consolidada (todas las sucursales)
 - [ ] Permisos por sucursal
@@ -102,16 +127,16 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 
 ### 2.4 Promociones y Descuentos
 
-- [ ] Descuentos por porcentaje o monto fijo
+- [x] Descuentos por porcentaje (ítem) o monto fijo (orden)
 - [ ] Happy hour (descuento por horario)
 - [ ] Descuento por día de la semana
 - [ ] Cupones (código de descuento)
-- [ ] 2x1,组合 combos
+- [ ] 2x1 y combos
 - [ ] Descuento por cliente frecuente
 
 ---
 
-## Fase 3 — Back Office (2-3 semanas)
+## Fase 3 — Back Office
 
 ### 3.1 Compras y Proveedores
 
@@ -123,11 +148,14 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 
 ### 3.2 Costos y Recetas mejorado
 
+Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por producto.
+
+
 - [ ] Costo real por plato (ingredientes + mano de obra)
-- [ ] Margen de ganancia por plato
+- [x] Margen de ganancia por plato
 - [ ] Alerta cuando el costo sube
 - [ ] Sugerencia de precio de venta
-- [ ] Waste tracking (merma)
+- [x] Waste tracking (merma): cancelar un ítem listo registra movimiento `waste` con motivo
 
 ### 3.3 Nómina básica
 
@@ -135,7 +163,7 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 - [ ] Turnos y horarios
 - [ ] Registro de horas trabajadas
 - [ ] Liquidación básica (salario + horas extra)
-- [ ] Propinas separadas
+- [ ] Propinas separadas por empleado (hoy se registran por pago y se totalizan en el corte)
 
 ### 3.4 Cuentas por cobrar/pagar
 
@@ -146,7 +174,7 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 
 ---
 
-## Fase 4 — Integraciones (1-2 semanas)
+## Fase 4 — Integraciones
 
 ### 4.1 Canales de venta
 
@@ -160,46 +188,72 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 - [ ] QR Nequi/Daviplata
 - [ ] Pasarela de pago (Stripe/MercadoPago)
 - [ ] Pago con tarjeta (terminal física)
-- [ ] QR QR Code para transferencia
+- [x] Pago por transferencia registrado como medio de pago
+- [ ] QR para transferencia
 
 ### 4.3 Hardware
 
-- [ ] Impresora de recibos (térmica)
-- [ ] Pantalla de cocina (KDS mejorado)
-- [ ] Display para mostrar pedidos en cola
+- [x] Impresora de recibos térmica 80 mm (comprobante y comanda vía navegador)
+- [ ] Impresión directa ESC/POS
+- [x] Pantalla de cocina (KDS continuo por estados)
+- [ ] Display público de pedidos en cola (hoy cada cliente ve el suyo por QR)
 
 ---
 
-## Fase 5 — Multi-tenant / White-label (evaluación previa)
+## Fase 5 — Multi-tenant / White-label
 
 ### 5.1 Evaluación de arquitectura
 
-- [ ] Comparar estrategias: tenant_id compartido vs schema por tenant vs DB por tenant
-- [ ] Definir modelo Tenant/Company y clave de aislamiento
-- [ ] Resolución de tenant: subdominio, path o header
-- [ ] Plan de migración desde el single-tenant actual
+- [x] Estrategia elegida: `tenant_id` compartido
+- [x] Modelo Tenant y FK `tenant` en los modelos de negocio
+- [x] Resolución de tenant por dominio/subdominio, usuario y selección de superadmin
+- [x] Migración desde single-tenant (FK nullable, datos existentes sin tenant)
 
 ### 5.2 Identidad y marca por cliente
 
 - [ ] Logo, favicon e imágenes propias (bucket/prefix por tenant)
 - [ ] Colorimetría y tipografía por tenant (theming con variables CSS)
-- [ ] Textos y nombre de marca configurables
+- [x] Nombre comercial y NIT por tenant
+- [x] Comprobante y QR con nombre/NIT del tenant
 - [ ] Idioma por tenant (i18n) y formatos de moneda/fecha/número
 
 ### 5.3 Configuración operativa por cliente
 
-- [ ] Hub de configuración (auto-cierre, motivos de merma, impuestos, reglas de menú)
-- [ ] Menú, precios y disponibilidad por tenant
-- [ ] Roles y permisos por tenant
-- [ ] Feature flags por tenant
+- [x] Auto-cierre configurable por tenant
+- [ ] Hub de configuración (motivos de merma, impuestos, reglas de menú)
+- [x] Menú, precios y disponibilidad por tenant
+- [x] Roles por tenant
+- [x] Módulos activables por tenant (feature flags) y panel de plataforma
 
 ### 5.4 Aislamiento y seguridad
 
-- [ ] Scoping de queries por tenant (manager + middleware)
-- [ ] Pruebas de fuga de datos entre tenants
+- [x] Scoping por tenant en middleware y servicios (`current_tenant`)
+- [x] Prueba de aislamiento del corte de caja
+- [ ] Pruebas de fuga para el resto de módulos
 - [ ] Almacenamiento de imágenes aislado por tenant
 
 ---
+
+## Plan de cierre
+
+Orden propuesto, de mayor valor y menor costo a mayor costo. Estimaciones para una
+persona con el código actual.
+
+| # | Bloque | Ítems | Días |
+|---|---|---|---|
+| 1 | Reportes que faltan | ~~mesero, categoría, horas pico, margen~~ ✅; queda Excel/PDF | 1 |
+| 2 | Cierre Fase 1 y 5 | 1.3 link público de reservas y recordatorios por email; comprobante con marca del tenant; logo/colores por tenant; pruebas de fuga por módulo; imágenes por tenant | 4–5 |
+| 3 | Costos y merma | 3.2 costo y margen por plato, alerta de costo, precio sugerido, merma como movimiento de inventario con motivo | 3 |
+| 4 | Clientes y promociones | 2.3 modelo Cliente, historial, frecuentes, notas/alergias, puntos; 2.4 happy hour, día de la semana, cupones, 2x1/combos, descuento a frecuentes | 6–8 |
+| 5 | Compras y cuentas | 3.1 proveedores, órdenes de compra, recepción, costo promedio; 3.4 crédito, cuentas por pagar, estado de cuenta | 6–8 |
+| 6 | Personal | 3.3 empleados, turnos, horas, propinas por empleado, liquidación básica | 4–5 |
+| 7 | Multi-sucursal | 2.2 sucursal dentro del tenant, permisos, vista consolidada, menú compartido | 5–7 |
+| 8 | Integraciones | 4.1 link de pedidos, WhatsApp, Rappi/DiDi; 4.2 QR Nequi/Daviplata, pasarela; 4.3 ESC/POS, display de cola | 10+ (depende de APIs externas) |
+
+Bloques 1–3: ~2 semanas y dejan Fases 1, 2.1, 3.2 y 5 completas.
+Bloques 4–7: ~4–5 semanas más. Bloque 8 depende de credenciales y contratos de terceros.
+
+Fuera de alcance hasta que un cliente sea responsable de INC/IVA: DEE POS ante DIAN.
 
 ## Resumen visual
 
@@ -211,12 +265,4 @@ FASE 4: Integraciones        →  Omnicanal
 FASE 5: Multi-tenant         →  Un producto, muchos clientes
 ```
 
-**Tiempo estimado total:** 8-11 semanas
-
-## Prioridad del usuario
-
-¿Por dónde empezar? Opciones:
-
-1. Fase 1 (lo más urgente para competir)
-2. Fase 2 (lo que más valor da al negocio)
-3. Lo que tú creas mejor
+**Tiempo restante estimado:** ~6–7 semanas sin integraciones externas.

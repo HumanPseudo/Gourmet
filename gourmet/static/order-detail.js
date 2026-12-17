@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// ── Bill Splitting (Alpine.js components) ────────────────────────
+// Bill Splitting (Alpine.js components)
 
 function splitPanel(orderId) {
     return {

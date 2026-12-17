@@ -1,0 +1,54 @@
+# Revisión de seguridad v1 — NIST / ISO 27001
+
+Fecha: 2026-12-17 · Alcance: rama `chore/v1-hardening` (Django + Ninja, multitenant).
+
+Marcos de referencia:
+
+- **NIST SP 800-218 (SSDF)**: prácticas PO, PS, PW, RV.
+- **NIST SP 800-63B**: autenticación y gestión de sesiones.
+- **ISO/IEC 27001:2022, Anexo A**: controles tecnológicos 8.x y organizacionales 5.x.
+
+Verificación al cierre: `ruff` 0, `mypy` 0, `pytest` 214/214, Playwright 12/12,
+`pip-audit` y `npm audit` sin vulnerabilidades conocidas.
+
+## Hallazgos corregidos
+
+| # | Severidad | Hallazgo | Corrección | NIST | ISO 27001 |
+|---|---|---|---|---|---|
+| 1 | Crítica | `ensure_superuser` corre en cada arranque y crea o resetea `admin@example.com` / `admin` también en producción | En producción exige `SUPERUSER_PASSWORD` y lo valida con los validadores de Django. Sin la variable, no crea ningún superusuario. Una contraseña existente solo se rota con `SUPERUSER_RESET_PASSWORD=1` | 800-63B 5.1.1 · SSDF PW.9 | 5.17, 8.2 |
+| 2 | Alta | El cambio de estado de ítems por API tomaba `request.user` (anónimo con token), así que cualquier token actuaba como `admin` | El actor sale de `request.auth`; un usuario sin rol queda sin permisos | SSDF PW.5 | 5.15, 8.3 |
+| 3 | Alta | Resolución de tenant duplicada e inconsistente: unas vistas priorizaban el host y otras el usuario | Un solo `tenancy.current_tenant()`: el superusuario no tiene scope y el staff queda siempre atado a su propio tenant | SSDF PW.1 | 8.3 |
+| 4 | Alta | Sin límite de intentos de login (web ni API) | Bloqueo de 15 min tras 5 fallos por email+IP; la API responde 429 | 800-63B 5.2.2 | 8.5 |
+| 5 | Alta | 95 CVE conocidas en Django 6.0.5, Pillow, sqlparse, urllib3, certifi, pydantic-settings y webob, más 1 en npm | Django 6.0.11, Pillow 13.0.0 y demás versiones corregidas; `npm audit fix` | SSDF RV.1, PW.4 | 8.8 |
+| 6 | Media | Tokens de API sin vencimiento | Expiran a las `API_TOKEN_TTL_HOURS` (por defecto 720); un token vencido se borra | 800-63B 7.2 | 8.5 |
+| 7 | Media | Los logins exitosos y fallidos no quedaban auditados | Señales de auth → `AuditLog` (`auth.login`, `auth.logout`, `auth.login_failed`) | SSDF PO.5 | 8.15 |
+| 8 | Media | Los seeds de demo borran datos y crean usuarios con contraseñas conocidas, y podían correr en producción | `refuse_in_production()` en todos los `seed*` | SSDF PO.5 | 8.31 |
+| 9 | Media | `ALLOWED_HOSTS=["*"]` por defecto, cuando el tenant se resuelve por host | Check de despliegue `gourmet.E001` en `manage.py check --deploy` | SSDF PW.9 | 8.9 |
+| 10 | Media | La CSP bloqueaba el script de tema inline y 5 handlers `onclick`/`onsubmit`: los confirm de borrado no aparecían | Nonce de CSP para el script de tema; `ui-actions.js` con `data-confirm` / `data-print` | SSDF PW.5 | 8.28 |
+| 11 | Media | `inventory_list` usaba `tenant` sin definir (500 al crear o editar insumos) | Variable definida con `current_tenant()` | SSDF PW.7 | 8.28 |
+| 12 | Media | Endpoints públicos (`get_category`, `get_table`, …) daban 500 al leer `request.auth` sin autenticar | Uso de `current_tenant()` con `getattr` | SSDF PW.7 | 8.28 |
+| 13 | Baja | La navbar mostraba a todo el staff enlaces que luego daban 403 | Enlaces según rol (mínimo privilegio en la interfaz) | — | 5.15 |
+| 14 | Baja | `500.html` heredaba de `base.html` (consultas a la base y `{% url %}`), así que podía fallar al mostrar un error | Página 500 autónoma | — | 8.16 |
+| 15 | Baja | Sesión de 2 semanas en terminales POS compartidas | `SESSION_COOKIE_AGE` de 12 h | 800-63B 7.2 | 8.5 |
+
+## Controles que ya estaban bien
+
+- Cookies `HttpOnly` y `SameSite=Lax`. En producción: `Secure`, HSTS de 1 año con preload y redirección a HTTPS (ISO 8.24).
+- CSP activa (`default-src 'self'`), `nosniff` y CSRF en todas las vistas de sesión.
+- `SECRET_KEY` aleatoria generada con `goodconf`, `DEBUG=False` por defecto y throttling de Ninja en la API.
+- Tokens generados con `secrets.token_hex(32)`. Contraseñas con los validadores de Django (largo mínimo 8, contraseñas comunes, solo numéricas).
+- Imágenes de menú con `ImageField`, lista blanca de extensiones (sin SVG) y límite de 2 MB.
+- Django Admin restringido a superusuarios. Las queries de servicios filtran por tenant, con un test de aislamiento del corte de caja.
+
+## Riesgo residual y recomendaciones
+
+| Riesgo | Recomendación | Referencia |
+|---|---|---|
+| Los tokens de API se guardan en claro (son la PK) | Guardar el hash SHA-256 y mostrar el token una sola vez | 800-63B 5.1.1.2 · ISO 8.24 |
+| La caché `LocMemCache` es por proceso: con varios workers el bloqueo de login se diluye | Usar Redis en producción (AGENTS.md lo prevé) | ISO 8.5 |
+| El checkout QR es anónimo y no tiene límite de pedidos por sesión | Throttle por mesa/sesión y confirmación del mesero para la primera orden | SSDF PW.1 |
+| Los íconos SVG de badges se sirven desde `/media/`; abiertos directamente ejecutarían scripts | Servir `/media/` con `Content-Security-Policy: sandbox` o sanear el SVG al subirlo (solo los sube el superadmin) | ISO 8.28 |
+| Un usuario no superusuario sin tenant ve datos sin scope (modo de un solo tenant) | En despliegues multitenant, hacer obligatorio `tenant` para el staff | ISO 8.3 |
+| Sin MFA para superadmin | TOTP para cuentas de plataforma | 800-63B AAL2 · ISO 8.5 |
+| `style-src 'unsafe-inline'` en la CSP (hay unos 800 `style=""`) | Migrar estilos inline a clases de Tailwind de forma gradual | ISO 8.28 |
+| No hay escaneo de dependencias en CI | `pip-audit` y `npm audit` en CI; Renovate ya está configurado | SSDF RV.1 · ISO 8.8 |

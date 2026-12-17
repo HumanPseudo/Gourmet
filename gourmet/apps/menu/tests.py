@@ -19,15 +19,15 @@ class MenuAPITests(TestCase):
         self.token = AuthToken.create_token(self.admin)
         self.cat = Category.objects.create(name="Drinks", sort_order=1)
 
-    def _post(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -35,15 +35,15 @@ class MenuAPITests(TestCase):
         response = self.client.get(path)
         return {"status": response.status_code, "data": response.json()}
 
-    def _put(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _put(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -90,9 +90,7 @@ class MenuAPITests(TestCase):
         assert not Category.objects.filter(pk=self.cat.pk).exists()
 
     def test_list_products(self) -> None:
-        Product.objects.create(
-            category=self.cat, name="Cola", price=Decimal("2.50")
-        )
+        Product.objects.create(category=self.cat, name="Cola", price=Decimal("2.50"))
         result = self._get("/api/menu/products")
         assert result["status"] == 200
         items = result["data"].get("items", result["data"])

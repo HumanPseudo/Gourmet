@@ -114,6 +114,10 @@ class Config(GoodConf):
         default="123.456.789-0",
         description="Business NIT shown on receipts",
     )
+    API_TOKEN_TTL_HOURS: int = Field(
+        default=720,
+        description="API bearer tokens expire this many hours after login.",
+    )
     TAX_RESPONSIBLE: bool = Field(
         default=True,
         description=(
@@ -123,7 +127,7 @@ class Config(GoodConf):
         ),
     )
 
-    # === Menu Images Storage (Supabase S3-compatible) ===
+    # Menu Images Storage (Supabase S3-compatible)
     MENU_IMAGE_BASE_URL: str = Field(
         default="/media/menu/",
         description=(
@@ -162,7 +166,7 @@ class Config(GoodConf):
         ),
     )
 
-    # === POS Settings ===
+    # POS Settings
     AUTO_CLOSE_MINUTES: int = Field(
         default=30,
         description=(

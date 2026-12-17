@@ -22,6 +22,7 @@ from .models import (
     Payment,
 )
 from .services import OrderService
+from .views import cart_key
 
 
 class OrderAPITests(TestCase):
@@ -34,7 +35,9 @@ class OrderAPITests(TestCase):
         self.token = AuthToken.create_token(self.admin)
         self.cat = Category.objects.create(name="Food")
         self.product = Product.objects.create(
-            category=self.cat, name="Pizza", price=Decimal("10.00"),
+            category=self.cat,
+            name="Pizza",
+            price=Decimal("10.00"),
         )
         self.table = Table.objects.create(code="T1", capacity=4)
 
@@ -44,7 +47,9 @@ class OrderAPITests(TestCase):
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -62,7 +67,9 @@ class OrderAPITests(TestCase):
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -72,7 +79,9 @@ class OrderAPITests(TestCase):
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.patch(
-            path, data=json.dumps(data), **headers,  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -104,7 +113,8 @@ class OrderAPITests(TestCase):
     def test_list_active_orders(self) -> None:
         self._create_order()
         closed = Order.objects.create(
-            table=self.table, status=Order.Status.CLOSED,
+            table=self.table,
+            status=Order.Status.CLOSED,
         )
         result = self._get("/api/orders/active")
         assert result["status"] == 200
@@ -130,8 +140,11 @@ class OrderAPITests(TestCase):
     def test_update_item(self) -> None:
         order = self._create_order()
         item = OrderItem.objects.create(
-            order=order, product=self.product, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=1,
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=1,
         )
         result = self._patch(
             f"/api/orders/{order.pk}/items/{item.pk}",
@@ -143,8 +156,11 @@ class OrderAPITests(TestCase):
     def test_remove_item(self) -> None:
         order = self._create_order()
         item = OrderItem.objects.create(
-            order=order, product=self.product, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=1,
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=1,
         )
         result = self._delete(f"/api/orders/{order.pk}/items/{item.pk}")
         assert result["status"] == 200
@@ -153,8 +169,11 @@ class OrderAPITests(TestCase):
     def test_checkout(self) -> None:
         order = self._create_order()
         OrderItem.objects.create(
-            order=order, product=self.product, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=2,
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=2,
         )
         result = self._post(f"/api/orders/{order.pk}/checkout", {})
         assert result["status"] == 200
@@ -172,22 +191,44 @@ class OrderAPITests(TestCase):
     def test_close_success(self) -> None:
         order = self._create_order()
         OrderItem.objects.create(
-            order=order, product=self.product, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=1,
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=1,
+            status=OrderItem.Status.SERVED,
         )
         self._post(f"/api/orders/{order.pk}/checkout", {})
         Payment.objects.create(
-            order=order, method="cash", amount=Decimal("10.00"),
+            order=order,
+            method="cash",
+            amount=Decimal("10.00"),
         )
         result = self._post(f"/api/orders/{order.pk}/close", {})
         assert result["status"] == 200
         assert result["data"]["status"] == "closed"
 
+    def test_close_rejected_with_unserved_items(self) -> None:
+        order = self._create_order()
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=1,
+        )
+        result = self._post(f"/api/orders/{order.pk}/close", {})
+        assert result["status"] == 400
+
     def test_close_succeeds_even_if_unpaid(self) -> None:
         order = self._create_order()
         OrderItem.objects.create(
-            order=order, product=self.product, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=1,
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=1,
+            status=OrderItem.Status.SERVED,
         )
         self._post(f"/api/orders/{order.pk}/checkout", {})
         result = self._post(f"/api/orders/{order.pk}/close", {})
@@ -202,8 +243,11 @@ class OrderAPITests(TestCase):
     def test_kitchen_list(self) -> None:
         order = self._create_order()
         OrderItem.objects.create(
-            order=order, product=self.product, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=1,
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=1,
             status=OrderItem.Status.PENDING,
         )
         result = self._get("/api/orders/kitchen")
@@ -213,8 +257,11 @@ class OrderAPITests(TestCase):
     def test_kitchen_update_status(self) -> None:
         order = self._create_order()
         item = OrderItem.objects.create(
-            order=order, product=self.product, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=1,
+            order=order,
+            product=self.product,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=1,
             status=OrderItem.Status.PENDING,
         )
         result = self._patch(
@@ -239,27 +286,41 @@ class BillSplitTests(TestCase):
 
     def setUp(self) -> None:
         self.admin = User.objects.create_superuser(
-            email="admin@test.com", password="admin1234", name="Admin",
+            email="admin@test.com",
+            password="admin1234",
+            name="Admin",
         )
         self.token = AuthToken.create_token(self.admin)
         self.cat = Category.objects.create(name="Food")
         self.product1 = Product.objects.create(
-            category=self.cat, name="Pizza", price=Decimal("10.00"),
+            category=self.cat,
+            name="Pizza",
+            price=Decimal("10.00"),
         )
         self.product2 = Product.objects.create(
-            category=self.cat, name="Pasta", price=Decimal("15.00"),
+            category=self.cat,
+            name="Pasta",
+            price=Decimal("15.00"),
         )
         self.table = Table.objects.create(code="T1", capacity=4)
 
     def _create_order_with_items(self) -> tuple[Order, OrderItem, OrderItem]:
         order = Order.objects.create(table=self.table)
         item1 = OrderItem.objects.create(
-            order=order, product=self.product1, product_name="Pizza",
-            product_price=Decimal("10.00"), quantity=2, tax_rate=Decimal("0.08"),
+            order=order,
+            product=self.product1,
+            product_name="Pizza",
+            product_price=Decimal("10.00"),
+            quantity=2,
+            tax_rate=Decimal("0.08"),
         )
         item2 = OrderItem.objects.create(
-            order=order, product=self.product2, product_name="Pasta",
-            product_price=Decimal("15.00"), quantity=1, tax_rate=Decimal("0.08"),
+            order=order,
+            product=self.product2,
+            product_name="Pasta",
+            product_price=Decimal("15.00"),
+            quantity=1,
+            tax_rate=Decimal("0.08"),
         )
         # Checkout to compute totals: subtotal = 10*2 + 15 = 35, total = 35*1.08 = 37.80
         OrderService.checkout(order.pk)
@@ -281,28 +342,29 @@ class BillSplitTests(TestCase):
 
     def _delete(self, path: str) -> dict:
         auth = f"Bearer {self.token.key}"
-        response = self.client.delete(
-            path, HTTP_AUTHORIZATION=auth
-        )
+        response = self.client.delete(path, HTTP_AUTHORIZATION=auth)
         return {"status": response.status_code, "data": response.json()}
 
-    # ── Service-level tests ──────────────────────────────────────
+    # Service-level tests
 
     def test_split_by_items_service(self) -> None:
         order, item1, item2 = self._create_order_with_items()
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [{"order_item_id": str(item1.pk), "quantity": 1}],
-            },
-            {
-                "label": "Ana",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 1},
-                    {"order_item_id": str(item2.pk), "quantity": 1},
-                ],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 1}],
+                },
+                {
+                    "label": "Ana",
+                    "items": [
+                        {"order_item_id": str(item1.pk), "quantity": 1},
+                        {"order_item_id": str(item2.pk), "quantity": 1},
+                    ],
+                },
+            ],
+        )
         assert len(splits) == 2
         assert splits[0].label == "Juan"
         assert splits[1].label == "Ana"
@@ -318,32 +380,41 @@ class BillSplitTests(TestCase):
     def test_split_by_items_validation_exceeds_quantity(self) -> None:
         order, item1, item2 = self._create_order_with_items()
         with self.assertRaises(ValueError) as ctx:
-            OrderService.split_by_items(order.pk, [
-                {
-                    "label": "Juan",
-                    "items": [{"order_item_id": str(item1.pk), "quantity": 5}],
-                },
-            ])
+            OrderService.split_by_items(
+                order.pk,
+                [
+                    {
+                        "label": "Juan",
+                        "items": [{"order_item_id": str(item1.pk), "quantity": 5}],
+                    },
+                ],
+            )
         assert "exceeds" in str(ctx.exception)
 
     def test_split_by_items_validation_invalid_item(self) -> None:
         order, item1, item2 = self._create_order_with_items()
         fake_id = uuid.uuid4()
         with self.assertRaises(ValueError):
-            OrderService.split_by_items(order.pk, [
-                {
-                    "label": "Juan",
-                    "items": [{"order_item_id": str(fake_id), "quantity": 1}],
-                },
-            ])
+            OrderService.split_by_items(
+                order.pk,
+                [
+                    {
+                        "label": "Juan",
+                        "items": [{"order_item_id": str(fake_id), "quantity": 1}],
+                    },
+                ],
+            )
 
     def test_split_by_percentage_service(self) -> None:
         order, _, _ = self._create_order_with_items()
         # total is 37.80
-        splits = OrderService.split_by_percentage(order.pk, [
-            {"label": "Juan", "percentage": 60},
-            {"label": "Ana", "percentage": 40},
-        ])
+        splits = OrderService.split_by_percentage(
+            order.pk,
+            [
+                {"label": "Juan", "percentage": 60},
+                {"label": "Ana", "percentage": 40},
+            ],
+        )
         assert len(splits) == 2
         assert splits[0].percentage == Decimal("60")
         assert splits[1].percentage == Decimal("40")
@@ -356,10 +427,13 @@ class BillSplitTests(TestCase):
     def test_split_by_percentage_validation(self) -> None:
         order, _, _ = self._create_order_with_items()
         with self.assertRaises(ValueError) as ctx:
-            OrderService.split_by_percentage(order.pk, [
-                {"label": "Juan", "percentage": 50},
-                {"label": "Ana", "percentage": 30},
-            ])
+            OrderService.split_by_percentage(
+                order.pk,
+                [
+                    {"label": "Juan", "percentage": 50},
+                    {"label": "Ana", "percentage": 30},
+                ],
+            )
         assert "100" in str(ctx.exception)
 
     def test_split_equal_service(self) -> None:
@@ -382,27 +456,29 @@ class BillSplitTests(TestCase):
 
     def test_get_splits(self) -> None:
         order, item1, _ = self._create_order_with_items()
-        OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 2}
-                ],
-            },
-        ])
+        OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         splits = OrderService.get_splits(order.pk)
         assert splits.count() == 1
 
     def test_mark_split_paid(self) -> None:
         order, item1, _ = self._create_order_with_items()
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 2}
-                ],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         split = splits[0]
         paid = OrderService.mark_split_paid(
             split.pk, "cash", "ref-001", Decimal("2.00")
@@ -416,14 +492,15 @@ class BillSplitTests(TestCase):
 
     def test_mark_split_paid_already_paid(self) -> None:
         order, item1, _ = self._create_order_with_items()
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 2}
-                ],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         OrderService.mark_split_paid(splits[0].pk, "cash")
         with self.assertRaises(ValueError) as ctx:
             OrderService.mark_split_paid(splits[0].pk, "card")
@@ -431,34 +508,36 @@ class BillSplitTests(TestCase):
 
     def test_delete_split(self) -> None:
         order, item1, _ = self._create_order_with_items()
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 2}
-                ],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         split_id = splits[0].pk
         OrderService.delete_split(split_id)
         assert not BillSplit.objects.filter(pk=split_id).exists()
 
     def test_delete_split_paid(self) -> None:
         order, item1, _ = self._create_order_with_items()
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 2}
-                ],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         OrderService.mark_split_paid(splits[0].pk, "cash")
         with self.assertRaises(ValueError) as ctx:
             OrderService.delete_split(splits[0].pk)
         assert "paid" in str(ctx.exception)
 
-    # ── API-level tests ──────────────────────────────────────────
+    # API-level tests
 
     def test_api_list_splits_empty(self) -> None:
         order, _, _ = self._create_order_with_items()
@@ -468,88 +547,103 @@ class BillSplitTests(TestCase):
 
     def test_api_create_split_equal(self) -> None:
         order, _, _ = self._create_order_with_items()
-        result = self._post(f"/api/orders/{order.pk}/splits", {
-            "n_splits": 2,
-            "labels": ["Persona 1", "Persona 2"],
-        })
+        result = self._post(
+            f"/api/orders/{order.pk}/splits",
+            {
+                "n_splits": 2,
+                "labels": ["Persona 1", "Persona 2"],
+            },
+        )
         assert result["status"] == 201
         assert len(result["data"]) == 2
         assert result["data"][0]["method"] == "equal"
 
     def test_api_create_split_by_percentage(self) -> None:
         order, _, _ = self._create_order_with_items()
-        result = self._post(f"/api/orders/{order.pk}/splits", {
-            "splits": [
-                {"label": "Juan", "percentage": 50},
-                {"label": "Ana", "percentage": 50},
-            ],
-        })
+        result = self._post(
+            f"/api/orders/{order.pk}/splits",
+            {
+                "splits": [
+                    {"label": "Juan", "percentage": 50},
+                    {"label": "Ana", "percentage": 50},
+                ],
+            },
+        )
         assert result["status"] == 201
         assert len(result["data"]) == 2
         assert result["data"][0]["method"] == "by_percentage"
 
     def test_api_create_split_by_items(self) -> None:
         order, item1, item2 = self._create_order_with_items()
-        result = self._post(f"/api/orders/{order.pk}/splits", {
-            "splits": [
-                {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 1}
+        result = self._post(
+            f"/api/orders/{order.pk}/splits",
+            {
+                "splits": [
+                    {
+                        "label": "Juan",
+                        "items": [{"order_item_id": str(item1.pk), "quantity": 1}],
+                    },
+                    {
+                        "label": "Ana",
+                        "items": [
+                            {"order_item_id": str(item1.pk), "quantity": 1},
+                            {"order_item_id": str(item2.pk), "quantity": 1},
+                        ],
+                    },
                 ],
             },
-                {
-                "label": "Ana",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 1},
-                    {"order_item_id": str(item2.pk), "quantity": 1},
-                ],
-            },
-            ],
-        })
+        )
         assert result["status"] == 201
         assert len(result["data"]) == 2
         assert result["data"][0]["method"] == "by_items"
 
     def test_api_split_validation_error(self) -> None:
         order, _, _ = self._create_order_with_items()
-        result = self._post(f"/api/orders/{order.pk}/splits", {
-            "splits": [
-                {"label": "Juan", "percentage": 50},
-            ],
-        })
+        result = self._post(
+            f"/api/orders/{order.pk}/splits",
+            {
+                "splits": [
+                    {"label": "Juan", "percentage": 50},
+                ],
+            },
+        )
         assert result["status"] == 400
 
     def test_api_pay_split(self) -> None:
         order, item1, _ = self._create_order_with_items()
         # Create a split via service
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 2}
-                ],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         split_id = str(splits[0].pk)
-        result = self._post(f"/api/orders/{order.pk}/splits/{split_id}/pay", {
-            "method": "cash",
-            "reference": "cash-ref",
-            "tip": "1.50",
-        })
+        result = self._post(
+            f"/api/orders/{order.pk}/splits/{split_id}/pay",
+            {
+                "method": "cash",
+                "reference": "cash-ref",
+                "tip": "1.50",
+            },
+        )
         assert result["status"] == 200
         assert result["data"]["paid"] is True
 
     def test_api_delete_split(self) -> None:
         order, item1, _ = self._create_order_with_items()
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [
-                    {"order_item_id": str(item1.pk), "quantity": 2}
-                ],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         split_id = str(splits[0].pk)
         result = self._delete(f"/api/orders/{order.pk}/splits/{split_id}")
         assert result["status"] == 200
@@ -559,11 +653,14 @@ class BillSplitTests(TestCase):
         # Independent rounding of 33.33/33.33/33.34 of 37.80 overshoots by
         # 0.01; the last split must absorb the remainder.
         order, _, _ = self._create_order_with_items()
-        splits = OrderService.split_by_percentage(order.pk, [
-            {"label": "A", "percentage": Decimal("33.33")},
-            {"label": "B", "percentage": Decimal("33.33")},
-            {"label": "C", "percentage": Decimal("33.34")},
-        ])
+        splits = OrderService.split_by_percentage(
+            order.pk,
+            [
+                {"label": "A", "percentage": Decimal("33.33")},
+                {"label": "B", "percentage": Decimal("33.33")},
+                {"label": "C", "percentage": Decimal("33.34")},
+            ],
+        )
         assert sum(s.amount for s in splits) == order.total
 
     def test_split_order_recheckouts_original(self) -> None:
@@ -585,12 +682,15 @@ class BillSplitTests(TestCase):
     def test_pay_split_from_wrong_order_rejected(self) -> None:
         # A split may only be paid through its own order's endpoint.
         order, item1, _ = self._create_order_with_items()
-        splits = OrderService.split_by_items(order.pk, [
-            {
-                "label": "Juan",
-                "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
-            },
-        ])
+        splits = OrderService.split_by_items(
+            order.pk,
+            [
+                {
+                    "label": "Juan",
+                    "items": [{"order_item_id": str(item1.pk), "quantity": 2}],
+                },
+            ],
+        )
         other = Order.objects.create(table=self.table)
         result = self._post(
             f"/api/orders/{other.pk}/splits/{splits[0].pk}/pay",
@@ -620,11 +720,11 @@ class SetTableServiceTests(TestCase):
         self.assertEqual(self.table1.status, Table.Status.AVAILABLE)
         self.assertEqual(self.table2.status, Table.Status.OCCUPIED)
 
-    def test_set_table_rejects_table_with_other_open_order(self) -> None:
+    def test_set_table_allows_several_open_orders_per_table(self) -> None:
         OrderService.create(table_id=self.table1.pk, notes="")
         order2 = OrderService.create(table_id=None, notes="")
-        with self.assertRaises(ValueError):
-            OrderService.set_table(order2.pk, self.table1.pk)
+        updated = OrderService.set_table(order2.pk, self.table1.pk)
+        assert updated.table_id == self.table1.pk
 
     def test_set_table_to_none_frees_table(self) -> None:
         order = OrderService.create(table_id=self.table1.pk, notes="")
@@ -644,7 +744,9 @@ class PosFloorIntegrationViewTests(TestCase):
         self.client.force_login(self.admin)
         self.cat = Category.objects.create(name="Food")
         self.product = Product.objects.create(
-            category=self.cat, name="Pizza", price=Decimal("10.00"),
+            category=self.cat,
+            name="Pizza",
+            price=Decimal("10.00"),
         )
         self.table1 = Table.objects.create(code="PF1", capacity=4)
         self.table2 = Table.objects.create(code="PF2", capacity=2)
@@ -659,9 +761,7 @@ class PosFloorIntegrationViewTests(TestCase):
         assert {"PF1", "PF2"} <= codes
 
     def test_floor_status_lists_orders_without_table(self) -> None:
-        order = OrderService.create(
-            table_id=None, notes="", customer_name="Sin mesa"
-        )
+        order = OrderService.create(table_id=None, notes="", customer_name="Sin mesa")
         OrderService.add_item(order.pk, self.product.pk, 1, "")
         OrderService.checkout(order.pk)
 
@@ -726,7 +826,7 @@ class PosFloorIntegrationViewTests(TestCase):
         self.table1.refresh_from_db()
         assert self.table1.status == Table.Status.OCCUPIED
 
-    def test_set_table_endpoint_conflict(self) -> None:
+    def test_set_table_endpoint_allows_shared_table(self) -> None:
         OrderService.create(table_id=self.table1.pk, notes="")
         order2 = OrderService.create(table_id=None, notes="")
         response = self.client.post(
@@ -734,7 +834,7 @@ class PosFloorIntegrationViewTests(TestCase):
             data=json.dumps({"table_id": str(self.table1.pk)}),
             content_type="application/json",
         )
-        assert response.status_code == 400
+        assert response.status_code == 200
 
 
 class FloorViewTests(TestCase):
@@ -784,7 +884,6 @@ class FloorViewTests(TestCase):
         assert self.table1.assigned_waiter_id is None
 
 
-
 class QROrderingTests(TestCase):
     """Flujo de autogestión: menú público, carrito y checkout por QR."""
 
@@ -807,28 +906,32 @@ class QROrderingTests(TestCase):
             is_available=True,
         )
 
-    # ── Menú público ────────────────────────────────────────────────
+    # Menú público
 
     def test_menu_requires_known_table(self) -> None:
-        assert self.client.get(
-            reverse("menu_public", kwargs={"table_code": "NOPE"})
-        ).status_code == 404
+        assert (
+            self.client.get(
+                reverse("menu_public", kwargs={"table_code": "NOPE"})
+            ).status_code
+            == 404
+        )
 
     def test_menu_renders_for_active_table(self) -> None:
-        response = self.client.get(
-            reverse("menu_public", kwargs={"table_code": "Q1"})
-        )
+        response = self.client.get(reverse("menu_public", kwargs={"table_code": "Q1"}))
         assert response.status_code == 200
         assert b"Pizza" in response.content
 
     def test_menu_404_for_inactive_table(self) -> None:
         self.table.is_active = False
         self.table.save()
-        assert self.client.get(
-            reverse("menu_public", kwargs={"table_code": "Q1"})
-        ).status_code == 404
+        assert (
+            self.client.get(
+                reverse("menu_public", kwargs={"table_code": "Q1"})
+            ).status_code
+            == 404
+        )
 
-    # ── Carrito ─────────────────────────────────────────────────────
+    # Carrito
 
     def test_add_to_cart_stores_session(self) -> None:
         response = self.client.post(
@@ -837,7 +940,9 @@ class QROrderingTests(TestCase):
         )
         assert response.status_code == 200
         assert b"Pizza" in response.content
-        assert self.client.session["cart_Q1"] == {str(self.product.pk): 2}
+        [line] = self.client.session[cart_key("Q1")]["lines"]
+        assert line["product_id"] == str(self.product.pk)
+        assert line["quantity"] == 2
 
     def test_add_to_cart_accumulates_quantity(self) -> None:
         for _ in range(2):
@@ -845,7 +950,8 @@ class QROrderingTests(TestCase):
                 reverse("add_to_cart", kwargs={"table_code": "Q1"}),
                 {"product_id": str(self.product.pk), "quantity": "3"},
             )
-        assert self.client.session["cart_Q1"] == {str(self.product.pk): 6}
+        [line] = self.client.session[cart_key("Q1")]["lines"]
+        assert line["quantity"] == 6
 
     def test_add_to_cart_rejects_bad_uuid(self) -> None:
         response = self.client.post(
@@ -896,7 +1002,7 @@ class QROrderingTests(TestCase):
             {"product_id": str(self.product.pk)},
         )
         assert response.status_code == 200
-        assert self.client.session["cart_Q1"] == {}
+        assert self.client.session[cart_key("Q1")]["lines"] == []
 
     def test_remove_from_cart_rejects_bad_uuid(self) -> None:
         response = self.client.post(
@@ -905,16 +1011,14 @@ class QROrderingTests(TestCase):
         )
         assert response.status_code == 400
 
-    # ── Checkout ────────────────────────────────────────────────────
+    # Checkout
 
     def test_checkout_creates_qr_order_with_items(self) -> None:
         self.client.post(
             reverse("add_to_cart", kwargs={"table_code": "Q1"}),
             {"product_id": str(self.product.pk), "quantity": "2"},
         )
-        response = self.client.post(
-            reverse("checkout_qr", kwargs={"table_code": "Q1"})
-        )
+        response = self.client.post(reverse("checkout_qr", kwargs={"table_code": "Q1"}))
         assert response.status_code == 200
         order = Order.objects.get()
         assert order.source == Order.Source.QR
@@ -951,19 +1055,15 @@ class QROrderingTests(TestCase):
         assert Order.objects.get().items.count() == 2
 
     def test_checkout_without_cart_redirects(self) -> None:
-        response = self.client.post(
-            reverse("checkout_qr", kwargs={"table_code": "Q1"})
-        )
+        response = self.client.post(reverse("checkout_qr", kwargs={"table_code": "Q1"}))
         assert response.status_code == 302
         assert not Order.objects.exists()
 
     def test_checkout_requires_post(self) -> None:
-        response = self.client.get(
-            reverse("checkout_qr", kwargs={"table_code": "Q1"})
-        )
+        response = self.client.get(reverse("checkout_qr", kwargs={"table_code": "Q1"}))
         assert response.status_code == 405
 
-    # ── QRs para el personal ────────────────────────────────────────
+    # QRs para el personal
 
     def test_generate_qr_returns_png(self) -> None:
         self.client.force_login(self.admin)
@@ -999,7 +1099,9 @@ class SplitEqualAPITests(TestCase):
         self.token = AuthToken.create_token(self.admin)
         self.cat = Category.objects.create(name="Food")
         self.product = Product.objects.create(
-            category=self.cat, name="Pizza", price=Decimal("30000.00"),
+            category=self.cat,
+            name="Pizza",
+            price=Decimal("30000.00"),
         )
         self.table = Table.objects.create(code="SE1", capacity=4)
         self.order = OrderService.create(table_id=self.table.pk, notes="")
@@ -1039,7 +1141,12 @@ class SplitEqualAPITests(TestCase):
         assert len(splits) == 2
         for split in splits:
             assert set(split) >= {
-                "id", "order_id", "label", "method", "amount", "items"
+                "id",
+                "order_id",
+                "label",
+                "method",
+                "amount",
+                "items",
             }
             assert isinstance(split["items"], list)
 
@@ -1071,7 +1178,9 @@ class OrderSourceTests(TestCase):
     def setUp(self) -> None:
         self.cat = Category.objects.create(name="Food")
         self.product = Product.objects.create(
-            category=self.cat, name="Pizza", price=Decimal("10000.00"),
+            category=self.cat,
+            name="Pizza",
+            price=Decimal("10000.00"),
         )
 
     def test_create_defaults_to_pos_source(self) -> None:
@@ -1079,9 +1188,7 @@ class OrderSourceTests(TestCase):
         assert order.source == Order.Source.POS
 
     def test_create_accepts_qr_source(self) -> None:
-        order = OrderService.create(
-            table_id=None, notes="", source=Order.Source.QR
-        )
+        order = OrderService.create(table_id=None, notes="", source=Order.Source.QR)
         assert order.source == Order.Source.QR
 
     def test_create_marks_table_occupied(self) -> None:
@@ -1120,7 +1227,9 @@ class MVPPilotTests(TestCase):
             category=cat, name="Bandeja", price=Decimal("20000.00")
         )
         self.sold_out = Product.objects.create(
-            category=cat, name="Ajiaco", price=Decimal("18000.00"),
+            category=cat,
+            name="Ajiaco",
+            price=Decimal("18000.00"),
             is_available=False,
         )
 
@@ -1143,10 +1252,14 @@ class MVPPilotTests(TestCase):
         order = OrderService.create(table_id=None, notes="")
         response = self.client.post(
             reverse("pos_add_items", args=[order.pk]),
-            data=json.dumps({"items": [
-                {"product_id": str(self.product.pk)},
-                {"product_id": str(self.sold_out.pk)},
-            ]}),
+            data=json.dumps(
+                {
+                    "items": [
+                        {"product_id": str(self.product.pk)},
+                        {"product_id": str(self.sold_out.pk)},
+                    ]
+                }
+            ),
             content_type="application/json",
         )
         assert response.status_code == 400
@@ -1234,7 +1347,8 @@ class MVPPilotTests(TestCase):
 
     def test_close_report_renders_zero_counted_cash_in_history(self) -> None:
         DailyClose.objects.create(
-            total_sales=Decimal("0"), total_cash=Decimal("0"),
+            total_sales=Decimal("0"),
+            total_cash=Decimal("0"),
             cash_counted=Decimal("0.00"),
         )
         response = self.client.get(reverse("close_report"))
@@ -1263,3 +1377,78 @@ class MVPPilotTests(TestCase):
         assert summary["order_count"] == 1
         assert summary["balanced"] is True
         assert _close_summary(today, b)["unpaid"][0]["order"].pk == order_b.pk
+
+
+class QuickWinReportTests(TestCase):
+    """Marca del tenant en el comprobante, reportes del dashboard y merma."""
+
+    def setUp(self) -> None:
+        from gourmet.apps.inventory.models import InventoryItem, ProductRecipe
+
+        self.admin = User.objects.create_superuser(
+            email="qw@test.com", password="admin1234", name="Admin"
+        )
+        self.client.force_login(self.admin)
+        self.cat = Category.objects.create(name="Sopas")
+        self.product = Product.objects.create(
+            category=self.cat, name="Ajiaco", price=Decimal("20000.00")
+        )
+        self.papa = InventoryItem.objects.create(
+            name="Papa", unit="kg", stock=Decimal("10"), cost_price=Decimal("4000")
+        )
+        ProductRecipe.objects.create(
+            product=self.product, item=self.papa, quantity=Decimal("0.5")
+        )
+
+    def _closed_order(self, opened_by=None) -> Order:
+        order = OrderService.create(table_id=None, opened_by=opened_by)
+        OrderService.add_item(order.pk, self.product.pk, 2, "")
+        order.items.update(status=OrderItem.Status.SERVED)
+        order = OrderService.checkout(order.pk)
+        OrderService.pay(order.pk, "cash", order.total, "")
+        return OrderService.close(order.pk)
+
+    def test_pos_order_records_who_opened_it(self) -> None:
+        response = self.client.post(
+            reverse("pos_create_order"),
+            data=json.dumps({"items": []}),
+            content_type="application/json",
+        )
+        assert response.status_code == 200
+        assert Order.objects.get().opened_by == self.admin
+
+    def test_dashboard_reports(self) -> None:
+        self._closed_order(opened_by=self.admin)
+        ctx = self.client.get(reverse("dashboard")).context
+        assert ctx["by_category"] == [("Sopas", Decimal("40000.00"))]
+        assert ctx["by_waiter"][0][0] == "qw@test.com"
+        assert sum(count for _, count, _ in ctx["by_hour"]) == 1
+        margin = ctx["margins"][0]
+        assert margin["cost"] == Decimal("4000.00")  # 2 x 0.5 kg x 4000
+        assert margin["margin_pct"] == Decimal("90.0")
+
+    def test_receipt_uses_tenant_branding(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        tenant = Tenant.objects.create(
+            name="Casa", slug="casa", business_name="Casa Ajiaco", business_nit="900-1"
+        )
+        order = self._closed_order()
+        Order.objects.filter(pk=order.pk).update(tenant=tenant)
+        response = self.client.get(reverse("print_receipt", args=[order.pk]))
+        self.assertContains(response, "Casa Ajiaco")
+        self.assertContains(response, "900-1")
+
+    def test_cancelling_ready_item_records_waste(self) -> None:
+        from gourmet.apps.inventory.models import InventoryMovement
+
+        order = OrderService.create(table_id=None)
+        item = OrderService.add_item(order.pk, self.product.pk, 1, "")
+        OrderItem.objects.filter(pk=item.pk).update(status=OrderItem.Status.READY)
+        OrderService.set_item_status(
+            order.pk, item.pk, "cancelled", "admin", reason="se cayó"
+        )
+        waste = InventoryMovement.objects.get(type=InventoryMovement.Type.WASTE)
+        assert waste.item == self.papa
+        assert waste.quantity == Decimal("0.5")
+        assert "se cayó" in waste.reference

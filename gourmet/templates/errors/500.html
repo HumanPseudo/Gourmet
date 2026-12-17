@@ -1,10 +1,22 @@
-{% extends "base.html" %}
-{% block head_title %}Error del servidor | Gourmet{% endblock %}
-{% block content %}
-<div style="max-width:560px;margin:32px auto 0;">
-  <p class="g-eyebrow">Error 500</p>
-  <h1 style="margin-bottom:12px;">Error interno</h1>
-  <p class="g-lead" style="margin-bottom:28px;">Ocurrió un error inesperado. Intenta nuevamente en unos momentos.</p>
-  <a href="{% url 'index' %}" class="g-btn g-btn-secondary">Volver al inicio</a>
-</div>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Error del servidor | Gourmet</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 48px 16px; color: #1f2328; background: #fafaf7; }
+    main { max-width: 560px; margin: 0 auto; }
+    p.eyebrow { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #6e7781; }
+    a { display: inline-block; margin-top: 16px; padding: 10px 16px; border: 1px solid #1f2328; color: inherit; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Error 500</p>
+    <h1>Error interno</h1>
+    <p>Ocurrió un error inesperado. Intenta nuevamente en unos momentos.</p>
+    <a href="/">Volver al inicio</a>
+  </main>
+</body>
+</html>

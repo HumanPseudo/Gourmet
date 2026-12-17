@@ -26,12 +26,20 @@ class InventoryService:
 
     @staticmethod
     def create_item(
-        name: str, unit: str, stock: Decimal, min_stock: Decimal,
-        cost_price: Decimal | None, tenant=None,
+        name: str,
+        unit: str,
+        stock: Decimal,
+        min_stock: Decimal,
+        cost_price: Decimal | None,
+        tenant=None,
     ) -> InventoryItem:
         return InventoryItem.objects.create(
-            name=name, unit=unit, stock=stock, min_stock=min_stock,
-            cost_price=cost_price, tenant=tenant,
+            name=name,
+            unit=unit,
+            stock=stock,
+            min_stock=min_stock,
+            cost_price=cost_price,
+            tenant=tenant,
         )
 
     @staticmethod
@@ -97,7 +105,8 @@ class InventoryService:
 
     @staticmethod
     def list_movements(
-        item_id: UUID | None = None, tenant=None,
+        item_id: UUID | None = None,
+        tenant=None,
     ) -> QuerySet[InventoryMovement]:
         qs = InventoryMovement.objects.select_related("item").all()
         if tenant is not None:

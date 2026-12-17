@@ -43,6 +43,13 @@ class Order(models.Model):
     customer_name: models.CharField[str, str] = models.CharField(
         max_length=100, blank=True, default=""
     )
+    opened_by: models.ForeignKey[Any, Any] = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="opened_orders",
+    )
     status: models.CharField[str, str] = models.CharField(
         max_length=16,
         choices=Status.choices,

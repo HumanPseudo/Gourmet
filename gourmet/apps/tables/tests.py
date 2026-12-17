@@ -21,15 +21,15 @@ class TableAPITests(TestCase):
         self.token = AuthToken.create_token(self.admin)
         self.table = Table.objects.create(code="T1", capacity=4)
 
-    def _post(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -37,15 +37,15 @@ class TableAPITests(TestCase):
         response = self.client.get(path)
         return {"status": response.status_code, "data": response.json()}
 
-    def _put(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _put(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -179,9 +179,7 @@ class TableLayoutViewTests(TestCase):
         assert TableLayout.objects.filter(name="Terraza").exists()
 
     def test_edit_view_lists_available_tables(self) -> None:
-        response = self.client.get(
-            reverse("floor_layout_edit", args=[self.layout.pk])
-        )
+        response = self.client.get(reverse("floor_layout_edit", args=[self.layout.pk]))
         assert response.status_code == 200
         assert self.table.code in response.content.decode()
 
@@ -189,11 +187,7 @@ class TableLayoutViewTests(TestCase):
         response = self.client.post(
             reverse("floor_layout_save_positions", args=[self.layout.pk]),
             data=json.dumps(
-                {
-                    "items": [
-                        {"table_id": str(self.table.pk), "pos_x": 30, "pos_y": 40}
-                    ]
-                }
+                {"items": [{"table_id": str(self.table.pk), "pos_x": 30, "pos_y": 40}]}
             ),
             content_type="application/json",
         )
@@ -204,9 +198,7 @@ class TableLayoutViewTests(TestCase):
         assert item.pos_y == 40
 
         # Reloading the editor reflects the persisted position
-        response = self.client.get(
-            reverse("floor_layout_edit", args=[self.layout.pk])
-        )
+        response = self.client.get(reverse("floor_layout_edit", args=[self.layout.pk]))
         assert '"pos_x": 30' in response.content.decode()
 
     def test_save_positions_duplicate_table_returns_400_and_preserves(

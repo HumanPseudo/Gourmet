@@ -20,11 +20,6 @@ from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
 from django.views.generic import TemplateView
 
-# Django admin: solo superadmin de plataforma
-admin.site.has_permission = lambda request: bool(
-    request.user.is_active and request.user.is_superuser
-)
-
 from gourmet.apps.accounts.api import api
 from gourmet.apps.inventory.views import (
     inventory_adjust,
@@ -75,6 +70,11 @@ from gourmet.apps.tables.views import (
     table_layout_edit,
     table_layout_list,
     table_layout_save_positions,
+)
+
+# Django admin: solo superadmin de plataforma
+admin.site.has_permission = lambda request: bool(  # type: ignore[method-assign]
+    request.user.is_active and request.user.is_superuser
 )
 
 handler400 = "gourmet.views.bad_request"

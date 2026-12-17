@@ -77,12 +77,12 @@ class TableLayoutService:
 
     @staticmethod
     def create(name: str, width: int, height: int, tenant=None) -> TableLayout:
-        return TableLayout.objects.create(name=name, width=width, height=height, tenant=tenant)
+        return TableLayout.objects.create(
+            name=name, width=width, height=height, tenant=tenant
+        )
 
     @staticmethod
-    def update(
-        layout: TableLayout, name: str, width: int, height: int
-    ) -> TableLayout:
+    def update(layout: TableLayout, name: str, width: int, height: int) -> TableLayout:
         layout.name = name
         layout.width = width
         layout.height = height
@@ -91,9 +91,7 @@ class TableLayoutService:
 
     @staticmethod
     @transaction.atomic
-    def save_positions(
-        layout: TableLayout, items: Sequence[dict[str, Any]]
-    ) -> None:
+    def save_positions(layout: TableLayout, items: Sequence[dict[str, Any]]) -> None:
         layout.items.all().delete()
         TableLayoutItem.objects.bulk_create(
             TableLayoutItem(

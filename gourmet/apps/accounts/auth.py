@@ -1,8 +1,11 @@
 import functools
+from datetime import timedelta
 from typing import Any
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from ninja.errors import HttpError
 from ninja.security import HttpBearer
 
@@ -13,16 +16,19 @@ from .tenancy import tenant_has_module
 class TokenAuth(HttpBearer):
     def authenticate(self, request: HttpRequest, token: str) -> Any:
         try:
-            user = (
-                AuthToken.objects.select_related("user", "user__tenant", "user__role")
-                .get(key=token)
-                .user
-            )
+            auth_token = AuthToken.objects.select_related(
+                "user", "user__tenant", "user__role"
+            ).get(key=token)
         except AuthToken.DoesNotExist:
             return None
+        ttl = timedelta(hours=settings.API_TOKEN_TTL_HOURS)
+        if auth_token.created < timezone.now() - ttl:
+            auth_token.delete()
+            return None
+        user = auth_token.user
         if not user.is_active:
             return None
-        request.tenant = getattr(user, "tenant", None)
+        setattr(request, "tenant", getattr(user, "tenant", None))  # noqa: B010
         return user
 
 
@@ -63,14 +69,12 @@ def role_required(*roles: str, module: str | None = None):
             user = request.user
             if user.is_superuser:
                 return view(request, *args, **kwargs)
-            tenant = getattr(request, "tenant", None) or getattr(user, "tenant", None)
+            tenant = getattr(user, "tenant", None) or getattr(request, "tenant", None)
             if tenant is not None and not tenant.is_active:
                 return render(request, "errors/403.html", status=403)
             if module and not tenant_has_module(tenant, module):
                 return render(request, "errors/403.html", status=403)
-            if user.is_staff and (
-                not roles or (user.role and user.role.name in roles)
-            ):
+            if user.is_staff and (not roles or (user.role and user.role.name in roles)):
                 return view(request, *args, **kwargs)
             return render(request, "errors/403.html", status=403)
 

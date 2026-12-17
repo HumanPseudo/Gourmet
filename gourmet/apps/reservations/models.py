@@ -68,9 +68,7 @@ class Reservation(models.Model):
 
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
 
-    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(
-        auto_now_add=True
-    )
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 

@@ -28,3 +28,7 @@ playwright-report/
 resume.md
 staticfiles/
 test-results/
+
+# Playwright
+test-results/
+playwright-report/

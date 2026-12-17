@@ -77,6 +77,7 @@ class InventoryMovement(models.Model):
     class Type(models.TextChoices):
         IN = "in", "In"
         OUT = "out", "Out"
+        WASTE = "waste", "Merma"
 
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
@@ -90,9 +91,7 @@ class InventoryMovement(models.Model):
     quantity: models.DecimalField[Decimal, Decimal] = models.DecimalField(
         max_digits=10, decimal_places=3
     )
-    reference: models.CharField[str, str] = models.CharField(
-        max_length=100, blank=True
-    )
+    reference: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -30,7 +30,9 @@ class ReservationService:
         start_dt, _ = _day_bounds(start)
         _, end_dt = _day_bounds(end)
         counts: dict[date, int] = {}
-        qs = Reservation.objects.filter(reserved_for__range=(start_dt, end_dt)).exclude(status=Reservation.Status.CANCELLED)
+        qs = Reservation.objects.filter(reserved_for__range=(start_dt, end_dt)).exclude(
+            status=Reservation.Status.CANCELLED
+        )
         if tenant is not None:
             qs = qs.filter(tenant=tenant)
         reserved_dates = qs.values_list("reserved_for", flat=True)
