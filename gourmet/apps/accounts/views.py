@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -64,6 +65,9 @@ def superadmin_dashboard(request):
     )
 
 
+DEFAULT_ACCENT = "#8a6a43"
+
+
 @superadmin_only
 def superadmin_tenant_detail(request, tenant_id):
     tenant = get_object_or_404(Tenant, pk=tenant_id)
@@ -80,6 +84,20 @@ def superadmin_tenant_detail(request, tenant_id):
                 request.POST.get("auto_close_minutes") or tenant.auto_close_minutes
             )
             tenant.is_active = request.POST.get("is_active") == "on"
+            accent = (request.POST.get("accent_color") or "").strip().lower()
+            # The colour picker always submits a value; the default means "none".
+            tenant.accent_color = "" if accent == DEFAULT_ACCENT else accent
+            if request.POST.get("remove_logo") == "on":
+                tenant.logo = None
+            if request.FILES.get("logo"):
+                tenant.logo = request.FILES["logo"]
+            try:
+                tenant.full_clean()
+            except ValidationError as exc:
+                for errors in exc.message_dict.values():
+                    for error in errors:
+                        messages.error(request, error)
+                return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
             tenant.save()
             messages.success(request, "Tenant actualizado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)

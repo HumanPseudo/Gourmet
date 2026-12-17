@@ -2,7 +2,7 @@ import csv
 import hashlib
 import io
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
@@ -680,6 +680,9 @@ def dashboard(request):
                 "revenue": revenue.quantize(Decimal("0.01")),
                 "cost": cost.quantize(Decimal("0.01")),
                 "margin_pct": margin_pct.quantize(Decimal("0.1")),
+                "suggested": (unit_costs[pid] / FOOD_COST_TARGET).quantize(
+                    Decimal("1")
+                ),
             }
         )
     margins.sort(key=lambda m: m["margin_pct"])
@@ -709,6 +712,10 @@ def dashboard(request):
             "margins": margins,
         },
     )
+
+
+# Common restaurant rule of thumb: ingredients ~30 % of the menu price.
+FOOD_COST_TARGET = Decimal("0.30")
 
 
 def _unit_costs(product_ids: list) -> dict:
@@ -834,52 +841,102 @@ def close_report(request):
     )
 
 
-@role_required("admin")
-def sales_csv(request):
+SALES_HEADER = [
+    "Orden",
+    "Fecha",
+    "Mesa",
+    "Mesero",
+    "Subtotal",
+    "Descuento",
+    "Total",
+    "Metodo",
+    "Pagado",
+    "Propina",
+]
+
+
+def _sales_rows(request: HttpRequest) -> list[list[Any]]:
+    """One row per payment (or per order if unpaid) in the requested range."""
     desde = request.GET.get("desde", "")
     hasta = request.GET.get("hasta", "")
     today = django_tz.localdate()
-    base = Order.objects.filter(
-        status=Order.Status.CLOSED,
-        **({"tenant": _tenant(request)} if _tenant(request) else {}),
-    ).prefetch_related("items", "payments")
-    if desde and hasta:
-        try:
-            d = django_tz.datetime(*map(int, desde.split("-")))
-            h = django_tz.datetime(*map(int, hasta.split("-")), 23, 59, 59)
-            orders = base.filter(created_at__range=(d, h))
-        except (ValueError, IndexError):
-            orders = base.filter(created_at__date=today)
-    else:
-        orders = base.filter(created_at__date=today)
-    response = HttpResponse(content_type="text/csv")
-    response["Content-Disposition"] = "attachment; filename=ventas.csv"
-    w = csv.writer(response)
-    w.writerow(
-        [
-            "Orden",
-            "Fecha",
-            "Mesa",
-            "Subtotal",
-            "Descuento",
-            "Total",
-            "Metodo",
-            "Propina",
-        ]
+    base = (
+        Order.objects.filter(
+            status=Order.Status.CLOSED,
+            **({"tenant": _tenant(request)} if _tenant(request) else {}),
+        )
+        .select_related("table", "opened_by")
+        .prefetch_related("payments")
+        .order_by("created_at")
     )
+    try:
+        orders = base.filter(
+            created_at__date__range=(
+                date.fromisoformat(desde),
+                date.fromisoformat(hasta),
+            )
+        )
+    except ValueError:
+        orders = base.filter(created_at__date=today)
+    rows: list[list[Any]] = []
     for o in orders:
         row = [
             str(o.pk)[:8],
-            o.created_at,
+            django_tz.localtime(o.created_at).replace(tzinfo=None),
             o.table.code if o.table else "",
+            o.opened_by.email if o.opened_by else "",
             o.subtotal,
             o.discount_amount,
             o.total,
         ]
-        for p in o.payments.all():
-            w.writerow([*row, p.method, p.tip])
-        if not o.payments.exists():
-            w.writerow([*row, "", ""])
+        payments = list(o.payments.all())
+        for p in payments:
+            rows.append([*row, p.get_method_display(), p.amount, p.tip])
+        if not payments:
+            rows.append([*row, "", Decimal("0"), Decimal("0")])
+    return rows
+
+
+@role_required("admin")
+def sales_csv(request):
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = "attachment; filename=ventas.csv"
+    w = csv.writer(response)
+    w.writerow(SALES_HEADER)
+    w.writerows(_sales_rows(request))
+    return response
+
+
+@role_required("admin")
+def sales_xlsx(request):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Ventas"
+    ws.append(SALES_HEADER)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    for row in _sales_rows(request):
+        ws.append([float(v) if isinstance(v, Decimal) else v for v in row])
+    money = '"$"#,##0'
+    for col in "EFGIJ":
+        for cell in ws[col][1:]:
+            cell.number_format = money
+    for cell in ws["B"][1:]:
+        cell.number_format = "yyyy-mm-dd hh:mm"
+    widths = {"A": 10, "B": 18, "C": 8, "D": 26, "H": 16}
+    for col, width in widths.items():
+        ws.column_dimensions[col].width = width
+    ws.freeze_panes = "A2"
+    response = HttpResponse(
+        content_type=(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    )
+    response["Content-Disposition"] = "attachment; filename=ventas.xlsx"
+    wb.save(response)
     return response
 
 

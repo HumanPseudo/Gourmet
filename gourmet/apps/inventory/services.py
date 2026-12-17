@@ -57,7 +57,7 @@ class InventoryService:
         item.unit = unit
         item.stock = stock
         item.min_stock = min_stock
-        item.cost_price = cost_price
+        item.set_cost_price(cost_price)
         item.save()
         return item
 

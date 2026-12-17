@@ -11,6 +11,12 @@
   </div>
 </div>
 
+<div class="g-panel g-panel-pad" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+  <span class="g-label" style="margin:0;">Link público para clientes</span>
+  <input class="g-input" readonly value="{{ public_url }}" style="flex:1;min-width:260px;" data-testid="public-reservation-url">
+  <a class="g-btn g-btn-secondary g-btn-sm" href="{{ public_url }}" target="_blank" rel="noopener">Abrir</a>
+</div>
+
 <details class="g-panel g-panel-pad" style="margin-bottom:24px;">
   <summary style="cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--g-muted);">Nueva reserva</summary>
   <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px;align-items:end;">
@@ -38,7 +44,7 @@
           <td style="font-weight:600;">{{ r.reserved_for|date:"H:i" }}</td>
           <td>
             <details>
-              <summary style="cursor:pointer;">{{ r.customer_name }}{% if r.customer_phone %} <span class="g-muted">· {{ r.customer_phone }}</span>{% endif %}</summary>
+              <summary style="cursor:pointer;">{{ r.customer_name }}{% if r.customer_phone %} <span class="g-muted">· {{ r.customer_phone }}</span>{% endif %}{% if r.source == "online" %} <span class="g-badge" style="font-size:11px;">Online</span>{% endif %}</summary>
               {% if r.status != 'cancelled' %}
                 <form method="post" style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;">
                   {% csrf_token %}

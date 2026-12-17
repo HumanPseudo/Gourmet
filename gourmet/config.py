@@ -106,6 +106,17 @@ class Config(GoodConf):
         default="http://localhost:9863/api/v1",
         description="URL for the Pear (Music Player Desktop) API",
     )
+    TIME_ZONE: str = Field(
+        default="America/Bogota",
+        description="Local time zone for daily close, reports and reservations",
+    )
+    TRUSTED_PROXY_HOPS: int = Field(
+        default=0,
+        description=(
+            "Reverse proxies in front of the app that append X-Forwarded-For. "
+            "0 uses REMOTE_ADDR as the client IP."
+        ),
+    )
     BUSINESS_NAME: str = Field(
         default="Gourmet",
         description="Business name shown on receipts",

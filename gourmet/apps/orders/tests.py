@@ -1452,3 +1452,52 @@ class QuickWinReportTests(TestCase):
         assert waste.item == self.papa
         assert waste.quantity == Decimal("0.5")
         assert "se cayó" in waste.reference
+
+
+class ExcelAndBrandingTests(TestCase):
+    def setUp(self) -> None:
+        self.admin = User.objects.create_superuser(
+            email="x@test.com", password="admin1234", name="Admin"
+        )
+        self.client.force_login(self.admin)
+        product = Product.objects.create(
+            category=Category.objects.create(name="C"),
+            name="Café",
+            price=Decimal("5000"),
+        )
+        order = OrderService.create(table_id=None, opened_by=self.admin)
+        OrderService.add_item(order.pk, product.pk, 2, "")
+        order.items.update(status=OrderItem.Status.SERVED)
+        order = OrderService.checkout(order.pk)
+        OrderService.pay(order.pk, "cash", order.total, "")
+        OrderService.close(order.pk)
+
+    def test_sales_xlsx(self) -> None:
+        import io
+
+        from openpyxl import load_workbook
+
+        response = self.client.get(reverse("sales_xlsx"))
+        assert response.status_code == 200
+        ws = load_workbook(io.BytesIO(response.content))["Ventas"]
+        assert ws["A1"].value == "Orden"
+        assert ws["D2"].value == "x@test.com"
+        assert ws["E2"].value == 10000  # subtotal
+
+    def test_tenant_accent_and_logo_in_header(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        tenant = Tenant.objects.create(
+            name="Casa", slug="casa", business_name="Casa Roja", accent_color="#aa0000"
+        )
+        waiter = User.objects.create_user(
+            email="w@test.com",
+            password="admin1234",
+            tenant=tenant,
+            is_staff=True,
+            role=Role.objects.create(tenant=tenant, name="waiter"),
+        )
+        self.client.force_login(waiter)
+        response = self.client.get(reverse("index"))
+        self.assertContains(response, "--g-accent: #aa0000")
+        self.assertContains(response, "Casa Roja")

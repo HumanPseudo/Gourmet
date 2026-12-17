@@ -13,6 +13,10 @@ class Reservation(models.Model):
         CONFIRMED = "confirmed", "Confirmed"
         CANCELLED = "cancelled", "Cancelled"
 
+    class Source(models.TextChoices):
+        STAFF = "staff", "Personal"
+        ONLINE = "online", "Online"
+
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -67,6 +71,12 @@ class Reservation(models.Model):
     )
 
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
+    source: models.CharField[str, str] = models.CharField(
+        max_length=10, choices=Source.choices, default=Source.STAFF
+    )
+    client_ip: models.GenericIPAddressField[str | None, str | None] = (
+        models.GenericIPAddressField(null=True, blank=True)
+    )
 
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 

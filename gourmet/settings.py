@@ -92,6 +92,7 @@ TEMPLATES: list[dict[str, Any]] = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.csp",
+                "gourmet.apps.accounts.context_processors.branding",
             ],
             "debug": config.TEMPLATE_DEBUG,
         },
@@ -133,7 +134,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+TIME_ZONE = config.TIME_ZONE
 USE_I18N = True
 USE_TZ = True
 
@@ -405,6 +406,7 @@ AUTO_CLOSE_MINUTES = config.AUTO_CLOSE_MINUTES
 
 PEAR_API_URL = config.PEAR_API_URL
 BUSINESS_NAME = config.BUSINESS_NAME
+TRUSTED_PROXY_HOPS = config.TRUSTED_PROXY_HOPS
 BUSINESS_NIT = config.BUSINESS_NIT
 TAX_RESPONSIBLE = config.TAX_RESPONSIBLE
 API_TOKEN_TTL_HOURS = config.API_TOKEN_TTL_HOURS

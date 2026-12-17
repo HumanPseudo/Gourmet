@@ -1,4 +1,5 @@
 from .models import AuditLog
+from .net import client_ip
 
 
 def log_audit(request, action, target="", detail=""):
@@ -16,5 +17,5 @@ def log_audit(request, action, target="", detail=""):
         action=action,
         target=target,
         detail=detail,
-        ip=request.META.get("REMOTE_ADDR"),
+        ip=client_ip(request) or None,
     )

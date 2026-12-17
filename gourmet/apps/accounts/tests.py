@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from gourmet.apps.accounts.models import AuthToken, Role, User
 
@@ -389,3 +390,56 @@ class SecurityHardeningTests(TestCase):
         actions = list(AuditLog.objects.values_list("action", flat=True))
         assert "auth.login_failed" in actions
         assert "auth.login" in actions
+
+
+class TenantBrandingFormTests(TestCase):
+    def setUp(self) -> None:
+        from .models import Tenant
+
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        root = User.objects.create_superuser(email="root@test.com", password="x1234567")
+        self.client.force_login(root)
+        self.url = reverse("superadmin_tenant_detail", args=[self.tenant.pk])
+        self.base = {"action": "update_tenant", "name": "Casa", "slug": "casa"}
+
+    def _png(self, size: int = 0):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+        return SimpleUploadedFile(
+            "logo.png", buf.getvalue() + b"0" * size, content_type="image/png"
+        )
+
+    def test_saves_logo_and_colour(self) -> None:
+        self.client.post(
+            self.url, {**self.base, "accent_color": "#AA0000", "logo": self._png()}
+        )
+        self.tenant.refresh_from_db()
+        assert self.tenant.accent_color == "#aa0000"
+        assert (self.tenant.logo.name or "").startswith("tenants/casa/logo-")
+        self.tenant.logo.delete(save=False)
+
+    def test_default_picker_colour_means_no_accent(self) -> None:
+        self.client.post(self.url, {**self.base, "accent_color": "#8a6a43"})
+        self.tenant.refresh_from_db()
+        assert self.tenant.accent_color == ""
+
+    def test_rejects_svg_and_oversized_logo(self) -> None:
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        svg = SimpleUploadedFile("x.svg", b"<svg onload=alert(1)>", "image/svg+xml")
+        self.client.post(self.url, {**self.base, "logo": svg})
+        self.client.post(self.url, {**self.base, "logo": self._png(3 * 1024 * 1024)})
+        self.tenant.refresh_from_db()
+        assert not self.tenant.logo
+
+    def test_invalid_colour_in_db_is_not_injected(self) -> None:
+        from .context_processors import branding
+
+        self.tenant.accent_color = "red;}body{"
+        request = type("R", (), {"tenant": self.tenant, "user": None})()
+        assert branding(request)["brand"]["accent"] == ""

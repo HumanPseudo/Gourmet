@@ -4,6 +4,7 @@ import json
 from decimal import Decimal
 
 from django.test import TestCase
+from django.urls import reverse
 
 from gourmet.apps.accounts.models import AuthToken, User
 from gourmet.apps.menu.models import Category, Product
@@ -179,3 +180,51 @@ class InventoryAPITests(TestCase):
         result = self._delete(f"/api/inventory/recipes/{recipe.pk}")
         assert result["status"] == 200
         assert not ProductRecipe.objects.filter(pk=recipe.pk).exists()
+
+
+class CostRiseAlertTests(TestCase):
+    def test_cost_rise_is_flagged_on_inventory_page(self) -> None:
+        from decimal import Decimal
+
+        from gourmet.apps.accounts.models import User
+        from gourmet.apps.menu.models import Category, Product
+
+        from .models import InventoryItem, ProductRecipe
+
+        admin = User.objects.create_superuser(email="c@test.com", password="x1234567")
+        self.client.force_login(admin)
+        item = InventoryItem.objects.create(
+            name="Papa", unit="kg", cost_price=Decimal("4000")
+        )
+        product = Product.objects.create(
+            category=Category.objects.create(name="S"),
+            name="Ajiaco",
+            price=Decimal("20000"),
+        )
+        ProductRecipe.objects.create(product=product, item=item, quantity=Decimal(1))
+        self.client.post(
+            reverse("inventory_list"),
+            {
+                "action": "edit",
+                "item_id": item.pk,
+                "name": "Papa",
+                "unit": "kg",
+                "min_stock": "0",
+                "cost_price": "5000",
+            },
+        )
+        item.refresh_from_db()
+        assert item.previous_cost_price == Decimal("4000")
+        assert item.cost_increase_pct == Decimal("25.0")
+        response = self.client.get(reverse("inventory_list"))
+        self.assertContains(response, "+25.0%")
+        self.assertContains(response, "Ajiaco")
+
+    def test_cost_drop_is_not_flagged(self) -> None:
+        from decimal import Decimal
+
+        from .models import InventoryItem
+
+        item = InventoryItem(name="Sal", unit="kg", cost_price=Decimal("10"))
+        item.set_cost_price(Decimal("8"))
+        assert item.cost_increase_pct is None
