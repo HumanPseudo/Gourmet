@@ -1,4 +1,4 @@
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django import template
 from django.template.defaultfilters import stringfilter
@@ -14,7 +14,7 @@ def peso(value: str) -> str:
         parts = f"{d:,.2f}".split(".")
         int_part = parts[0].replace(",", ".")
         return f"$ {int_part},{parts[1]}"
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, InvalidOperation):
         return value
 
 

@@ -7,12 +7,20 @@ from decimal import Decimal
 from django.http import Http404
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from gourmet.apps.accounts.models import AuthToken, Role, User
 from gourmet.apps.menu.models import Category, Product
 from gourmet.apps.tables.models import Table, TableLayout, TableLayoutItem
 
-from .models import BillSplit, BillSplitItem, Order, OrderItem, Payment
+from .models import (
+    BillSplit,
+    BillSplitItem,
+    DailyClose,
+    Order,
+    OrderItem,
+    Payment,
+)
 from .services import OrderService
 
 
@@ -1097,3 +1105,161 @@ class OrderSourceTests(TestCase):
         OrderService.create_from_items(table.pk, [(self.product.pk, 2)])
         assert Order.objects.count() == 1
         assert Order.objects.get().items.count() == 2
+
+
+class MVPPilotTests(TestCase):
+    """Agotado, régimen sin INC/IVA, cuadre de caja y comprobante no fiscal."""
+
+    def setUp(self) -> None:
+        self.admin = User.objects.create_superuser(
+            email="mvp@test.com", password="admin1234", name="Admin"
+        )
+        self.client.force_login(self.admin)
+        cat = Category.objects.create(name="Food")
+        self.product = Product.objects.create(
+            category=cat, name="Bandeja", price=Decimal("20000.00")
+        )
+        self.sold_out = Product.objects.create(
+            category=cat, name="Ajiaco", price=Decimal("18000.00"),
+            is_available=False,
+        )
+
+    def _paid_closed_order(self, paid: Decimal, method: str = "cash") -> Order:
+        order = OrderService.create(table_id=None, notes="")
+        OrderService.add_item(order.pk, self.product.pk, 1, "")
+        order.items.update(status=OrderItem.Status.SERVED)
+        OrderService.checkout(order.pk)
+        if paid:
+            OrderService.pay(order.pk, method, paid, "")
+        return OrderService.close(order.pk)
+
+    def test_add_item_rejects_sold_out_product(self) -> None:
+        order = OrderService.create(table_id=None, notes="")
+        with self.assertRaisesMessage(ValueError, "agotado"):
+            OrderService.add_item(order.pk, self.sold_out.pk, 1, "")
+        assert not order.items.exists()
+
+    def test_pos_add_items_is_atomic_when_one_is_sold_out(self) -> None:
+        order = OrderService.create(table_id=None, notes="")
+        response = self.client.post(
+            reverse("pos_add_items", args=[order.pk]),
+            data=json.dumps({"items": [
+                {"product_id": str(self.product.pk)},
+                {"product_id": str(self.sold_out.pk)},
+            ]}),
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        assert "agotado" in response.json()["error"]
+        assert not order.items.exists()
+
+    def test_pos_create_order_rolls_back_when_item_sold_out(self) -> None:
+        response = self.client.post(
+            reverse("pos_create_order"),
+            data=json.dumps({"items": [{"product_id": str(self.sold_out.pk)}]}),
+            content_type="application/json",
+        )
+        assert response.status_code == 400
+        assert not Order.objects.exists()
+
+    def test_pos_marks_unavailable_products_out_of_stock(self) -> None:
+        response = self.client.get(reverse("pos"))
+        assert str(self.sold_out.pk) in response.context["out_of_stock_json"]
+        assert str(self.product.pk) not in response.context["out_of_stock_json"]
+
+    def test_tax_snapshot_is_zero_when_not_tax_responsible(self) -> None:
+        order = OrderService.create(table_id=None, notes="")
+        with self.settings(TAX_RESPONSIBLE=False):
+            item = OrderService.add_item(order.pk, self.product.pk, 1, "")
+        assert item.tax_rate == Decimal("0.00")
+        order = OrderService.checkout(order.pk)
+        assert order.total == Decimal("20000.00")
+
+    def test_tax_snapshot_uses_product_rate_when_tax_responsible(self) -> None:
+        order = OrderService.create(table_id=None, notes="")
+        with self.settings(TAX_RESPONSIBLE=True):
+            item = OrderService.add_item(order.pk, self.product.pk, 1, "")
+        assert item.tax_rate == Decimal("0.08")
+
+    def test_order_with_invoice_cannot_be_deleted(self) -> None:
+        from django.db.models import ProtectedError
+
+        order = self._paid_closed_order(Decimal("21600.00"))
+        assert order.invoices.exists()
+        with self.assertRaises(ProtectedError):
+            order.delete()
+
+    def test_close_report_balanced_when_fully_paid(self) -> None:
+        order = self._paid_closed_order(Decimal("21600.00"), method="card")
+        response = self.client.get(reverse("close_report"))
+        assert response.context["balanced"] is True
+        assert response.context["total_paid"] == response.context["total_sales"]
+        assert response.context["by_method"] == [("Tarjeta", order.total)]
+
+    def test_close_report_flags_orders_with_pending_balance(self) -> None:
+        order = self._paid_closed_order(Decimal("5000.00"))
+        response = self.client.get(reverse("close_report"))
+        assert response.context["balanced"] is False
+        [unpaid] = response.context["unpaid"]
+        assert unpaid["order"].pk == order.pk
+        assert unpaid["pending"] == order.total - Decimal("5000.00")
+
+    def test_close_report_rejects_invalid_amounts(self) -> None:
+        response = self.client.post(
+            reverse("close_report"),
+            {"cash_opening": "abc", "cash_counted": "-5"},
+        )
+        assert response.status_code == 200
+        assert response.context["saved"] is None
+        assert not DailyClose.objects.exists()
+
+    def test_close_report_saves_cash_diff(self) -> None:
+        self._paid_closed_order(Decimal("21600.00"))
+        response = self.client.post(
+            reverse("close_report"),
+            {"cash_opening": "100000", "cash_counted": "121000"},
+        )
+        assert response.context["diff"] == Decimal("-600.00")
+        assert DailyClose.objects.get().total_cash == Decimal("21600.00")
+
+    def test_receipt_is_non_fiscal_without_accepted_invoice(self) -> None:
+        order = self._paid_closed_order(Decimal("21600.00"))
+        with self.settings(TAX_RESPONSIBLE=False):
+            response = self.client.get(reverse("print_receipt", args=[order.pk]))
+        html = response.content.decode()
+        assert "Factura de Venta" not in html
+        assert "Documento no fiscal" in html
+        assert "No responsable de IVA ni INC" in html
+        assert "CUFE" not in html
+
+    def test_close_report_renders_zero_counted_cash_in_history(self) -> None:
+        DailyClose.objects.create(
+            total_sales=Decimal("0"), total_cash=Decimal("0"),
+            cash_counted=Decimal("0.00"),
+        )
+        response = self.client.get(reverse("close_report"))
+        assert response.status_code == 200
+        assert "$ 0,00" in response.content.decode()
+
+    def test_peso_filter_returns_non_numeric_input_unchanged(self) -> None:
+        from .templatetags.currency import peso
+
+        assert peso("-") == "-"
+        assert peso("1234.5") == "$ 1.234,50"
+
+    def test_close_summary_is_scoped_to_tenant(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        from .views import _close_summary
+
+        a = Tenant.objects.create(name="A", slug="a")
+        b = Tenant.objects.create(name="B", slug="b")
+        order_a = self._paid_closed_order(Decimal("21600.00"))
+        order_b = self._paid_closed_order(Decimal("1000.00"))
+        Order.objects.filter(pk=order_a.pk).update(tenant=a)
+        Order.objects.filter(pk=order_b.pk).update(tenant=b)
+        today = timezone.localdate(order_a.closed_at)
+        summary = _close_summary(today, a)
+        assert summary["order_count"] == 1
+        assert summary["balanced"] is True
+        assert _close_summary(today, b)["unpaid"][0]["order"].pk == order_b.pk

@@ -114,6 +114,14 @@ class Config(GoodConf):
         default="123.456.789-0",
         description="Business NIT shown on receipts",
     )
+    TAX_RESPONSIBLE: bool = Field(
+        default=True,
+        description=(
+            "Whether the business charges INC/IVA. Set to false for small "
+            "restaurants (< 3.500 UVT) that are not responsible for INC or IVA: "
+            "new order items then snapshot a 0% tax rate."
+        ),
+    )
 
     # === Menu Images Storage (Supabase S3-compatible) ===
     MENU_IMAGE_BASE_URL: str = Field(

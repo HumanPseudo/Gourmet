@@ -13,7 +13,14 @@ from gourmet.apps.accounts.tenancy import ensure_tenant_modules
 from gourmet.apps.inventory.models import InventoryItem, InventoryMovement, ProductRecipe
 from gourmet.apps.jukebox.models import JukeboxQueueItem
 from gourmet.apps.menu.models import Category, OptionGroup, OptionValue, Product, ProductOptionGroup, ProductTag
-from gourmet.apps.orders.models import BillSplit, DailyClose, Order, OrderItem, Payment
+from gourmet.apps.orders.models import (
+    BillSplit,
+    DailyClose,
+    Invoice,
+    Order,
+    OrderItem,
+    Payment,
+)
 from gourmet.apps.orders.services import OrderService
 from gourmet.apps.reservations.models import Reservation
 from gourmet.apps.tables.models import Table, TableLayout, TableLayoutItem
@@ -125,7 +132,9 @@ class Command(BaseCommand):
         ProductRecipe.objects.get_or_create(product=first, item=inv_items["Insumo A"], defaults={"quantity": Decimal("0.5")})
         InventoryMovement.objects.get_or_create(item=inv_items["Insumo A"], reference=f"[DEMO-{tenant.slug}] entrada", defaults={"type": InventoryMovement.Type.IN, "quantity": Decimal("5")})
 
-        Order.objects.filter(tenant=tenant, notes__contains="[DEMO]").delete()
+        demo_orders = Order.objects.filter(tenant=tenant, notes__contains="[DEMO]")
+        Invoice.objects.filter(order__in=demo_orders).delete()
+        demo_orders.delete()
         now = timezone.now()
 
         # paid closed order

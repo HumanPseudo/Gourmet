@@ -15,7 +15,13 @@ from gourmet.apps.inventory.models import (
     ProductRecipe,
 )
 from gourmet.apps.menu.models import Category, Product
-from gourmet.apps.orders.models import DailyClose, Order, OrderItem, Payment
+from gourmet.apps.orders.models import (
+    DailyClose,
+    Invoice,
+    Order,
+    OrderItem,
+    Payment,
+)
 from gourmet.apps.orders.services import OrderService
 from gourmet.apps.tables.models import Table
 
@@ -208,10 +214,12 @@ class Command(BaseCommand):
         today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
         tomorrow = today_start + timedelta(days=1)
 
-        # cleanup previous seed for today
-        Order.objects.filter(
+        # cleanup previous seed for today (invoices are PROTECTed: drop them first)
+        todays_orders = Order.objects.filter(
             created_at__gte=today_start, created_at__lt=tomorrow
-        ).delete()
+        )
+        Invoice.objects.filter(order__in=todays_orders).delete()
+        todays_orders.delete()
         DailyClose.objects.filter(closed_at__gte=today_start).delete()
         for m in InventoryMovement.objects.filter(
             reference__in=["order:auto", "cocina:preparado"],
@@ -238,6 +246,7 @@ class Command(BaseCommand):
             order = OrderService.checkout(order.pk)
             if paid:
                 OrderService.pay(order.pk, "cash", order.total, "")
+                order.items.update(status=OrderItem.Status.SERVED)
                 OrderService.close(order.pk)
             return order
 
@@ -362,11 +371,15 @@ class Command(BaseCommand):
         )
 
         items_o4 = list(OrderItem.objects.filter(order=o4).order_by("created_at"))
+        # Demo data: set kitchen states directly instead of walking transitions.
         for i, item in enumerate(items_o4):
-            status = ["preparing", "ready", "preparing"][i]
-            OrderService.set_item_status(o4.pk, item.pk, status)
-        for item in OrderItem.objects.filter(order=o5):
-            OrderService.set_item_status(o5.pk, item.pk, "preparing")
+            status = ["preparing", "ready", "preparing"][i % 3]
+            OrderItem.objects.filter(pk=item.pk).update(
+                status=status, started_at=timezone.now()
+            )
+        OrderItem.objects.filter(order=o5).update(
+            status=OrderItem.Status.PREPARING, started_at=timezone.now()
+        )
 
         OrderService.pay(o4.pk, "card", Decimal("50000"), "")
         OrderService.pay(o6.pk, "card", Decimal("30000"), "")

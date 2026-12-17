@@ -191,7 +191,7 @@ class Invoice(models.Model):
         primary_key=True, default=uuid.uuid4, editable=False
     )
     order: models.ForeignKey[Order, Order] = models.ForeignKey(
-        Order, on_delete=models.CASCADE, related_name="invoices"
+        Order, on_delete=models.PROTECT, related_name="invoices"
     )
     cufe: models.CharField[str, str] = models.CharField(
         max_length=96, unique=True, blank=True, default=""

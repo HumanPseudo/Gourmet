@@ -3,13 +3,14 @@ import hashlib
 import io
 import json
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
 import qrcode  # type: ignore
 from django.conf import settings
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -28,7 +29,7 @@ from gourmet.apps.menu.services import (
 from gourmet.apps.tables.models import Table, TableLayout
 from gourmet.apps.tables.services import TableService
 
-from .models import DailyClose, Order, OrderItem
+from .models import DailyClose, Invoice, Order, OrderItem, Payment
 from .services import OrderService
 
 
@@ -87,6 +88,12 @@ def pos(request):
             out_of_stock.add(str(r.product_id))
         elif r.item.stock < r.quantity * 5:
             low_stock.add(str(r.product_id))
+    out_of_stock.update(
+        str(pk)
+        for pk in Product.objects.filter(is_available=False).values_list(
+            "pk", flat=True
+        )
+    )
     return render(
         request,
         "pos/terminal/pos.html",
@@ -129,20 +136,26 @@ def pos_create_order(request):
     except json.JSONDecodeError as e:
         return JsonResponse({"error": f"Invalid JSON: {e}"}, status=400)
     try:
-        order = OrderService.create(
-            table_id=data.get("table_id"),
-            notes=data.get("notes", ""),
-            customer_name=data.get("customer_name", ""),
-            discount_amount=Decimal(str(data.get("discount_amount", 0))),
-        )
+        with transaction.atomic():
+            order = _create_pos_order(data)
         log_audit(request, "order.created", str(order.pk)[:8])
-        for item in data.get("items", []):
-            _add_pos_item(order, item)
-        if data.get("checkout", True):
-            order = OrderService.checkout(order.pk)
         return JsonResponse(_order_json(order))
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=400)
+
+
+def _create_pos_order(data: dict) -> Order:
+    order = OrderService.create(
+        table_id=data.get("table_id"),
+        notes=data.get("notes", ""),
+        customer_name=data.get("customer_name", ""),
+        discount_amount=Decimal(str(data.get("discount_amount", 0))),
+    )
+    for item in data.get("items", []):
+        _add_pos_item(order, item)
+    if data.get("checkout", True):
+        order = OrderService.checkout(order.pk)
+    return order
 
 
 @role_required("waiter", "admin")
@@ -189,8 +202,12 @@ def pos_add_items(request, order_id):
             {"error": "Orden ya servida: crea una nueva orden"},
             status=400,
         )
-    for item in data.get("items", []):
-        _add_pos_item(order, item)
+    try:
+        with transaction.atomic():
+            for item in data.get("items", []):
+                _add_pos_item(order, item)
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
     log_audit(request, "order.items_added", f"Order {str(order_id)[:8]}")
     order = OrderService.checkout(order.pk)
     return JsonResponse(_order_json(order))
@@ -594,68 +611,107 @@ def dashboard(request):
     )
 
 
-@role_required("admin")
-def close_report(request):
-    today = django_tz.localdate()
-    orders = Order.objects.filter(
-        created_at__date=today,
-        status=Order.Status.CLOSED,
-        **({"tenant": _tenant(request)} if _tenant(request) else {}),
-    ).prefetch_related("payments", "items")
-    total_sales = Decimal("0.00")
-    total_cash = Decimal("0.00")
-    total_tax = Decimal("0.00")
-    total_tips = Decimal("0.00")
-    total_discount = Decimal("0.00")
+def _close_summary(day: Any, tenant: Any = None) -> dict[str, Any]:
+    """Totals for orders closed on ``day``, reconciled against their payments."""
+    orders = list(
+        Order.objects.filter(
+            closed_at__date=day,
+            status=Order.Status.CLOSED,
+            **({"tenant": tenant} if tenant else {}),
+        )
+        .select_related("table")
+        .prefetch_related("payments", "items")
+    )
+    zero = Decimal("0.00")
+    total_sales = total_tax = total_tips = total_discount = total_paid = zero
+    by_method: dict[str, Decimal] = {}
+    unpaid: list[dict[str, Any]] = []
     for o in orders:
         total_sales += o.total
         total_discount += o.discount_amount
+        paid = zero
         for p in o.payments.all():
             total_tips += p.tip
-            if p.method == "cash":
-                total_cash += p.amount
-        for i in o.items.exclude(status=OrderItem.Status.CANCELLED):
-            total_tax += i.product_price * i.quantity * i.tax_rate
+            paid += p.amount
+            by_method[p.method] = by_method.get(p.method, zero) + p.amount
+        total_paid += paid
+        if paid < o.total:
+            unpaid.append({"order": o, "paid": paid, "pending": o.total - paid})
+        for i in o.items.all():
+            if i.status != OrderItem.Status.CANCELLED:
+                total_tax += i.product_price * i.quantity * i.tax_rate
+    method_labels: dict[str, str] = {
+        Payment.Method.CASH: "Efectivo",
+        Payment.Method.CARD: "Tarjeta",
+        Payment.Method.TRANSFER: "Transferencia",
+        Payment.Method.OTHER: "Otro",
+    }
+    cent = Decimal("0.01")
+    return {
+        "order_count": len(orders),
+        "total_sales": total_sales.quantize(cent),
+        "total_paid": total_paid.quantize(cent),
+        "total_cash": by_method.get(Payment.Method.CASH, zero).quantize(cent),
+        "total_tax": total_tax.quantize(cent),
+        "total_tips": total_tips.quantize(cent),
+        "total_discount": total_discount.quantize(cent),
+        "by_method": [
+            (method_labels.get(m, m), amount.quantize(cent))
+            for m, amount in sorted(by_method.items())
+        ],
+        "unpaid": unpaid,
+        "balanced": not unpaid and total_paid >= total_sales,
+    }
+
+
+def _parse_money(raw: str | None) -> Decimal | None:
+    try:
+        value = Decimal(raw or "0")
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() and value >= 0 else None
+
+
+@role_required("admin")
+def close_report(request):
+    today = django_tz.localdate()
+    summary = _close_summary(today, _tenant(request))
     saved = None
     diff = None
-    expected_cash = total_cash
+    expected_cash = summary["total_cash"]
     if request.method == "POST":
-        cash_opening = Decimal(request.POST.get("cash_opening", "0"))
-        cash_counted = Decimal(request.POST.get("cash_counted", "0"))
-        expected_cash = cash_opening + total_cash
-        diff = cash_counted - expected_cash
-        saved = DailyClose.objects.create(tenant=_tenant(request),
-            closed_by=request.user if request.user.is_authenticated else None,
-            total_sales=total_sales,
-            total_cash=total_cash,
-            cash_opening=cash_opening,
-            cash_counted=cash_counted,
-        )
-        log_audit(
-            request,
-            "daily_close.saved",
-            f"cash={total_cash} counted={cash_counted} diff={diff}",
-        )
-        saved_count = orders.count()
-    else:
-        saved_count = 0
-    history = DailyClose.objects.filter(**({"tenant":_tenant(request)} if _tenant(request) else {}))[:20]
+        cash_opening = _parse_money(request.POST.get("cash_opening"))
+        cash_counted = _parse_money(request.POST.get("cash_counted"))
+        if cash_opening is None or cash_counted is None:
+            messages.error(request, "Base y efectivo contado deben ser montos válidos")
+        else:
+            expected_cash = cash_opening + summary["total_cash"]
+            diff = (cash_counted - expected_cash).quantize(Decimal("0.01"))
+            saved = DailyClose.objects.create(
+                tenant=_tenant(request),
+                closed_by=request.user if request.user.is_authenticated else None,
+                total_sales=summary["total_sales"],
+                total_cash=summary["total_cash"],
+                cash_opening=cash_opening,
+                cash_counted=cash_counted,
+            )
+            log_audit(
+                request,
+                "daily_close.saved",
+                f"cash={summary['total_cash']} counted={cash_counted} diff={diff}",
+            )
     return render(
         request,
         "pos/reports/close_report.html",
         {
+            **summary,
             "today": today,
-            "order_count": orders.count(),
-            "saved_count": saved_count,
-            "total_sales": total_sales.quantize(Decimal("0.01")),
-            "total_cash": total_cash.quantize(Decimal("0.01")),
-            "total_tax": total_tax.quantize(Decimal("0.01")),
-            "total_tips": total_tips.quantize(Decimal("0.01")),
-            "total_discount": total_discount.quantize(Decimal("0.01")),
             "expected_cash": expected_cash,
-            "diff": diff.quantize(Decimal("0.01")) if diff is not None else None,
+            "diff": diff,
             "saved": saved,
-            "history": history,
+            "history": DailyClose.objects.filter(
+                **({"tenant": _tenant(request)} if _tenant(request) else {})
+            )[:20],
         },
     )
 
@@ -777,9 +833,14 @@ def print_receipt(request, order_id):
         "pos/print/print_receipt.html",
         {
             "order": order,
+            "lines": [(i, i.product_price * i.quantity) for i in items],
             "tax_totals": tax_totals,
             "business_name": settings.BUSINESS_NAME,
             "business_nit": settings.BUSINESS_NIT,
+            "tax_responsible": settings.TAX_RESPONSIBLE,
+            "accepted_invoices": order.invoices.filter(
+                status=Invoice.Status.ACCEPTED
+            ),
         },
     )
 
