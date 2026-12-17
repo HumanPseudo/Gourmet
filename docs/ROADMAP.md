@@ -1,5 +1,19 @@
 # 🐱 Roadmap: Gourmet → SIESA
 
+## MVP piloto (decidido 2026-12-17)
+
+Piloto con restaurante pequeño **sin INC ni IVA** (< 3.500 UVT): no requiere DEE POS.
+
+- [x] Régimen sin impuestos: `TAX_RESPONSIBLE=false` → ítems nuevos con 0%
+- [x] Agotado: `is_available=False` bloquea la venta (POS, API, QR) y deshabilita el botón
+- [x] Comprobante de venta no fiscal (sin "Factura", sin CUFE falso, total por línea)
+- [x] Corte de caja por fecha de cierre: pagos por medio + cuadre ventas vs. pagos
+- [x] `Invoice` protegido (`PROTECT`) — base para DEE POS futuro
+- [x] E2E `tests/e2e/golden-path.spec.ts` como puerta de release
+
+Fuera del MVP: todo lo que sigue sin marcar abajo. DEE POS entra cuando un cliente
+sea responsable de INC/IVA.
+
 ## Fase 1 — POS Completo (2-3 semanas)
 
 Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:

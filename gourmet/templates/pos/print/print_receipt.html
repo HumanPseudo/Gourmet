@@ -18,8 +18,9 @@
 </style></head><body>
   <div class="hdr">
     <h1>{{ business_name|default:"Gourmet" }}</h1>
-    <p>NIT: {{ business_nit|default:"123.456.789-0" }}</p>
-    <p>Factura de Venta</p>
+    <p>NIT: {{ business_nit }}</p>
+    {% if not tax_responsible %}<p>No responsable de IVA ni INC</p>{% endif %}
+    <p>Comprobante de venta</p>
   </div>
   <p><strong>#:</strong> {{ order.pk|stringformat:"s"|slice:":8" }}</p>
   {% if order.table %}<p><strong>Mesa:</strong> {{ order.table.code }}</p>{% endif %}
@@ -27,11 +28,11 @@
   <p><strong>Fecha:</strong> {{ order.created_at|date:"d/m/Y H:i" }}</p>
   <table>
     <tr><th>Cant</th><th>Producto</th><th>Total</th></tr>
-    {% for item in order.items.all %}
+    {% for item, line_total in lines %}
     <tr>
       <td class="item-qty">{{ item.quantity }}</td>
       <td>{{ item.product_name }}{% if item.notes %} ({{ item.notes }}){% endif %}</td>
-      <td class="item-price">{{ item.product_price|floatformat:2|peso }}</td>
+      <td class="item-price">{{ line_total|floatformat:2|peso }}</td>
     </tr>
     {% endfor %}
   </table>
@@ -55,8 +56,10 @@
     <p>Gracias por su visita</p>
     <p>{{ order.created_at|date:"d/m/Y H:i" }}</p>
     {% if order.closed_at %}<p>Cerrada: {{ order.closed_at|date:"d/m/Y H:i" }}</p>{% endif %}
-    {% for invoice in order.invoices.all %}
+    {% for invoice in accepted_invoices %}
       <p style="font-size:9px;word-break:break-all;">CUFE: {{ invoice.cufe|slice:":48" }}...</p>
+    {% empty %}
+      <p>Documento no fiscal</p>
     {% endfor %}
   </div>
   <div class="no-print" style="text-align:center;margin-top:12px;">

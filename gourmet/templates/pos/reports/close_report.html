@@ -12,7 +12,7 @@
 </div>
 
 {% if saved %}
-  <div class="g-alert g-alert-success">Corte guardado — {{ saved.total_sales|floatformat:2|peso }} en {{ saved_count }} órdenes.</div>
+  <div class="g-alert g-alert-success">Corte guardado — {{ saved.total_sales|floatformat:2|peso }} en {{ order_count }} órdenes.</div>
 {% endif %}
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px;margin-bottom:36px;border-top:1px solid var(--g-line);">
@@ -22,6 +22,33 @@
   <div class="g-stat"><div class="g-stat-label">Impuestos</div><div class="g-stat-value g-stat-value-sm">{{ total_tax|floatformat:2|peso }}</div></div>
   <div class="g-stat"><div class="g-stat-label">Propinas</div><div class="g-stat-value g-stat-value-sm">{{ total_tips|floatformat:2|peso }}</div></div>
   <div class="g-stat"><div class="g-stat-label">Descuentos</div><div class="g-stat-value g-stat-value-sm">{{ total_discount|floatformat:2|peso }}</div></div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;margin-bottom:32px;">
+  <div class="g-panel g-panel-pad">
+    <p class="g-eyebrow">Pagos</p>
+    <h3 style="margin-bottom:16px;font-size:1.5rem;">Pagos por medio</h3>
+    {% for label, amount in by_method %}
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span class="g-muted">{{ label }}</span><strong>{{ amount|floatformat:2|peso }}</strong></div>
+    {% empty %}
+      <p class="g-muted">Sin pagos registrados</p>
+    {% endfor %}
+    <div style="display:flex;justify-content:space-between;padding-top:10px;margin-top:10px;border-top:1px solid var(--g-line-soft);"><span>Total cobrado</span><strong>{{ total_paid|floatformat:2|peso }}</strong></div>
+  </div>
+  <div class="g-panel g-panel-pad" data-testid="reconciliation">
+    <p class="g-eyebrow">Cuadre</p>
+    <h3 style="margin-bottom:16px;font-size:1.5rem;">Ventas vs. pagos</h3>
+    {% if balanced %}
+      <p style="color:var(--color-success);font-weight:600;">Ventas y pagos cuadran.</p>
+    {% else %}
+      <p style="color:var(--color-danger);font-weight:600;margin-bottom:8px;">{{ unpaid|length }} orden(es) cerradas con saldo pendiente:</p>
+      <ul style="padding-left:18px;">
+        {% for u in unpaid %}
+          <li><a href="{% url 'order_detail' u.order.pk %}">#{{ u.order.pk|stringformat:"s"|slice:":8" }}</a>{% if u.order.table %} · Mesa {{ u.order.table.code }}{% endif %} · pendiente {{ u.pending|floatformat:2|peso }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
 </div>
 
 <div class="g-panel g-panel-pad" style="max-width:460px;margin-bottom:32px;">
@@ -60,7 +87,7 @@
             <td>{{ c.total_sales|floatformat:2|peso }}</td>
             <td>{{ c.total_cash|floatformat:2|peso }}</td>
             <td>{{ c.cash_opening|floatformat:2|peso }}</td>
-            <td>{{ c.cash_counted|default:"—"|floatformat:2|peso }}</td>
+            <td>{% if c.cash_counted is None %}—{% else %}{{ c.cash_counted|floatformat:2|peso }}{% endif %}</td>
             <td style="color:{% if c.diff >= 0 %}var(--color-success){% else %}var(--color-danger){% endif %};font-weight:600;">{{ c.diff|floatformat:2|peso }}</td>
           </tr>
         {% endfor %}

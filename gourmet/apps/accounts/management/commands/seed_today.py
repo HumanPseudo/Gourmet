@@ -15,7 +15,13 @@ from gourmet.apps.inventory.models import (
     ProductRecipe,
 )
 from gourmet.apps.menu.models import Category, Product
-from gourmet.apps.orders.models import DailyClose, Order, OrderItem, Payment
+from gourmet.apps.orders.models import (
+    DailyClose,
+    Invoice,
+    Order,
+    OrderItem,
+    Payment,
+)
 from gourmet.apps.orders.services import OrderService
 from gourmet.apps.tables.models import Table
 
@@ -208,10 +214,12 @@ class Command(BaseCommand):
         today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
         tomorrow = today_start + timedelta(days=1)
 
-        # cleanup previous seed for today
-        Order.objects.filter(
+        # cleanup previous seed for today (invoices are PROTECTed: drop them first)
+        todays_orders = Order.objects.filter(
             created_at__gte=today_start, created_at__lt=tomorrow
-        ).delete()
+        )
+        Invoice.objects.filter(order__in=todays_orders).delete()
+        todays_orders.delete()
         DailyClose.objects.filter(closed_at__gte=today_start).delete()
         for m in InventoryMovement.objects.filter(
             reference__in=["order:auto", "cocina:preparado"],

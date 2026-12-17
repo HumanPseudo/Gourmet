@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from gourmet.apps.accounts.models import Role
 from gourmet.apps.menu.models import Category, Product, ProductTag
-from gourmet.apps.orders.models import Order, OrderItem, Payment
+from gourmet.apps.orders.models import Invoice, Order, OrderItem, Payment
 from gourmet.apps.orders.services import OrderService
 from gourmet.apps.reservations.models import Reservation
 from gourmet.apps.tables.models import Table, TableLayout, TableLayoutItem
@@ -360,6 +360,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Seed complete"))
 
     def _create_demo_data(self) -> None:
+        Invoice.objects.all().delete()
         Order.objects.all().delete()
         OrderItem.objects.all().delete()
         Payment.objects.all().delete()

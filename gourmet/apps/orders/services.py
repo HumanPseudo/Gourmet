@@ -212,7 +212,13 @@ class OrderService:
         if tenant is not None:
             pqs = pqs.filter(tenant=tenant)
         product = get_object_or_404(pqs)
-        tax_rate = TAX_RATES.get(product.tax_type, Decimal("0.00"))
+        if not product.is_available:
+            raise ValueError(f"{product.name} está agotado")
+        tax_rate = (
+            TAX_RATES.get(product.tax_type, Decimal("0.00"))
+            if settings.TAX_RESPONSIBLE
+            else Decimal("0.00")
+        )
         final_price = (
             unit_price if unit_price is not None else product.price
         ).quantize(Decimal("0.01"))
