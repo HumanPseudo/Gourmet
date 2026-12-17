@@ -14,6 +14,15 @@ Piloto con restaurante pequeño **sin INC ni IVA** (< 3.500 UVT): no requiere DE
 Fuera del MVP: todo lo que sigue sin marcar abajo. DEE POS entra cuando un cliente
 sea responsable de INC/IVA.
 
+## v1 estable (2026-12-17)
+
+- [x] Suite en verde: ruff, mypy, pytest (214) y Playwright (12)
+- [x] Revisión de seguridad NIST/ISO: ver `docs/SECURITY_REVIEW.md`
+- [x] Dependencias sin vulnerabilidades conocidas (pip-audit, npm audit)
+- [ ] Pendiente: hash de tokens API, Redis en producción, MFA superadmin
+
+---
+
 ## Fase 1 — POS Completo (2-3 semanas)
 
 Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
@@ -76,15 +85,21 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 
 ### 2.1 Reportes y Dashboard
 
-- [ ] Dashboard principal: ventas del día, semana, mes
-- [ ] Top 10 platos más vendidos
+- [x] Dashboard principal: ventas por rango de fechas (día, semana, mes)
+- [x] Top 10 platos más vendidos
 - [ ] Ventas por mesero
 - [ ] Ventas por categoría
 - [ ] Horas pico
 - [ ] Margen de ganancia por plato
+- [x] Exportar ventas a CSV
+- [x] Corte de caja con pagos por medio y cuadre ventas vs. pagos
 - [ ] Exportar a Excel/PDF
 
 ### 2.2 Multi-sucursal
+
+Base multitenant (empresa) ya existe: datos aislados por tenant, módulos por tenant y
+panel de plataforma. Falta el nivel sucursal dentro de una empresa.
+
 
 - [ ] Modelo Company/Sucursal
 - [ ] Datos aislados por sucursal
