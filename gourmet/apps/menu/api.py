@@ -18,7 +18,7 @@ from .services import CategoryService, ProductService
 router = Router(auth=None)
 
 
-# ── Category endpoints ─────────────────────────────────────────────────
+# Category endpoints
 
 
 @router.get("/categories", response=list[CategoryOut], summary="List all categories")
@@ -86,7 +86,7 @@ def delete_category(request: HttpRequest, category_id: UUID) -> dict[str, str]:
     return {"detail": "Category deleted"}
 
 
-# ── Product endpoints ──────────────────────────────────────────────────
+# Product endpoints
 
 
 @router.get("/products", response=list[ProductOut], summary="List all products")

@@ -105,7 +105,7 @@ def delete_item(request: HttpRequest, item_id: UUID) -> tuple[int, MessageOut]:
     return 200, MessageOut(detail="Item deleted")
 
 
-# ── Recipes ───────────────────────────────────────────────────────
+# Recipes
 
 
 @router.get(
@@ -146,7 +146,7 @@ def delete_recipe(request: HttpRequest, recipe_id: UUID) -> tuple[int, MessageOu
     return 200, MessageOut(detail="Recipe deleted")
 
 
-# ── Movements ─────────────────────────────────────────────────────
+# Movements
 
 
 @router.get(

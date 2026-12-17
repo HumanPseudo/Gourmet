@@ -57,7 +57,7 @@ def create_order(request: HttpRequest, payload: OrderCreateIn) -> tuple[int, Ord
     return 201, OrderOut.model_validate(order)
 
 
-# ── Kitchen endpoints (before param routes) ─────────────────────────
+# Kitchen endpoints (before param routes)
 
 
 @router.get(
@@ -228,7 +228,7 @@ def update_item_status(
     return 200, OrderItemOut.model_validate(item)
 
 
-# ── Bill Splitting ───────────────────────────────────────────────
+# Bill Splitting
 
 
 def _split_to_out(split: Any) -> SplitOut:

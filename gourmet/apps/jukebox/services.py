@@ -298,7 +298,7 @@ class JukeboxService:
         cls.best_effort_sync_queue_to_player(tenant=tenant)
         return item
 
-    # ── Search result parsing helpers ───────────────────────────────────
+    # Search result parsing helpers
 
     @staticmethod
     def _walk_values(data: Any) -> list[Any]:

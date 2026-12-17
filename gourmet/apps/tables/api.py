@@ -17,7 +17,7 @@ from .services import TableService
 router = Router(auth=None)
 
 
-# ── Table endpoints ────────────────────────────────────────────────────
+# Table endpoints
 
 
 @router.get("", response=list[TableOut], summary="List all tables")

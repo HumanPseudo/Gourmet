@@ -345,7 +345,7 @@ class BillSplitTests(TestCase):
         response = self.client.delete(path, HTTP_AUTHORIZATION=auth)
         return {"status": response.status_code, "data": response.json()}
 
-    # ── Service-level tests ──────────────────────────────────────
+    # Service-level tests
 
     def test_split_by_items_service(self) -> None:
         order, item1, item2 = self._create_order_with_items()
@@ -537,7 +537,7 @@ class BillSplitTests(TestCase):
             OrderService.delete_split(splits[0].pk)
         assert "paid" in str(ctx.exception)
 
-    # ── API-level tests ──────────────────────────────────────────
+    # API-level tests
 
     def test_api_list_splits_empty(self) -> None:
         order, _, _ = self._create_order_with_items()
@@ -906,7 +906,7 @@ class QROrderingTests(TestCase):
             is_available=True,
         )
 
-    # ── Menú público ────────────────────────────────────────────────
+    # Menú público
 
     def test_menu_requires_known_table(self) -> None:
         assert (
@@ -931,7 +931,7 @@ class QROrderingTests(TestCase):
             == 404
         )
 
-    # ── Carrito ─────────────────────────────────────────────────────
+    # Carrito
 
     def test_add_to_cart_stores_session(self) -> None:
         response = self.client.post(
@@ -1011,7 +1011,7 @@ class QROrderingTests(TestCase):
         )
         assert response.status_code == 400
 
-    # ── Checkout ────────────────────────────────────────────────────
+    # Checkout
 
     def test_checkout_creates_qr_order_with_items(self) -> None:
         self.client.post(
@@ -1063,7 +1063,7 @@ class QROrderingTests(TestCase):
         response = self.client.get(reverse("checkout_qr", kwargs={"table_code": "Q1"}))
         assert response.status_code == 405
 
-    # ── QRs para el personal ────────────────────────────────────────
+    # QRs para el personal
 
     def test_generate_qr_returns_png(self) -> None:
         self.client.force_login(self.admin)

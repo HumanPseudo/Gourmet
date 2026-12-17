@@ -1,4 +1,3 @@
-/* POS build 2026-11-14 · modales imperativos (cierran siempre) */
 console.info("[pos] build 2026-11-14-modal-fix");
 
 const FLOOR_TABLE_BOX = 56;
@@ -18,7 +17,7 @@ const EMPTY_BILL = {
   remaining: "0",
 };
 
-/* ── Controlador global de modales (independiente de Alpine) ── */
+/* Controlador global de modales (independiente de Alpine) */
 function posOpenModal(id) {
   const m = document.getElementById(id);
   if (!m) return;

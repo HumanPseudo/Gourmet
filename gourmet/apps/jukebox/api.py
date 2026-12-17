@@ -18,7 +18,7 @@ from .services import JukeboxService
 router = Router(tags=["Jukebox"], auth=TokenAuth())
 
 
-# ── Pear Proxy Endpoints ───────────────────────────────────────────────
+# Pear Proxy Endpoints
 
 
 @router.post(
@@ -64,7 +64,7 @@ def search(
     return JukeboxService.filter_search_results(data)
 
 
-# ── Custom Queue Endpoints ─────────────────────────────────────────────
+# Custom Queue Endpoints
 
 
 @router.get("/queue", response=list[QueueItemOut], summary="List custom queue")

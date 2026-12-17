@@ -74,7 +74,7 @@ class OrderService:
         OrderItem.Status.SERVED: 3,
     }
 
-    # ── Consultas base ─────────────────────────────────────────
+    # Consultas base
     @staticmethod
     def _order_queryset(tenant=None) -> QuerySet[Order]:
         qs = Order.objects.prefetch_related(
@@ -102,7 +102,7 @@ class OrderService:
             OrderService._order_queryset(tenant=tenant), pk=order_id
         )
 
-    # ── Creación ───────────────────────────────────────────────
+    # Creación
     @staticmethod
     @transaction.atomic
     def create(
@@ -195,7 +195,7 @@ class OrderService:
             )
         return OrderService.checkout(order.pk)
 
-    # ── Items ──────────────────────────────────────────────────
+    # Items
     @staticmethod
     @transaction.atomic
     def add_item(
@@ -381,7 +381,7 @@ class OrderService:
         item.save(update_fields=["priority"])
         return item
 
-    # ── Totales y pagos ────────────────────────────────────────
+    # Totales y pagos
     @staticmethod
     @transaction.atomic
     def checkout(order_id: UUID, tenant=None) -> Order:
@@ -433,7 +433,7 @@ class OrderService:
             tip=tip or Decimal("0.00"),
         )
 
-    # ── Estado de la orden / mesa ──────────────────────────────
+    # Estado de la orden / mesa
     @staticmethod
     def order_progress(order: Order) -> int:
         ranks = [
@@ -490,7 +490,7 @@ class OrderService:
             "remaining": max(total - paid, Decimal("0.00")),
         }
 
-    # ── Cocina / entrega ───────────────────────────────────────
+    # Cocina / entrega
     @staticmethod
     def list_kitchen(tenant=None) -> QuerySet[OrderItem]:
         """KDS: solo items prep en pending/preparing/ready."""
@@ -542,7 +542,7 @@ class OrderService:
             .order_by("order__table__code", "created_at")
         )
 
-    # ── Cierre / liberación de mesa ────────────────────────────
+    # Cierre / liberación de mesa
     @staticmethod
     def _release_table_if_free(table_id: UUID | None) -> None:
         if not table_id:
@@ -690,7 +690,7 @@ class OrderService:
             order=order, xml=xml, cufe=cufe, status=Invoice.Status.PENDING
         )
 
-    # ── Inventario ─────────────────────────────────────────────
+    # Inventario
     @staticmethod
     def _deduct_inventory(product: Product, quantity: int) -> None:
         recipes = ProductRecipe.objects.filter(product=product).select_related("item")
@@ -731,7 +731,7 @@ class OrderService:
                 reference="order:reverse",
             )
 
-    # ── División de cuentas ────────────────────────────────────
+    # División de cuentas
     @staticmethod
     @transaction.atomic
     def split_by_items(order_id: UUID, splits_data: list[dict]) -> list[BillSplit]:

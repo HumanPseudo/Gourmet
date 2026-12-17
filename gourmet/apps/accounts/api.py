@@ -46,7 +46,7 @@ platform_api = Router(auth=PlatformSuperAdminAuth())
 register_exception_handlers(api)
 
 
-# ── Public endpoints ───────────────────────────────────────────────────
+# Public endpoints
 
 
 @api.post(
@@ -113,7 +113,7 @@ def me(
     return 200, request.auth
 
 
-# ── Admin endpoints ────────────────────────────────────────────────────
+# Admin endpoints
 
 
 @admin_api.get("/roles", response=list[RoleOut], summary="List all roles")
@@ -183,7 +183,7 @@ def get_user(request: HttpRequest, user_id: UUID) -> User:
     return UserService.get(user_id, tenant=tenant)
 
 
-# ── Platform superadmin endpoints ──────────────────────────────────────
+# Platform superadmin endpoints
 
 
 @platform_api.get("/tenants", response=list[TenantOut], summary="List tenants")

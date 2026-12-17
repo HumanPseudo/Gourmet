@@ -123,7 +123,7 @@ class Config(GoodConf):
         ),
     )
 
-    # === Menu Images Storage (Supabase S3-compatible) ===
+    # Menu Images Storage (Supabase S3-compatible)
     MENU_IMAGE_BASE_URL: str = Field(
         default="/media/menu/",
         description=(
@@ -162,7 +162,7 @@ class Config(GoodConf):
         ),
     )
 
-    # === POS Settings ===
+    # POS Settings
     AUTO_CLOSE_MINUTES: int = Field(
         default=30,
         description=(
