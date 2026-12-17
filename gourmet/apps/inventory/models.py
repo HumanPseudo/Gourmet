@@ -77,6 +77,7 @@ class InventoryMovement(models.Model):
     class Type(models.TextChoices):
         IN = "in", "In"
         OUT = "out", "Out"
+        WASTE = "waste", "Merma"
 
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False

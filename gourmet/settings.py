@@ -236,7 +236,8 @@ if _has_supabase_storage and config.SUPABASE_STORAGE_ENDPOINT:
 SECURE_CSP: dict[str, list[str]] = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, CSP.NONCE],
-    "style-src": [CSP.SELF, "'unsafe-inline'"],
+    "style-src": [CSP.SELF, "'unsafe-inline'", "https://fonts.googleapis.com"],
+    "font-src": [CSP.SELF, "https://fonts.gstatic.com"],
     "img-src": _img_src,
 }
 

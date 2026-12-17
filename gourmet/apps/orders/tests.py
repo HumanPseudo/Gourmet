@@ -1377,3 +1377,78 @@ class MVPPilotTests(TestCase):
         assert summary["order_count"] == 1
         assert summary["balanced"] is True
         assert _close_summary(today, b)["unpaid"][0]["order"].pk == order_b.pk
+
+
+class QuickWinReportTests(TestCase):
+    """Marca del tenant en el comprobante, reportes del dashboard y merma."""
+
+    def setUp(self) -> None:
+        from gourmet.apps.inventory.models import InventoryItem, ProductRecipe
+
+        self.admin = User.objects.create_superuser(
+            email="qw@test.com", password="admin1234", name="Admin"
+        )
+        self.client.force_login(self.admin)
+        self.cat = Category.objects.create(name="Sopas")
+        self.product = Product.objects.create(
+            category=self.cat, name="Ajiaco", price=Decimal("20000.00")
+        )
+        self.papa = InventoryItem.objects.create(
+            name="Papa", unit="kg", stock=Decimal("10"), cost_price=Decimal("4000")
+        )
+        ProductRecipe.objects.create(
+            product=self.product, item=self.papa, quantity=Decimal("0.5")
+        )
+
+    def _closed_order(self, opened_by=None) -> Order:
+        order = OrderService.create(table_id=None, opened_by=opened_by)
+        OrderService.add_item(order.pk, self.product.pk, 2, "")
+        order.items.update(status=OrderItem.Status.SERVED)
+        order = OrderService.checkout(order.pk)
+        OrderService.pay(order.pk, "cash", order.total, "")
+        return OrderService.close(order.pk)
+
+    def test_pos_order_records_who_opened_it(self) -> None:
+        response = self.client.post(
+            reverse("pos_create_order"),
+            data=json.dumps({"items": []}),
+            content_type="application/json",
+        )
+        assert response.status_code == 200
+        assert Order.objects.get().opened_by == self.admin
+
+    def test_dashboard_reports(self) -> None:
+        self._closed_order(opened_by=self.admin)
+        ctx = self.client.get(reverse("dashboard")).context
+        assert ctx["by_category"] == [("Sopas", Decimal("40000.00"))]
+        assert ctx["by_waiter"][0][0] == "qw@test.com"
+        assert sum(count for _, count, _ in ctx["by_hour"]) == 1
+        margin = ctx["margins"][0]
+        assert margin["cost"] == Decimal("4000.00")  # 2 x 0.5 kg x 4000
+        assert margin["margin_pct"] == Decimal("90.0")
+
+    def test_receipt_uses_tenant_branding(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        tenant = Tenant.objects.create(
+            name="Casa", slug="casa", business_name="Casa Ajiaco", business_nit="900-1"
+        )
+        order = self._closed_order()
+        Order.objects.filter(pk=order.pk).update(tenant=tenant)
+        response = self.client.get(reverse("print_receipt", args=[order.pk]))
+        self.assertContains(response, "Casa Ajiaco")
+        self.assertContains(response, "900-1")
+
+    def test_cancelling_ready_item_records_waste(self) -> None:
+        from gourmet.apps.inventory.models import InventoryMovement
+
+        order = OrderService.create(table_id=None)
+        item = OrderService.add_item(order.pk, self.product.pk, 1, "")
+        OrderItem.objects.filter(pk=item.pk).update(status=OrderItem.Status.READY)
+        OrderService.set_item_status(
+            order.pk, item.pk, "cancelled", "admin", reason="se cayó"
+        )
+        waste = InventoryMovement.objects.get(type=InventoryMovement.Type.WASTE)
+        assert waste.item == self.papa
+        assert waste.quantity == Decimal("0.5")
+        assert "se cayó" in waste.reference
