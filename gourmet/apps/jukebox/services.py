@@ -74,9 +74,7 @@ class JukeboxService:
         return token
 
     @classmethod
-    def proxy_request(
-        cls, method: str, path: str, json: Any = None
-    ) -> tuple[int, Any]:
+    def proxy_request(cls, method: str, path: str, json: Any = None) -> tuple[int, Any]:
         url = f"{settings.PEAR_API_URL.rstrip('/')}/{path.lstrip('/')}"
         headers: dict[str, str] = {}
         token = cls._token_cache.get()
@@ -185,9 +183,7 @@ class JukeboxService:
         return None
 
     @classmethod
-    def play_queue_index(
-        cls, index: int
-    ) -> tuple[int, dict[str, str] | None]:
+    def play_queue_index(cls, index: int) -> tuple[int, dict[str, str] | None]:
         status, data = cls.proxy_request("PATCH", "queue", json={"index": index})
         if status != 204:
             return status, data
@@ -210,21 +206,25 @@ class JukeboxService:
     @classmethod
     @transaction.atomic
     def promote_queue_item(cls, item_id: UUID, tenant=None) -> None:
-        qs=JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_PLAYING)
-        if tenant is not None: qs=qs.filter(tenant=tenant)
+        qs = JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_PLAYING)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
         qs.exclude(id=item_id).update(status=JukeboxQueueItem.STATUS_PLAYED)
-        qs2=JukeboxQueueItem.objects.filter(id=item_id)
-        if tenant is not None: qs2=qs2.filter(tenant=tenant)
+        qs2 = JukeboxQueueItem.objects.filter(id=item_id)
+        if tenant is not None:
+            qs2 = qs2.filter(tenant=tenant)
         qs2.update(status=JukeboxQueueItem.STATUS_PLAYING)
 
     @classmethod
     def promote_next_queue_item(cls, tenant=None) -> None:
-        qs=JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_QUEUED)
-        if tenant is not None: qs=qs.filter(tenant=tenant)
+        qs = JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_QUEUED)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
         next_item = qs.order_by("sort_order", "created_at").first()
         if next_item is None:
-            qs=JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_PLAYING)
-            if tenant is not None: qs=qs.filter(tenant=tenant)
+            qs = JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_PLAYING)
+            if tenant is not None:
+                qs = qs.filter(tenant=tenant)
             qs.update(status=JukeboxQueueItem.STATUS_PLAYED)
             return
 
@@ -247,9 +247,7 @@ class JukeboxService:
             return 503, {"detail": "Unable to reconcile queue with Pear"}
 
         playing_item = (
-            JukeboxQueueItem.objects.filter(
-                status=JukeboxQueueItem.STATUS_PLAYING
-            )
+            JukeboxQueueItem.objects.filter(status=JukeboxQueueItem.STATUS_PLAYING)
             .order_by("sort_order", "created_at")
             .first()
         )
@@ -281,15 +279,17 @@ class JukeboxService:
 
     @classmethod
     def clear_queue(cls, tenant=None) -> None:
-        qs=JukeboxQueueItem.objects.all()
-        if tenant is not None: qs=qs.filter(tenant=tenant)
+        qs = JukeboxQueueItem.objects.all()
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
         qs.delete()
 
     @classmethod
     @transaction.atomic
     def remove_queue_item(cls, item_id: UUID, tenant=None) -> JukeboxQueueItem:
-        qs=JukeboxQueueItem.objects.all()
-        if tenant is not None: qs=qs.filter(tenant=tenant)
+        qs = JukeboxQueueItem.objects.all()
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
         item = get_object_or_404(qs, id=item_id)
         was_playing = item.status == JukeboxQueueItem.STATUS_PLAYING
         item.delete()
@@ -383,9 +383,7 @@ class JukeboxService:
                     "musicResponsiveListItemFlexColumnRenderer"
                 )
                 if isinstance(column_renderer, dict):
-                    rendered = JukeboxService._render_text(
-                        column_renderer.get("text")
-                    )
+                    rendered = JukeboxService._render_text(column_renderer.get("text"))
                     if rendered:
                         return rendered
         return ""
@@ -479,21 +477,13 @@ class JukeboxService:
         )
         rendered_label = JukeboxService._render_text(subtitle_label)
         if rendered_label:
-            parts = [
-                part.strip()
-                for part in rendered_label.split("•")
-                if part.strip()
-            ]
+            parts = [part.strip() for part in rendered_label.split("•") if part.strip()]
             if len(parts) >= 2:
                 return parts[1]
 
         subtitle_text = JukeboxService._render_text(subtitle)
         if subtitle_text:
-            parts = [
-                part.strip()
-                for part in subtitle_text.split("•")
-                if part.strip()
-            ]
+            parts = [part.strip() for part in subtitle_text.split("•") if part.strip()]
             filtered_parts = []
             for part in parts:
                 if re.search(r"\bviews?\b", part, re.IGNORECASE):
@@ -516,9 +506,7 @@ class JukeboxService:
         return ""
 
     @classmethod
-    def search_item_to_out(
-        cls, item: dict[str, Any]
-    ) -> SearchResultOut | None:
+    def search_item_to_out(cls, item: dict[str, Any]) -> SearchResultOut | None:
 
         video_id = cls._extract_video_id(item)
         title = cls._extract_title(item)

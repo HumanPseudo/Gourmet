@@ -202,9 +202,7 @@ class AuditLog(models.Model):
         blank=True,
         related_name="audit_logs",
     )
-    user = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True
-    )
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     action = models.CharField(max_length=50)
     target = models.CharField(max_length=200, blank=True)
     detail = models.CharField(max_length=500, blank=True)
@@ -251,12 +249,12 @@ class TenantModule(models.Model):
         ]
         ordering = ["module"]
 
+    def __str__(self) -> str:
+        return f"{self.tenant.slug}:{self.module}:{self.enabled}"
+
     @classmethod
     def module_keys(cls) -> list[str]:
         return [key for key, _ in cls.MODULE_REGISTRY]
-
-    def __str__(self) -> str:
-        return f"{self.tenant.slug}:{self.module}:{self.enabled}"
 
 
 class AuthToken(models.Model):

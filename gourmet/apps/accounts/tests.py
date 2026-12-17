@@ -7,9 +7,7 @@ from django.test import TestCase, override_settings
 from gourmet.apps.accounts.models import AuthToken, Role, User
 
 
-@override_settings(
-    PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
-)
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class AuthEndpointTests(TestCase):
     def setUp(self) -> None:
         self.user = User.objects.create_user(
@@ -30,7 +28,9 @@ class AuthEndpointTests(TestCase):
         if token:
             headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -110,9 +110,7 @@ class AuthEndpointTests(TestCase):
         assert result["status"] == 401
 
 
-@override_settings(
-    PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
-)
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class AdminEndpointTests(TestCase):
     def setUp(self) -> None:
         self.admin = User.objects.create_superuser(
@@ -122,15 +120,15 @@ class AdminEndpointTests(TestCase):
         )
         self.token = AuthToken.create_token(self.admin)
 
-    def _post(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -142,15 +140,15 @@ class AdminEndpointTests(TestCase):
         response = self.client.get(path, **headers)  # type: ignore[arg-type]
         return {"status": response.status_code, "data": response.json()}
 
-    def _put(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _put(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -188,9 +186,7 @@ class AdminEndpointTests(TestCase):
 
     def test_update_role(self) -> None:
         role = Role.objects.create(name="Old")
-        result = self._put(
-            f"/api/admin/roles/{role.pk}", {"name": "Updated"}
-        )
+        result = self._put(f"/api/admin/roles/{role.pk}", {"name": "Updated"})
         assert result["status"] == 200
         assert result["data"]["name"] == "Updated"
 
@@ -212,9 +208,7 @@ class AdminEndpointTests(TestCase):
         assert result["data"]["email"] == "admin@test.com"
 
     def test_non_staff_cannot_access_admin(self) -> None:
-        user = User.objects.create_user(
-            email="regular@test.com", password="pass1234"
-        )
+        user = User.objects.create_user(email="regular@test.com", password="pass1234")
         user_token = AuthToken.create_token(user)
         result = self._get("/api/admin/roles", token=user_token.key)
         assert result["status"] == 403
@@ -251,9 +245,7 @@ class UserRolePropertyTests(TestCase):
         assert not user.is_waiter
 
     def test_superuser_is_admin_without_role(self) -> None:
-        user = User.objects.create_superuser(
-            email="root@test.com", password="pass1234"
-        )
+        user = User.objects.create_superuser(email="root@test.com", password="pass1234")
         assert user.is_admin
         assert not user.is_waiter
         assert not user.is_kitchen

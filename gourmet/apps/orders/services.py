@@ -92,11 +92,15 @@ class OrderService:
 
     @staticmethod
     def list_active(tenant=None) -> QuerySet[Order]:
-        return OrderService._order_queryset(tenant=tenant).filter(status=Order.Status.OPEN)
+        return OrderService._order_queryset(tenant=tenant).filter(
+            status=Order.Status.OPEN
+        )
 
     @staticmethod
     def get(order_id: UUID, tenant=None) -> Order:
-        return get_object_or_404(OrderService._order_queryset(tenant=tenant), pk=order_id)
+        return get_object_or_404(
+            OrderService._order_queryset(tenant=tenant), pk=order_id
+        )
 
     # ── Creación ───────────────────────────────────────────────
     @staticmethod
@@ -244,7 +248,9 @@ class OrderService:
         discount_percent: Decimal | None = None,
         tenant=None,
     ) -> OrderItem:
-        qs = OrderItem.objects.filter(pk=item_id, order_id=order_id, order__status=Order.Status.OPEN)
+        qs = OrderItem.objects.filter(
+            pk=item_id, order_id=order_id, order__status=Order.Status.OPEN
+        )
         if tenant is not None:
             qs = qs.filter(order__tenant=tenant)
         item = get_object_or_404(qs)
@@ -273,7 +279,12 @@ class OrderService:
         tenant=None,
     ) -> OrderItem:
         """Reemplaza cantidad y opciones de un item PENDING y repricia."""
-        qs = OrderItem.objects.filter(pk=item_id, order_id=order_id, order__status=Order.Status.OPEN, status=OrderItem.Status.PENDING)
+        qs = OrderItem.objects.filter(
+            pk=item_id,
+            order_id=order_id,
+            order__status=Order.Status.OPEN,
+            status=OrderItem.Status.PENDING,
+        )
         if tenant is not None:
             qs = qs.filter(order__tenant=tenant)
         item = get_object_or_404(qs)
@@ -321,7 +332,9 @@ class OrderService:
         tenant=None,
     ) -> OrderItem:
         """Motor de transiciones por rol con efectos de inventario."""
-        qs = OrderItem.objects.select_related("product", "order").filter(pk=item_id, order_id=order_id, order__status=Order.Status.OPEN)
+        qs = OrderItem.objects.select_related("product", "order").filter(
+            pk=item_id, order_id=order_id, order__status=Order.Status.OPEN
+        )
         if tenant is not None:
             qs = qs.filter(order__tenant=tenant)
         item = get_object_or_404(qs)
@@ -452,8 +465,7 @@ class OrderService:
         if tenant is not None:
             oqs = oqs.filter(tenant=tenant)
         orders = (
-            oqs
-            .select_related("table")
+            oqs.select_related("table")
             .prefetch_related("items", "payments")
             .order_by("created_at")
         )
@@ -582,14 +594,10 @@ class OrderService:
             status=OrderItem.Status.CANCELLED
         )
         for item in items:
-            if (
-                item.product_id
-                and item.status
-                in (
-                    OrderItem.Status.PREPARING,
-                    OrderItem.Status.READY,
-                    OrderItem.Status.SERVED,
-                )
+            if item.product_id and item.status in (
+                OrderItem.Status.PREPARING,
+                OrderItem.Status.READY,
+                OrderItem.Status.SERVED,
             ):
                 OrderService._reverse_inventory(item.product_id, item.quantity)
         items.update(status=OrderItem.Status.CANCELLED)
@@ -802,9 +810,7 @@ class OrderService:
             if i == last:
                 amount = remaining
             else:
-                amount = (order.total * pct / Decimal("100")).quantize(
-                    Decimal("0.01")
-                )
+                amount = (order.total * pct / Decimal("100")).quantize(Decimal("0.01"))
             remaining -= amount
             split = BillSplit.objects.create(
                 order=order,
@@ -848,7 +854,10 @@ class OrderService:
     @staticmethod
     @transaction.atomic
     def mark_split_paid(
-        split_id: UUID, method: str, reference: str = "", tip: Decimal | None = None,
+        split_id: UUID,
+        method: str,
+        reference: str = "",
+        tip: Decimal | None = None,
         order_id: UUID | None = None,
     ) -> BillSplit:
         """Mark a split as paid and create a Payment on the order.

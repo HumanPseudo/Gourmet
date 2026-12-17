@@ -90,9 +90,7 @@ class InventoryMovement(models.Model):
     quantity: models.DecimalField[Decimal, Decimal] = models.DecimalField(
         max_digits=10, decimal_places=3
     )
-    reference: models.CharField[str, str] = models.CharField(
-        max_length=100, blank=True
-    )
+    reference: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
     class Meta:

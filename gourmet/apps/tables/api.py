@@ -8,6 +8,7 @@ from ninja import Router
 from ninja.pagination import paginate
 
 from gourmet.apps.accounts.auth import AdminTokenAuth
+from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.schemas import MessageOut
 
 from .schemas import TableIn, TableOut
@@ -22,9 +23,7 @@ router = Router(auth=None)
 @router.get("", response=list[TableOut], summary="List all tables")
 @paginate
 def list_tables(request: HttpRequest) -> Any:
-    tenant = getattr(getattr(request, "auth", None), "tenant", None) or getattr(request, "tenant", None)
-    if getattr(request, "auth", None) and getattr(request.auth, "is_superuser", False):
-        tenant = None
+    tenant = current_tenant(request)
     return TableService.list(tenant=tenant)
 
 
@@ -37,7 +36,7 @@ def list_tables(request: HttpRequest) -> Any:
 def create_table(
     request: HttpRequest, payload: TableIn
 ) -> tuple[int, TableOut] | tuple[int, dict[str, str]]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     try:
         table = TableService.create(payload, tenant=tenant)
     except ValueError as e:
@@ -47,7 +46,7 @@ def create_table(
 
 @router.get("/{table_id}", response=TableOut, summary="Get table by ID")
 def get_table(request: HttpRequest, table_id: UUID) -> TableOut:
-    tenant = None if getattr(request.auth, "is_superuser", False) else getattr(request.auth, "tenant", None)
+    tenant = current_tenant(request)
     return TableOut.model_validate(TableService.get(table_id, tenant=tenant))
 
 
@@ -60,7 +59,7 @@ def get_table(request: HttpRequest, table_id: UUID) -> TableOut:
 def update_table(
     request: HttpRequest, table_id: UUID, payload: TableIn
 ) -> tuple[int, TableOut | dict[str, str]]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     table = TableService.get(table_id, tenant=tenant)
     try:
         updated = TableService.update(table, payload)
@@ -76,7 +75,7 @@ def update_table(
     summary="Delete a table",
 )
 def delete_table(request: HttpRequest, table_id: UUID) -> dict[str, str]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     table = TableService.get(table_id, tenant=tenant)
     TableService.delete(table)
     return {"detail": "Table deleted"}

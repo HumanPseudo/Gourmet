@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Router
 
 from gourmet.apps.accounts.auth import TokenAuth
+from gourmet.apps.accounts.tenancy import current_tenant as _tenant
 from gourmet.apps.schemas import MessageOut
 
 from .models import JukeboxQueueItem
@@ -15,12 +16,6 @@ from .schemas import QueueItemIn, QueueItemOut, SearchIn, SearchResultOut
 from .services import JukeboxService
 
 router = Router(tags=["Jukebox"], auth=TokenAuth())
-
-def _tenant(request):
-    u=getattr(request,"auth",None)
-    if u and getattr(u,"is_superuser",False): return None
-    return getattr(u,"tenant",None) or getattr(request,"tenant",None)
-
 
 
 # ── Pear Proxy Endpoints ───────────────────────────────────────────────
@@ -72,9 +67,7 @@ def search(
 # ── Custom Queue Endpoints ─────────────────────────────────────────────
 
 
-@router.get(
-    "/queue", response=list[QueueItemOut], summary="List custom queue"
-)
+@router.get("/queue", response=list[QueueItemOut], summary="List custom queue")
 def list_custom_queue(request: HttpRequest) -> Any:
     return JukeboxService.ordered_queue_items(tenant=_tenant(request))
 
@@ -108,7 +101,9 @@ def add_to_custom_queue_and_play(
     if index is None:
         return 503, {"detail": "Item not found in synced queue"}
 
-    status, data = JukeboxService.sync_and_play_queue_index(index, tenant=_tenant(request))
+    status, data = JukeboxService.sync_and_play_queue_index(
+        index, tenant=_tenant(request)
+    )
     if status != 204:
         return status, data  # type: ignore[return-value]
     return 201, QueueItemOut.model_validate(item)
@@ -171,9 +166,10 @@ def remove_from_custom_queue(
 def push_to_pear(
     request: HttpRequest, item_id: UUID
 ) -> tuple[int, dict[str, str] | None]:
-    qs=JukeboxQueueItem.objects.all()
-    tenant=_tenant(request)
-    if tenant: qs=qs.filter(tenant=tenant)
+    qs = JukeboxQueueItem.objects.all()
+    tenant = _tenant(request)
+    if tenant:
+        qs = qs.filter(tenant=tenant)
     item = get_object_or_404(qs, id=item_id)
     JukeboxService.promote_queue_item(item.id, tenant=_tenant(request))
     status, data = JukeboxService.sync_queue_to_player(tenant=_tenant(request))

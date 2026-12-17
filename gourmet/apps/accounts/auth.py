@@ -22,7 +22,7 @@ class TokenAuth(HttpBearer):
             return None
         if not user.is_active:
             return None
-        request.tenant = getattr(user, "tenant", None)
+        setattr(request, "tenant", getattr(user, "tenant", None))  # noqa: B010
         return user
 
 
@@ -63,14 +63,12 @@ def role_required(*roles: str, module: str | None = None):
             user = request.user
             if user.is_superuser:
                 return view(request, *args, **kwargs)
-            tenant = getattr(request, "tenant", None) or getattr(user, "tenant", None)
+            tenant = getattr(user, "tenant", None) or getattr(request, "tenant", None)
             if tenant is not None and not tenant.is_active:
                 return render(request, "errors/403.html", status=403)
             if module and not tenant_has_module(tenant, module):
                 return render(request, "errors/403.html", status=403)
-            if user.is_staff and (
-                not roles or (user.role and user.role.name in roles)
-            ):
+            if user.is_staff and (not roles or (user.role and user.role.name in roles)):
                 return view(request, *args, **kwargs)
             return render(request, "errors/403.html", status=403)
 

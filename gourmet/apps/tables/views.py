@@ -9,14 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.auth import role_required
-
-
-def _tenant(request):
-    u=getattr(request,"user",None)
-    if u and u.is_authenticated and u.is_superuser:
-        return None
-    return getattr(request,"tenant",None) or getattr(u,"tenant",None)
-
+from gourmet.apps.accounts.tenancy import current_tenant as _tenant
 
 from .models import Table, TableLayout
 from .services import TableLayoutService
@@ -59,8 +52,9 @@ def table_layout_edit(request, layout_id):
 
     items = list(layout.items.select_related("table").all())
     placed_table_ids = {item.table_id for item in items}
-    tq=Table.objects.filter(is_active=True).exclude(pk__in=placed_table_ids)
-    if _tenant(request): tq=tq.filter(tenant=_tenant(request))
+    tq = Table.objects.filter(is_active=True).exclude(pk__in=placed_table_ids)
+    if _tenant(request):
+        tq = tq.filter(tenant=_tenant(request))
     available_tables = tq.order_by("code")
     return render(
         request,
@@ -119,7 +113,12 @@ def table_layout_save_positions(request, layout_id):
 @role_required("admin")
 @require_POST
 def table_layout_delete(request, layout_id):
-    layout = get_object_or_404(TableLayout.objects.filter(**({"tenant":_tenant(request)} if _tenant(request) else {})), pk=layout_id)
+    layout = get_object_or_404(
+        TableLayout.objects.filter(
+            **({"tenant": _tenant(request)} if _tenant(request) else {})
+        ),
+        pk=layout_id,
+    )
     layout.delete()
     messages.success(request, "Plano eliminado")
     return redirect("floor_layout_list")

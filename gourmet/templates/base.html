@@ -24,13 +24,19 @@
         <nav class="g-nav" aria-label="Principal">
           {% if user.is_authenticated %}
             {% if user.is_staff %}
-              <a class="g-nav-link" href="{% url 'pos' %}">POS</a>
+              {% if user.is_admin or user.is_waiter %}
+                <a class="g-nav-link" href="{% url 'pos' %}">POS</a>
+              {% endif %}
               <a class="g-nav-link" href="{% url 'kitchen' %}">Cocina</a>
-              <a class="g-nav-link" href="{% url 'pos_to_serve' %}">Para entregar</a>
+              {% if user.is_admin or user.is_waiter %}
+                <a class="g-nav-link" href="{% url 'pos_to_serve' %}">Para entregar</a>
+              {% endif %}
               <a class="g-nav-link" href="{% url 'order_list' %}">Órdenes</a>
-              <a class="g-nav-link" href="{% url 'floor_view' %}">Piso</a>
-              <a class="g-nav-link" href="{% url 'reservation_calendar' %}">Reservas</a>
-              <a class="g-nav-link" href="{% url 'print_qr_tables' %}">QR</a>
+              {% if user.is_admin or user.is_waiter %}
+                <a class="g-nav-link" href="{% url 'floor_view' %}">Piso</a>
+                <a class="g-nav-link" href="{% url 'reservation_calendar' %}">Reservas</a>
+                <a class="g-nav-link" href="{% url 'print_qr_tables' %}">QR</a>
+              {% endif %}
               {% if user.is_superuser or user.role.name == 'admin' %}
                 <a class="g-nav-link" href="{% url 'dashboard' %}">Dashboard</a>
                 <a class="g-nav-link" href="{% url 'inventory_list' %}">Inventario</a>

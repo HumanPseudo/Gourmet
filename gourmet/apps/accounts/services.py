@@ -15,7 +15,9 @@ from .tenancy import ensure_tenant_modules
 
 class UserService:
     @staticmethod
-    def register(data: RegisterIn, tenant: Tenant | None = None) -> tuple[User, AuthToken]:
+    def register(
+        data: RegisterIn, tenant: Tenant | None = None
+    ) -> tuple[User, AuthToken]:
         form_data: dict[str, Any] = {
             "email": data.email,
             "name": data.name,
@@ -31,8 +33,7 @@ class UserService:
         form = CustomUserCreationForm(form_data)
         if not form.is_valid():
             errors = "; ".join(
-                f"{k}: {', '.join(str(e) for e in v)}"
-                for k, v in form.errors.items()
+                f"{k}: {', '.join(str(e) for e in v)}" for k, v in form.errors.items()
             )
             raise ValueError(errors)
         user = form.save(commit=False)
