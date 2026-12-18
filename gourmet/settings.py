@@ -92,6 +92,7 @@ TEMPLATES: list[dict[str, Any]] = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.csp",
+                "gourmet.apps.accounts.context_processors.branding",
             ],
             "debug": config.TEMPLATE_DEBUG,
         },
@@ -133,7 +134,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+TIME_ZONE = config.TIME_ZONE
 USE_I18N = True
 USE_TZ = True
 
@@ -235,8 +236,9 @@ if _has_supabase_storage and config.SUPABASE_STORAGE_ENDPOINT:
 
 SECURE_CSP: dict[str, list[str]] = {
     "default-src": [CSP.SELF],
-    "script-src": [CSP.SELF],
-    "style-src": [CSP.SELF, "'unsafe-inline'"],
+    "script-src": [CSP.SELF, CSP.NONCE],
+    "style-src": [CSP.SELF, "'unsafe-inline'", "https://fonts.googleapis.com"],
+    "font-src": [CSP.SELF, "https://fonts.gstatic.com"],
     "img-src": _img_src,
 }
 
@@ -286,6 +288,7 @@ NINJA_DEFAULT_THROTTLE_RATES: dict[str, str] = {
 
 # Session
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
+SESSION_COOKIE_AGE = 12 * 60 * 60  # one service shift on shared POS terminals
 
 
 def log_format() -> str:
@@ -403,8 +406,10 @@ AUTO_CLOSE_MINUTES = config.AUTO_CLOSE_MINUTES
 
 PEAR_API_URL = config.PEAR_API_URL
 BUSINESS_NAME = config.BUSINESS_NAME
+TRUSTED_PROXY_HOPS = config.TRUSTED_PROXY_HOPS
 BUSINESS_NIT = config.BUSINESS_NIT
 TAX_RESPONSIBLE = config.TAX_RESPONSIBLE
+API_TOKEN_TTL_HOURS = config.API_TOKEN_TTL_HOURS
 
 # Warnings to silence in development
 SILENCED_SYSTEM_CHECKS: list[str] = []

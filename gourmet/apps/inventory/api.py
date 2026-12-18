@@ -6,6 +6,7 @@ from ninja import Router
 from ninja.pagination import paginate
 
 from gourmet.apps.accounts.auth import AdminTokenAuth
+from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.schemas import MessageOut
 
 from .schemas import (
@@ -27,7 +28,7 @@ router = Router(tags=["Inventory"], auth=AdminTokenAuth())
 )
 @paginate
 def list_items(request: HttpRequest) -> Any:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     return InventoryService.list_items(tenant=tenant)
 
 
@@ -38,7 +39,8 @@ def list_items(request: HttpRequest) -> Any:
 )
 def low_stock_items(request: HttpRequest) -> Any:
     return [
-        InventoryItemOut.model_validate(i) for i in InventoryService.low_stock_items(tenant=None if request.auth.is_superuser else request.auth.tenant)
+        InventoryItemOut.model_validate(i)
+        for i in InventoryService.low_stock_items(tenant=current_tenant(request))
     ]
 
 
@@ -47,9 +49,7 @@ def low_stock_items(request: HttpRequest) -> Any:
     response={201: InventoryItemOut, 400: MessageOut},
     summary="Create inventory item",
 )
-def create_item(
-    request: HttpRequest, payload: InventoryItemIn
-) -> tuple[int, Any]:
+def create_item(request: HttpRequest, payload: InventoryItemIn) -> tuple[int, Any]:
     try:
         item = InventoryService.create_item(
             name=payload.name,
@@ -57,7 +57,7 @@ def create_item(
             stock=payload.stock,
             min_stock=payload.min_stock,
             cost_price=payload.cost_price,
-            tenant=None if request.auth.is_superuser else request.auth.tenant,
+            tenant=current_tenant(request),
         )
     except Exception as e:
         return 400, {"detail": str(e)}
@@ -70,7 +70,9 @@ def create_item(
     summary="Get inventory item",
 )
 def get_item(request: HttpRequest, item_id: UUID) -> InventoryItemOut:
-    return InventoryItemOut.model_validate(InventoryService.get_item(item_id, tenant=None if request.auth.is_superuser else request.auth.tenant))
+    return InventoryItemOut.model_validate(
+        InventoryService.get_item(item_id, tenant=current_tenant(request))
+    )
 
 
 @router.put(
@@ -88,7 +90,7 @@ def update_item(
         stock=payload.stock,
         min_stock=payload.min_stock,
         cost_price=payload.cost_price,
-        tenant=None if request.auth.is_superuser else request.auth.tenant,
+        tenant=current_tenant(request),
     )
     return InventoryItemOut.model_validate(item)
 
@@ -99,11 +101,11 @@ def update_item(
     summary="Delete inventory item",
 )
 def delete_item(request: HttpRequest, item_id: UUID) -> tuple[int, MessageOut]:
-    InventoryService.delete_item(item_id, tenant=None if request.auth.is_superuser else request.auth.tenant)
+    InventoryService.delete_item(item_id, tenant=current_tenant(request))
     return 200, MessageOut(detail="Item deleted")
 
 
-# ── Recipes ───────────────────────────────────────────────────────
+# Recipes
 
 
 @router.get(
@@ -113,7 +115,7 @@ def delete_item(request: HttpRequest, item_id: UUID) -> tuple[int, MessageOut]:
 )
 @paginate
 def list_recipes(request: HttpRequest) -> Any:
-    return InventoryService.list_recipes(tenant=None if request.auth.is_superuser else request.auth.tenant)
+    return InventoryService.list_recipes(tenant=current_tenant(request))
 
 
 @router.post(
@@ -121,13 +123,13 @@ def list_recipes(request: HttpRequest) -> Any:
     response={201: ProductRecipeOut, 400: MessageOut},
     summary="Create product recipe",
 )
-def create_recipe(
-    request: HttpRequest, payload: ProductRecipeIn
-) -> tuple[int, Any]:
+def create_recipe(request: HttpRequest, payload: ProductRecipeIn) -> tuple[int, Any]:
     try:
         recipe = InventoryService.create_recipe(
-            payload.product_id, payload.item_id, payload.quantity,
-            tenant=None if request.auth.is_superuser else request.auth.tenant,
+            payload.product_id,
+            payload.item_id,
+            payload.quantity,
+            tenant=current_tenant(request),
         )
     except Exception as e:
         return 400, {"detail": str(e)}
@@ -140,11 +142,11 @@ def create_recipe(
     summary="Delete product recipe",
 )
 def delete_recipe(request: HttpRequest, recipe_id: UUID) -> tuple[int, MessageOut]:
-    InventoryService.delete_recipe(recipe_id, tenant=None if request.auth.is_superuser else request.auth.tenant)
+    InventoryService.delete_recipe(recipe_id, tenant=current_tenant(request))
     return 200, MessageOut(detail="Recipe deleted")
 
 
-# ── Movements ─────────────────────────────────────────────────────
+# Movements
 
 
 @router.get(
@@ -153,7 +155,8 @@ def delete_recipe(request: HttpRequest, recipe_id: UUID) -> tuple[int, MessageOu
     summary="List inventory movements",
 )
 @paginate
-def list_movements(
-    request: HttpRequest, item_id: UUID | None = None
-) -> Any:
-    return InventoryService.list_movements(item_id=item_id, tenant=None if request.auth.is_superuser else request.auth.tenant)
+def list_movements(request: HttpRequest, item_id: UUID | None = None) -> Any:
+    return InventoryService.list_movements(
+        item_id=item_id,
+        tenant=current_tenant(request),
+    )

@@ -4,20 +4,17 @@ import calendar
 from datetime import date, datetime, timedelta
 
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.auth import role_required
-
-
-def _tenant(request):
-    u=getattr(request,"user",None)
-    if u and u.is_authenticated and u.is_superuser:
-        return None
-    return getattr(request,"tenant",None) or getattr(u,"tenant",None)
-
+from gourmet.apps.accounts.models import Tenant
+from gourmet.apps.accounts.net import client_ip
+from gourmet.apps.accounts.tenancy import current_tenant as _tenant
+from gourmet.apps.accounts.tenancy import tenant_module_map
 from gourmet.apps.tables.models import Table
 
 from .models import Reservation
@@ -60,15 +57,16 @@ def reservation_calendar(request):
         first_day = date(year, month, 1)
     last_day_num = calendar.monthrange(year, month)[1]
     last_day = date(year, month, last_day_num)
-    counts = ReservationService.counts_by_day(first_day, last_day, tenant=_tenant(request))
+    counts = ReservationService.counts_by_day(
+        first_day, last_day, tenant=_tenant(request)
+    )
 
     def _cell(day: date) -> tuple[date, int | None]:
         return (day, counts.get(day, 0)) if day.month == month else (day, None)
 
     cal = calendar.Calendar(firstweekday=0)
     weeks = [
-        [_cell(day) for day in week]
-        for week in cal.monthdatescalendar(year, month)
+        [_cell(day) for day in week] for week in cal.monthdatescalendar(year, month)
     ]
 
     prev_month = (first_day.replace(day=1) - timedelta(days=1)).replace(day=1)
@@ -110,14 +108,13 @@ def reservation_list(request):
                     notes=request.POST.get("notes", "").strip(),
                     tenant=_tenant(request),
                 )
-                messages.success(
-                    request, f"Reserva creada para {r.customer_name}"
-                )
+                messages.success(request, f"Reserva creada para {r.customer_name}")
                 selected_date = timezone.localtime(reserved_for).date()
         elif action == "edit":
-            tenant=_tenant(request)
-            rq=Reservation.objects.filter(pk=request.POST.get("reservation_id"))
-            if tenant: rq=rq.filter(tenant=tenant)
+            tenant = _tenant(request)
+            rq = Reservation.objects.filter(pk=request.POST.get("reservation_id"))
+            if tenant:
+                rq = rq.filter(tenant=tenant)
             reservation = get_object_or_404(rq)
             if not reserved_for:
                 messages.error(request, "Fecha y hora inválidas")
@@ -135,15 +132,24 @@ def reservation_list(request):
                 selected_date = timezone.localtime(reserved_for).date()
         return _redirect_to_date(selected_date)
 
-    reservations = ReservationService.list_for_date(selected_date, tenant=_tenant(request))
-    tq=Table.objects.filter(is_active=True)
-    tenant=_tenant(request)
-    if tenant: tq=tq.filter(tenant=tenant)
+    reservations = ReservationService.list_for_date(
+        selected_date, tenant=_tenant(request)
+    )
+    tq = Table.objects.filter(is_active=True)
+    tenant = _tenant(request)
+    if tenant:
+        tq = tq.filter(tenant=tenant)
     tables = tq.order_by("code")
+    public_url = request.build_absolute_uri(
+        reverse("public_reservation_tenant", args=[tenant.slug])
+        if tenant
+        else reverse("public_reservation")
+    )
     return render(
         request,
         "pos/reservations/reservation_list.html",
         {
+            "public_url": public_url,
             "reservations": reservations,
             "tables": tables,
             "selected_date": selected_date,
@@ -161,3 +167,86 @@ def reservation_cancel(request, reservation_id):
     messages.success(request, "Reserva cancelada")
     selected_date = timezone.localtime(reservation.reserved_for).date()
     return _redirect_to_date(selected_date)
+
+
+PUBLIC_MAX_PER_HOUR = 5
+PUBLIC_MAX_DAYS_AHEAD = 60
+PUBLIC_MAX_PARTY = 20
+
+
+def _public_tenant(slug: str | None) -> Tenant | None:
+    if slug is None:
+        return None
+    tenant = Tenant.objects.filter(slug=slug, is_active=True).first()
+    if tenant is None or not tenant_module_map(tenant).get("reservations", True):
+        raise Http404
+    return tenant
+
+
+def _public_errors(request, reserved_for: datetime | None) -> list[str]:
+    errors = []
+    if not request.POST.get("customer_name", "").strip():
+        errors.append("Escribe tu nombre.")
+    if len(request.POST.get("customer_phone", "").strip()) < 7:
+        errors.append("Escribe un teléfono de contacto válido.")
+    try:
+        party = int(request.POST.get("party_size", "0"))
+    except ValueError:
+        party = 0
+    if not 1 <= party <= PUBLIC_MAX_PARTY:
+        errors.append(f"El número de personas debe estar entre 1 y {PUBLIC_MAX_PARTY}.")
+    now = timezone.now()
+    if reserved_for is None:
+        errors.append("Elige una fecha y hora válidas.")
+    elif not now < reserved_for <= now + timedelta(days=PUBLIC_MAX_DAYS_AHEAD):
+        errors.append(
+            "La reserva debe ser en el futuro y dentro de "
+            f"{PUBLIC_MAX_DAYS_AHEAD} días."
+        )
+    return errors
+
+
+def public_reservation(request, slug: str | None = None):
+    """Anonymous booking form shared as a link (social media, WhatsApp, Maps)."""
+    tenant = _public_tenant(slug)
+    if tenant is not None:
+        request.tenant = tenant  # branding on the public page
+    errors: list[str] = []
+    if request.method == "POST":
+        ip = client_ip(request) or None
+        # Counted in the database so the limit holds across workers and restarts.
+        recent = Reservation.objects.filter(
+            source=Reservation.Source.ONLINE,
+            client_ip=ip,
+            created_at__gte=timezone.now() - timedelta(hours=1),
+        ).count()
+        reserved_for = _parse_reserved_for(request)
+        errors = _public_errors(request, reserved_for)
+        if recent >= PUBLIC_MAX_PER_HOUR:
+            errors = ["Demasiadas reservas desde esta conexión. Llámanos por favor."]
+        if not errors and reserved_for is not None:
+            reservation = ReservationService.create(
+                customer_name=request.POST["customer_name"].strip()[:150],
+                customer_phone=request.POST["customer_phone"].strip()[:30],
+                party_size=int(request.POST["party_size"]),
+                reserved_for=reserved_for,
+                table_id=None,
+                notes=request.POST.get("notes", "").strip()[:300],
+                tenant=tenant,
+                source=Reservation.Source.ONLINE,
+                client_ip=ip,
+            )
+            return render(
+                request,
+                "pos/reservations/public_done.html",
+                {"reservation": reservation},
+            )
+    return render(
+        request,
+        "pos/reservations/public_form.html",
+        {
+            "errors": errors,
+            "form": request.POST,
+            "min_date": timezone.localdate().isoformat(),
+        },
+    )

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block head_title %}Reservar | {{ brand.name }}{% endblock %}
+{% block content %}
+<div style="max-width:520px;margin:0 auto;">
+  <p class="g-eyebrow">Reservas</p>
+  <h1 style="margin-bottom:20px;">Reserva tu mesa en {{ brand.name }}</h1>
+  {% for error in errors %}
+    <div class="g-alert g-alert-error" role="alert">{{ error }}</div>
+  {% endfor %}
+  <style>.g-public-form .g-input { box-sizing: border-box; width: 100%; min-width: 0; } .g-public-form label { min-width: 0; }</style>
+  <form method="post" class="g-panel g-panel-pad g-public-form" style="display:grid;gap:14px;">
+    {% csrf_token %}
+    <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input type="text" name="customer_name" value="{{ form.customer_name }}" maxlength="150" required class="g-input" autocomplete="name"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Teléfono</span><input type="tel" name="customer_phone" value="{{ form.customer_phone }}" maxlength="30" required class="g-input" autocomplete="tel"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+      <label class="g-field" style="margin:0;"><span class="g-label">Personas</span><input type="number" name="party_size" value="{{ form.party_size|default:2 }}" min="1" max="20" required class="g-input"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Fecha</span><input type="date" name="date" value="{{ form.date }}" min="{{ min_date }}" required class="g-input"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Hora</span><input type="time" name="time" value="{{ form.time|default:'19:00' }}" required class="g-input"></label>
+    </div>
+    <label class="g-field" style="margin:0;"><span class="g-label">Notas (opcional)</span><input type="text" name="notes" value="{{ form.notes }}" maxlength="300" class="g-input" placeholder="Cumpleaños, silla para bebé, alergias…"></label>
+    <p class="g-muted" style="font-size:12px;margin:0;">Usamos tu nombre y teléfono solo para gestionar esta reserva (Ley 1581 de 2012).</p>
+    <button type="submit" class="g-btn g-btn-primary">Reservar</button>
+  </form>
+</div>
+{% endblock %}

@@ -9,6 +9,8 @@ from ninja.pagination import paginate
 from ninja.throttling import AnonRateThrottle, AuthRateThrottle
 from ninja.types import DictStrAny
 
+from gourmet.apps.accounts import lockout
+from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.exceptions import register_exception_handlers
 from gourmet.apps.inventory.api import router as inventory_router
 from gourmet.apps.jukebox.api import router as jukebox_router
@@ -45,7 +47,7 @@ platform_api = Router(auth=PlatformSuperAdminAuth())
 register_exception_handlers(api)
 
 
-# ── Public endpoints ───────────────────────────────────────────────────
+# Public endpoints
 
 
 @api.post(
@@ -59,7 +61,9 @@ def register(
     request: HttpRequest, payload: RegisterIn
 ) -> tuple[int, AuthTokenOut | dict[str, str]]:
     try:
-        user, token = UserService.register(payload, tenant=getattr(request, "tenant", None))
+        user, token = UserService.register(
+            payload, tenant=getattr(request, "tenant", None)
+        )
     except ValueError as e:
         return 400, {"detail": str(e)}
     return 201, AuthTokenOut(token=token.key, user=UserOut.model_validate(user))
@@ -69,15 +73,19 @@ def register(
     "/auth/login",
     auth=None,
     tags=["Auth"],
-    response={200: AuthTokenOut, 401: MessageOut},
+    response={200: AuthTokenOut, 401: MessageOut, 429: MessageOut},
     summary="Login and get auth token",
 )
 def login_view(
     request: HttpRequest, payload: LoginIn
 ) -> tuple[int, AuthTokenOut | dict[str, str]]:
+    if lockout.is_locked(payload.email, request):
+        return 429, {"detail": "Too many failed attempts, try again later"}
     user = UserService.login(email=payload.email, password=payload.password)
     if not isinstance(user, User):
+        lockout.register_failure(payload.email, request)
         return 401, {"detail": "Invalid credentials"}
+    lockout.reset(payload.email, request)
     token = AuthToken.create_token(user)
     return 200, AuthTokenOut(token=token.key, user=UserOut.model_validate(user))
 
@@ -110,13 +118,13 @@ def me(
     return 200, request.auth
 
 
-# ── Admin endpoints ────────────────────────────────────────────────────
+# Admin endpoints
 
 
 @admin_api.get("/roles", response=list[RoleOut], summary="List all roles")
 @paginate
 def list_roles(request: HttpRequest) -> Any:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     return RoleService.list(tenant=tenant)
 
 
@@ -128,7 +136,7 @@ def list_roles(request: HttpRequest) -> Any:
 def create_role(
     request: HttpRequest, payload: RoleIn
 ) -> tuple[int, RoleOut] | tuple[int, dict[str, str]]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     try:
         role = RoleService.create(payload, tenant=tenant)
     except ValueError as e:
@@ -136,11 +144,9 @@ def create_role(
     return 201, RoleOut.model_validate(role)
 
 
-@admin_api.get(
-    "/roles/{role_id}", response=RoleOut, summary="Get role by ID"
-)
+@admin_api.get("/roles/{role_id}", response=RoleOut, summary="Get role by ID")
 def get_role(request: HttpRequest, role_id: UUID) -> Role:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     return RoleService.get(role_id, tenant=tenant)
 
 
@@ -152,7 +158,7 @@ def get_role(request: HttpRequest, role_id: UUID) -> Role:
 def update_role(
     request: HttpRequest, role_id: UUID, payload: RoleIn
 ) -> tuple[int, RoleOut | dict[str, str]]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     role = RoleService.get(role_id, tenant=tenant)
     try:
         updated = RoleService.update(role, payload)
@@ -161,34 +167,28 @@ def update_role(
     return 200, RoleOut.model_validate(updated)
 
 
-@admin_api.delete(
-    "/roles/{role_id}", response=MessageOut, summary="Delete a role"
-)
+@admin_api.delete("/roles/{role_id}", response=MessageOut, summary="Delete a role")
 def delete_role(request: HttpRequest, role_id: UUID) -> dict[str, str]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     role = RoleService.get(role_id, tenant=tenant)
     RoleService.delete(role)
     return {"detail": "Role deleted"}
 
 
-@admin_api.get(
-    "/users", response=list[UserOut], summary="List all users"
-)
+@admin_api.get("/users", response=list[UserOut], summary="List all users")
 @paginate
 def list_users(request: HttpRequest) -> Any:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     return UserService.list(tenant=tenant)
 
 
-@admin_api.get(
-    "/users/{user_id}", response=UserOut, summary="Get user by ID"
-)
+@admin_api.get("/users/{user_id}", response=UserOut, summary="Get user by ID")
 def get_user(request: HttpRequest, user_id: UUID) -> User:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     return UserService.get(user_id, tenant=tenant)
 
 
-# ── Platform superadmin endpoints ──────────────────────────────────────
+# Platform superadmin endpoints
 
 
 @platform_api.get("/tenants", response=list[TenantOut], summary="List tenants")

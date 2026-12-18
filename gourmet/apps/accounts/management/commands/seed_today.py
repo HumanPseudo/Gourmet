@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from gourmet.apps.accounts.management.demo_guard import refuse_in_production
 from gourmet.apps.accounts.models import Role
 from gourmet.apps.inventory.models import (
     InventoryItem,
@@ -32,6 +33,7 @@ class Command(BaseCommand):
     help = "Seed today's test data: inventory, orders, payments, kitchen, daily close"
 
     def handle(self, *args, **options) -> None:
+        refuse_in_production()
         for name in ("waiter", "kitchen", "admin"):
             Role.objects.get_or_create(name=name)
 

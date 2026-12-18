@@ -51,8 +51,19 @@
     </form>
   </details>
 
+  {% if cost_rises %}
+    <div data-testid="cost-rises" style="background:var(--g-accent-wash); border: 1px solid var(--g-line); padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+      <strong>Subió el costo de {{ cost_rises|length }} insumo(s): revisa el precio de estos platos</strong>
+      <ul style="margin: 8px 0 0 16px;">
+        {% for rise in cost_rises %}
+          <li>{{ rise.item.name }}: {{ rise.item.previous_cost_price|floatformat:2|peso }} → {{ rise.item.cost_price|floatformat:2|peso }} (+{{ rise.pct }}%){% if rise.dishes %} — afecta: {{ rise.dishes|join:", " }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
   {% if low_stock %}
-    <div style="background:var(--g-surface-alt)3cd; border: 1px solid #ffeeba; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+    <div style="background:var(--g-accent-wash); border: 1px solid var(--g-line); padding: 16px; border-radius: 8px; margin-bottom: 20px;">
       <strong>Stock bajo en {{ low_stock|length }} producto(s)</strong>
       <ul style="margin: 8px 0 0 16px;">
         {% for item in low_stock %}
@@ -90,7 +101,7 @@
                 <input type="number" name="cost_price" value="{{ item.cost_price|default:'' }}" step="0.01" class="g-input" style="width:80px;padding:4px 6px;font-size:12px;">
                 <button type="submit" style="background:var(--g-text); color: #fff; border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 12px;">Guardar</button>
               </form>
-              <form method="post" action="{% url 'inventory_delete' item.id %}" style="display:inline;margin-top:4px;" onsubmit="return confirm('¿Eliminar {{ item.name|escapejs }}?')">
+              <form method="post" action="{% url 'inventory_delete' item.id %}" style="display:inline;margin-top:4px;" data-confirm="¿Eliminar {{ item.name }}?">
                 {% csrf_token %}
                 <button type="submit" class="g-btn g-btn-ghost g-btn-sm" style="color:var(--color-danger);padding-left:0;">Eliminar</button>
               </form>

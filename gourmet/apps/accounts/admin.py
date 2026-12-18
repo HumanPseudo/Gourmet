@@ -70,7 +70,15 @@ class CustomUserAdmin(UserAdmin):
         ),
     )
 
-    list_display = ("email", "name", "tenant", "role", "is_staff", "is_superuser", "is_active")
+    list_display = (
+        "email",
+        "name",
+        "tenant",
+        "role",
+        "is_staff",
+        "is_superuser",
+        "is_active",
+    )
     list_filter = ("is_staff", "is_superuser", "is_active", "tenant")
     search_fields = ("email", "name", "tenant__name")
     ordering = ("email",)

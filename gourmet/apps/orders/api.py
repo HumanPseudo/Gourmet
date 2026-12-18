@@ -6,6 +6,7 @@ from ninja import Router
 from ninja.pagination import paginate
 
 from gourmet.apps.accounts.auth import RoleTokenAuth, TokenAuth
+from gourmet.apps.accounts.tenancy import current_tenant as _tenant
 from gourmet.apps.schemas import MessageOut
 
 from .schemas import (
@@ -30,24 +31,16 @@ from .services import OrderService
 router = Router(tags=["Orders"], auth=TokenAuth())
 
 
-def _tenant(request: HttpRequest):
-    user = getattr(request, "auth", None)
-    if user and getattr(user, "is_superuser", False):
-        return None
-    return getattr(user, "tenant", None) or getattr(request, "tenant", None)
-
-
-
 @router.get("", response=list[OrderOut], summary="List orders")
 @paginate
 def list_orders(request: HttpRequest, status: str | None = None) -> Any:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = _tenant(request)
     return OrderService.list_orders(status=status, tenant=tenant)
 
 
 @router.get("/active", response=list[OrderOut], summary="List active orders")
 def list_active_orders(request: HttpRequest) -> Any:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = _tenant(request)
     return [OrderOut.model_validate(o) for o in OrderService.list_active(tenant=tenant)]
 
 
@@ -57,12 +50,17 @@ def list_active_orders(request: HttpRequest) -> Any:
     summary="Create an order",
 )
 def create_order(request: HttpRequest, payload: OrderCreateIn) -> tuple[int, OrderOut]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
-    order = OrderService.create(table_id=payload.table_id, notes=payload.notes, tenant=tenant)
+    tenant = _tenant(request)
+    order = OrderService.create(
+        table_id=payload.table_id,
+        notes=payload.notes,
+        tenant=tenant,
+        opened_by=request.auth,  # type: ignore[attr-defined]
+    )
     return 201, OrderOut.model_validate(order)
 
 
-# ── Kitchen endpoints (before param routes) ─────────────────────────
+# Kitchen endpoints (before param routes)
 
 
 @router.get(
@@ -71,7 +69,7 @@ def create_order(request: HttpRequest, payload: OrderCreateIn) -> tuple[int, Ord
     summary="List items for kitchen display",
 )
 def kitchen_items(request: HttpRequest) -> Any:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = _tenant(request)
     items = OrderService.list_kitchen(tenant=tenant)
     result = []
     for i in items:
@@ -87,7 +85,7 @@ def kitchen_items(request: HttpRequest) -> Any:
     summary="Get order detail",
 )
 def get_order(request: HttpRequest, order_id: UUID) -> OrderOut:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = _tenant(request)
     return OrderOut.model_validate(OrderService.get(order_id, tenant=tenant))
 
 
@@ -223,17 +221,17 @@ def update_item_status(
 ) -> tuple[int, Any]:
     if not payload.status:
         return 400, {"detail": "status is required"}
-    actor = "admin"
-    user = request.user
-    if not user.is_superuser and getattr(user, "role", None):
-        actor = user.role.name
-    item = OrderService.set_item_status(
-        order_id, item_id, payload.status, actor=actor
-    )
+    user = request.auth  # type: ignore[attr-defined]
+    role = getattr(user, "role", None)
+    if user.is_superuser or role is None:
+        actor = "admin" if user.is_superuser else ""
+    else:
+        actor = role.name
+    item = OrderService.set_item_status(order_id, item_id, payload.status, actor=actor)
     return 200, OrderItemOut.model_validate(item)
 
 
-# ── Bill Splitting ───────────────────────────────────────────────
+# Bill Splitting
 
 
 def _split_to_out(split: Any) -> SplitOut:
@@ -271,7 +269,9 @@ def create_splits(
     try:
         if method == "equal":
             splits = OrderService.split_equal(
-                order_id, data["n_splits"], data["labels"],
+                order_id,
+                data["n_splits"],
+                data["labels"],
             )
         elif method == "by_percentage":
             splits = OrderService.split_by_percentage(order_id, data["splits"])
@@ -295,7 +295,10 @@ def pay_split(
 ) -> tuple[int, Any]:
     try:
         split = OrderService.mark_split_paid(
-            split_id, payload.method, payload.reference, payload.tip,
+            split_id,
+            payload.method,
+            payload.reference,
+            payload.tip,
             order_id=order_id,
         )
     except ValueError as e:
@@ -309,7 +312,9 @@ def pay_split(
     summary="Delete a split",
 )
 def delete_split(
-    request: HttpRequest, order_id: UUID, split_id: UUID,
+    request: HttpRequest,
+    order_id: UUID,
+    split_id: UUID,
 ) -> tuple[int, MessageOut]:
     try:
         OrderService.delete_split(split_id, order_id=order_id)

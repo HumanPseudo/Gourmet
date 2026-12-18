@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -45,7 +46,9 @@ def superadmin_dashboard(request):
         elif Tenant.objects.filter(slug=slug).exists():
             messages.error(request, "El slug ya existe")
         else:
-            tenant = Tenant.objects.create(name=name, slug=slug, domain=domain, business_name=name)
+            tenant = Tenant.objects.create(
+                name=name, slug=slug, domain=domain, business_name=name
+            )
             ensure_tenant_modules(tenant)
             messages.success(request, f"Tenant {tenant.name} creado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
@@ -62,6 +65,9 @@ def superadmin_dashboard(request):
     )
 
 
+DEFAULT_ACCENT = "#8a6a43"
+
+
 @superadmin_only
 def superadmin_tenant_detail(request, tenant_id):
     tenant = get_object_or_404(Tenant, pk=tenant_id)
@@ -74,8 +80,24 @@ def superadmin_tenant_detail(request, tenant_id):
             tenant.domain = (request.POST.get("domain") or "").strip().lower()
             tenant.business_name = (request.POST.get("business_name") or "").strip()
             tenant.business_nit = (request.POST.get("business_nit") or "").strip()
-            tenant.auto_close_minutes = int(request.POST.get("auto_close_minutes") or tenant.auto_close_minutes)
+            tenant.auto_close_minutes = int(
+                request.POST.get("auto_close_minutes") or tenant.auto_close_minutes
+            )
             tenant.is_active = request.POST.get("is_active") == "on"
+            accent = (request.POST.get("accent_color") or "").strip().lower()
+            # The colour picker always submits a value; the default means "none".
+            tenant.accent_color = "" if accent == DEFAULT_ACCENT else accent
+            if request.POST.get("remove_logo") == "on":
+                tenant.logo = None
+            if request.FILES.get("logo"):
+                tenant.logo = request.FILES["logo"]
+            try:
+                tenant.full_clean()
+            except ValidationError as exc:
+                for errors in exc.message_dict.values():
+                    for error in errors:
+                        messages.error(request, error)
+                return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
             tenant.save()
             messages.success(request, "Tenant actualizado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
@@ -90,7 +112,14 @@ def superadmin_tenant_detail(request, tenant_id):
                 messages.error(request, "El email ya existe")
             else:
                 role, _ = Role.objects.get_or_create(tenant=tenant, name=role_name)
-                User.objects.create_user(email=email, password=password, name=name, tenant=tenant, role=role, is_staff=True)
+                User.objects.create_user(
+                    email=email,
+                    password=password,
+                    name=name,
+                    tenant=tenant,
+                    role=role,
+                    is_staff=True,
+                )
                 messages.success(request, f"Usuario {email} creado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
     modules = TenantModule.objects.filter(tenant=tenant).order_by("module")
@@ -121,7 +150,9 @@ def superadmin_toggle_module(request, tenant_id, module):
     )
     obj.enabled = not obj.enabled
     obj.save(update_fields=["enabled"])
-    messages.success(request, f"Módulo {module} {'activado' if obj.enabled else 'desactivado'}")
+    messages.success(
+        request, f"Módulo {module} {'activado' if obj.enabled else 'desactivado'}"
+    )
     return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
 
 

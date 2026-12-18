@@ -5,3 +5,6 @@ class AccountsConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "gourmet.apps.accounts"
     label = "accounts"
+
+    def ready(self) -> None:
+        from . import checks, signals  # noqa: F401

@@ -3,13 +3,12 @@ from __future__ import annotations
 import json
 
 from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from gourmet.apps.accounts.models import AuthToken, Role, User
 
 
-@override_settings(
-    PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
-)
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class AuthEndpointTests(TestCase):
     def setUp(self) -> None:
         self.user = User.objects.create_user(
@@ -30,7 +29,9 @@ class AuthEndpointTests(TestCase):
         if token:
             headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -110,9 +111,7 @@ class AuthEndpointTests(TestCase):
         assert result["status"] == 401
 
 
-@override_settings(
-    PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
-)
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class AdminEndpointTests(TestCase):
     def setUp(self) -> None:
         self.admin = User.objects.create_superuser(
@@ -122,15 +121,15 @@ class AdminEndpointTests(TestCase):
         )
         self.token = AuthToken.create_token(self.admin)
 
-    def _post(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -142,15 +141,15 @@ class AdminEndpointTests(TestCase):
         response = self.client.get(path, **headers)  # type: ignore[arg-type]
         return {"status": response.status_code, "data": response.json()}
 
-    def _put(
-        self, path: str, data: dict, token: str | None = None
-    ) -> dict:
+    def _put(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
             token = self.token.key
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
-            path, data=json.dumps(data), **headers  # type: ignore[arg-type]
+            path,
+            data=json.dumps(data),
+            **headers,  # type: ignore[arg-type]
         )
         return {"status": response.status_code, "data": response.json()}
 
@@ -188,9 +187,7 @@ class AdminEndpointTests(TestCase):
 
     def test_update_role(self) -> None:
         role = Role.objects.create(name="Old")
-        result = self._put(
-            f"/api/admin/roles/{role.pk}", {"name": "Updated"}
-        )
+        result = self._put(f"/api/admin/roles/{role.pk}", {"name": "Updated"})
         assert result["status"] == 200
         assert result["data"]["name"] == "Updated"
 
@@ -212,9 +209,7 @@ class AdminEndpointTests(TestCase):
         assert result["data"]["email"] == "admin@test.com"
 
     def test_non_staff_cannot_access_admin(self) -> None:
-        user = User.objects.create_user(
-            email="regular@test.com", password="pass1234"
-        )
+        user = User.objects.create_user(email="regular@test.com", password="pass1234")
         user_token = AuthToken.create_token(user)
         result = self._get("/api/admin/roles", token=user_token.key)
         assert result["status"] == 403
@@ -251,9 +246,7 @@ class UserRolePropertyTests(TestCase):
         assert not user.is_waiter
 
     def test_superuser_is_admin_without_role(self) -> None:
-        user = User.objects.create_superuser(
-            email="root@test.com", password="pass1234"
-        )
+        user = User.objects.create_superuser(email="root@test.com", password="pass1234")
         assert user.is_admin
         assert not user.is_waiter
         assert not user.is_kitchen
@@ -289,3 +282,164 @@ class NavbarVisibilityTests(TestCase):
         self.client.force_login(self._staff("waiter"))
         body = self.client.get("/").content.decode()
         assert 'href="/pos/"' in body
+
+
+ENSURE_SUPERUSER = "gourmet.apps.accounts.management.commands.ensure_superuser"
+
+
+class SecurityHardeningTests(TestCase):
+    def setUp(self) -> None:
+        from django.core.cache import cache
+
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="lock@test.com", password="correct-horse-9", is_staff=True
+        )
+
+    def _web_login(self, password: str):
+        return self.client.post(
+            "/accounts/login/", {"username": "lock@test.com", "password": password}
+        )
+
+    def test_web_login_locks_after_repeated_failures(self) -> None:
+        for _ in range(5):
+            self._web_login("wrong")
+        response = self._web_login("correct-horse-9")
+        assert response.status_code == 200
+        errors = response.context["form"].errors.as_data()["__all__"]
+        assert errors[0].code == "locked"
+
+    def test_web_login_success_resets_counter(self) -> None:
+        for _ in range(4):
+            self._web_login("wrong")
+        assert self._web_login("correct-horse-9").status_code == 302
+
+    def test_api_login_locks_after_repeated_failures(self) -> None:
+        url = "/api/auth/login"
+        bad = {"email": "lock@test.com", "password": "wrong"}
+        for _ in range(5):
+            self.client.post(url, bad, content_type="application/json")
+        good = {"email": "lock@test.com", "password": "correct-horse-9"}
+        response = self.client.post(url, good, content_type="application/json")
+        assert response.status_code == 429
+
+    def test_expired_api_token_is_rejected_and_deleted(self) -> None:
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        token = AuthToken.create_token(self.user)
+        AuthToken.objects.filter(pk=token.pk).update(
+            created=timezone.now() - timedelta(hours=721)
+        )
+        response = self.client.get(
+            "/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {token.key}"
+        )
+        assert response.status_code == 401
+        assert not AuthToken.objects.filter(pk=token.pk).exists()
+
+    def test_ensure_superuser_skips_without_password_in_production(self) -> None:
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        with (
+            mock.patch(
+                "gourmet.apps.accounts.management.commands.ensure_superuser.config"
+            ) as cfg,
+            mock.patch.dict(
+                "os.environ", {"SUPERUSER_EMAIL": "root@test.com"}, clear=False
+            ),
+        ):
+            cfg.DJANGO_ENV = "production"
+            import os
+
+            os.environ.pop("SUPERUSER_PASSWORD", None)
+            call_command("ensure_superuser")
+        assert not User.objects.filter(email="root@test.com").exists()
+
+    def test_ensure_superuser_rejects_weak_password_in_production(self) -> None:
+        from unittest import mock
+
+        from django.core.management import CommandError, call_command
+
+        env = {"SUPERUSER_EMAIL": "root@test.com", "SUPERUSER_PASSWORD": "admin"}
+        with (
+            mock.patch(
+                "gourmet.apps.accounts.management.commands.ensure_superuser.config"
+            ) as cfg,
+            mock.patch.dict("os.environ", env),
+            self.assertRaises(CommandError),
+        ):
+            cfg.DJANGO_ENV = "production"
+            call_command("ensure_superuser")
+
+    def test_deploy_check_flags_wildcard_allowed_hosts(self) -> None:
+        from .checks import wildcard_allowed_hosts
+
+        with self.settings(ALLOWED_HOSTS=["*"]):
+            assert [e.id for e in wildcard_allowed_hosts(None)] == ["gourmet.E001"]
+        with self.settings(ALLOWED_HOSTS=["pos.example.com"]):
+            assert wildcard_allowed_hosts(None) == []
+
+    def test_login_events_are_audited(self) -> None:
+        from .models import AuditLog
+
+        self._web_login("wrong")
+        self._web_login("correct-horse-9")
+        actions = list(AuditLog.objects.values_list("action", flat=True))
+        assert "auth.login_failed" in actions
+        assert "auth.login" in actions
+
+
+class TenantBrandingFormTests(TestCase):
+    def setUp(self) -> None:
+        from .models import Tenant
+
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        root = User.objects.create_superuser(email="root@test.com", password="x1234567")
+        self.client.force_login(root)
+        self.url = reverse("superadmin_tenant_detail", args=[self.tenant.pk])
+        self.base = {"action": "update_tenant", "name": "Casa", "slug": "casa"}
+
+    def _png(self, size: int = 0):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (4, 4), "red").save(buf, "PNG")
+        return SimpleUploadedFile(
+            "logo.png", buf.getvalue() + b"0" * size, content_type="image/png"
+        )
+
+    def test_saves_logo_and_colour(self) -> None:
+        self.client.post(
+            self.url, {**self.base, "accent_color": "#AA0000", "logo": self._png()}
+        )
+        self.tenant.refresh_from_db()
+        assert self.tenant.accent_color == "#aa0000"
+        assert (self.tenant.logo.name or "").startswith("tenants/casa/logo-")
+        self.tenant.logo.delete(save=False)
+
+    def test_default_picker_colour_means_no_accent(self) -> None:
+        self.client.post(self.url, {**self.base, "accent_color": "#8a6a43"})
+        self.tenant.refresh_from_db()
+        assert self.tenant.accent_color == ""
+
+    def test_rejects_svg_and_oversized_logo(self) -> None:
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        svg = SimpleUploadedFile("x.svg", b"<svg onload=alert(1)>", "image/svg+xml")
+        self.client.post(self.url, {**self.base, "logo": svg})
+        self.client.post(self.url, {**self.base, "logo": self._png(3 * 1024 * 1024)})
+        self.tenant.refresh_from_db()
+        assert not self.tenant.logo
+
+    def test_invalid_colour_in_db_is_not_injected(self) -> None:
+        from .context_processors import branding
+
+        self.tenant.accent_color = "red;}body{"
+        request = type("R", (), {"tenant": self.tenant, "user": None})()
+        assert branding(request)["brand"]["accent"] == ""

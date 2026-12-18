@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.test import TestCase
 from django.urls import reverse
@@ -213,3 +213,81 @@ class ReservationViewTests(TestCase):
         assert response.status_code == 302
         reservation.refresh_from_db()
         assert reservation.status == Reservation.Status.CANCELLED
+
+
+class PublicReservationTests(TestCase):
+    def setUp(self) -> None:
+        from django.core.cache import cache
+
+        from gourmet.apps.accounts.models import Tenant
+
+        cache.clear()
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        self.url = reverse("public_reservation_tenant", args=["casa"])
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        self.data = {
+            "customer_name": "Ana",
+            "customer_phone": "3001234567",
+            "party_size": "4",
+            "date": tomorrow.isoformat(),
+            "time": "20:00",
+            "notes": "cumpleaños",
+        }
+
+    def test_anonymous_can_book(self) -> None:
+        response = self.client.post(self.url, self.data)
+        self.assertContains(response, "Ana")
+        r = Reservation.objects.get()
+        assert r.tenant == self.tenant
+        assert r.party_size == 4
+        assert r.source == Reservation.Source.ONLINE
+        assert r.notes == "cumpleaños"
+
+    def test_rejects_past_date_and_missing_phone(self) -> None:
+        past = {**self.data, "date": "2020-01-01", "customer_phone": ""}
+        response = self.client.post(self.url, past)
+        self.assertContains(response, "teléfono")
+        self.assertContains(response, "futuro")
+        assert not Reservation.objects.exists()
+
+    def test_rate_limited_per_ip(self) -> None:
+        for _ in range(5):
+            self.client.post(self.url, self.data)
+        response = self.client.post(self.url, self.data)
+        self.assertContains(response, "Demasiadas reservas")
+        assert Reservation.objects.count() == 5
+
+    def test_unknown_or_disabled_tenant_is_404(self) -> None:
+        from gourmet.apps.accounts.models import TenantModule
+        from gourmet.apps.accounts.tenancy import ensure_tenant_modules
+
+        bad = reverse("public_reservation_tenant", args=["nope"])
+        assert self.client.get(bad).status_code == 404
+        ensure_tenant_modules(self.tenant)
+        TenantModule.objects.filter(tenant=self.tenant, module="reservations").update(
+            enabled=False
+        )
+        assert self.client.get(self.url).status_code == 404
+
+    def test_rate_limit_uses_forwarded_ip_behind_proxy(self) -> None:
+        with self.settings(TRUSTED_PROXY_HOPS=1):
+            for _ in range(5):
+                self.client.post(
+                    self.url, self.data, HTTP_X_FORWARDED_FOR="spoof, 10.0.0.1"
+                )
+            other = self.client.post(
+                self.url, self.data, HTTP_X_FORWARDED_FOR="10.0.0.2"
+            )
+        self.assertContains(other, "Ana")  # a different client is not blocked
+        assert Reservation.objects.filter(client_ip="10.0.0.1").count() == 5
+        assert Reservation.objects.filter(client_ip="10.0.0.2").count() == 1
+
+    def test_late_evening_booking_uses_local_time(self) -> None:
+        """23:30 in Bogotá is 04:30 UTC next day; it must stay on the chosen date."""
+        response = self.client.post(self.url, {**self.data, "time": "23:30"})
+        assert response.status_code == 200
+        r = Reservation.objects.get()
+        local = timezone.localtime(r.reserved_for)
+        assert local.date().isoformat() == self.data["date"]
+        assert (local.hour, local.minute) == (23, 30)
+        assert str(timezone.get_current_timezone()) == "America/Bogota"

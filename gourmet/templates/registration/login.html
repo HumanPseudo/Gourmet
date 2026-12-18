@@ -10,9 +10,13 @@
   <div class="g-panel g-panel-pad">
     <form method="post" novalidate>
       {% csrf_token %}
-      {% if form.errors %}
-        <div class="g-alert g-alert-error" role="alert">Email o contraseña incorrectos.</div>
-      {% endif %}
+      {% for error in form.non_field_errors %}
+        <div class="g-alert g-alert-error" role="alert">{{ error }}</div>
+      {% empty %}
+        {% if form.errors %}
+          <div class="g-alert g-alert-error" role="alert">Email o contraseña incorrectos.</div>
+        {% endif %}
+      {% endfor %}
 
       <div class="g-field">
         <label class="g-label" for="{{ form.username.id_for_label }}">Email</label>
