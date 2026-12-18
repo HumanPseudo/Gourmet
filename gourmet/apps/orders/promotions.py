@@ -8,6 +8,8 @@ from typing import Any
 
 from django.utils import timezone
 
+from gourmet.apps.customers.services import visit_count
+
 from .models import Promotion
 
 CENT = Decimal("0.01")
@@ -87,7 +89,13 @@ def best_promotion(
         if coupon:
             candidates.append((coupon, timezone.now()))
     best: tuple[Promotion | None, Decimal] = (None, Decimal("0"))
+    visits: int | None = None
     for promo, at in candidates:
+        if promo.min_visits:
+            if visits is None:
+                visits = visit_count(order.customer)
+            if visits < promo.min_visits:
+                continue
         if promo.tenant_id and promo.tenant_id != order.tenant_id:
             continue
         if not is_active_at(promo, at):

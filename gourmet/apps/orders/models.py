@@ -82,6 +82,13 @@ class Order(models.Model):
     coupon_code: models.CharField[str, str] = models.CharField(
         max_length=30, blank=True, default=""
     )
+    customer: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "customers.Customer",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="orders",
+    )
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
@@ -371,6 +378,10 @@ class Promotion(models.Model):
     valid_until: models.DateField[Any, Any] = models.DateField(null=True, blank=True)
     max_uses: models.PositiveIntegerField[int | None, int | None] = (
         models.PositiveIntegerField(null=True, blank=True)
+    )
+    min_visits: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(
+        default=0,
+        help_text="Solo para clientes con al menos estas visitas (0 = todos).",
     )
     uses: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(default=0)
     is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)

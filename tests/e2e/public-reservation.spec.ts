@@ -32,4 +32,8 @@ test("cliente reserva por el link público y el personal la ve como Online", asy
   await expect(
     page.locator("tr", { hasText: name }).getByRole("button", { name: /WhatsApp/ }),
   ).toBeVisible();
+
+  // The booking created (or reused) the customer, found by phone.
+  await page.goto("/pos/customers/?q=3001234567");
+  await expect(page.getByTestId("customers")).toContainText("3001234567");
 });

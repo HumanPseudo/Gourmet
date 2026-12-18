@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Clientes | Gourmet{% endblock %}
+{% block container_class %}g-container-wide{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Servicio</p><h1>Clientes</h1></div>
+  <form method="get" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <input name="q" value="{{ q }}" placeholder="Nombre o teléfono" class="g-input" style="width:220px;">
+    <select name="orden" class="g-select">
+      <option value="frecuentes" {% if orden == "frecuentes" %}selected{% endif %}>Más frecuentes</option>
+      <option value="gasto" {% if orden == "gasto" %}selected{% endif %}>Mayor gasto</option>
+      <option value="nombre" {% if orden == "nombre" %}selected{% endif %}>Nombre</option>
+    </select>
+    <button type="submit" class="g-btn g-btn-secondary g-btn-sm">Buscar</button>
+  </form>
+</div>
+
+<details class="g-panel g-panel-pad" style="margin-bottom:24px;">
+  <summary style="cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--g-muted);">Nuevo cliente</summary>
+  <form method="post" style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap;align-items:end;">
+    {% csrf_token %}
+    <label class="g-field" style="margin:0;"><span class="g-label">Teléfono</span><input name="phone" type="tel" required maxlength="20" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input name="name" maxlength="150" class="g-input"></label>
+    <button type="submit" class="g-btn g-btn-primary">Crear</button>
+  </form>
+</details>
+
+<div class="g-table-wrap"><table class="g-table" data-testid="customers">
+  <thead><tr><th>Cliente</th><th>Teléfono</th><th>Visitas</th><th>Gasto total</th><th>Última visita</th></tr></thead>
+  <tbody>
+  {% for c in customers %}
+    <tr>
+      <td><a href="{% url 'customer_detail' c.pk %}"><strong>{{ c.name }}</strong></a>{% if c.allergies %} <span class="g-badge" style="font-size:11px;background:var(--color-danger);color:#fff;">Alergias</span>{% endif %}</td>
+      <td>{{ c.phone }}</td>
+      <td>{{ c.visits }}</td>
+      <td>{{ c.total_spent|floatformat:0|peso }}</td>
+      <td>{{ c.last_visit|date:"d/m/Y"|default:"—" }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="g-muted">{% if q %}Ningún cliente coincide con «{{ q }}».{% else %}Aún no hay clientes. Se crean solos con las reservas o al asignarlos en una orden.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

@@ -24,6 +24,7 @@
     <label class="g-field" style="margin:0;"><span class="g-label">Hasta (hora)</span><input name="end_time" type="time" class="g-input"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Vigente desde</span><input name="valid_from" type="date" class="g-input"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Vigente hasta</span><input name="valid_until" type="date" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Clientes con ≥ visitas</span><input name="min_visits" type="number" min="0" class="g-input" placeholder="0 = todos"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Máx. usos</span><input name="max_uses" type="number" min="1" class="g-input" placeholder="Sin límite"></label>
     <fieldset style="grid-column:1/-1;border:none;padding:0;margin:0;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
       <span class="g-label" style="margin:0;">Días (vacío = todos)</span>
@@ -38,7 +39,7 @@
   <tbody>
   {% for p in promotions %}
     <tr>
-      <td><strong>{{ p.name }}</strong>{% if p.code %} <span class="g-badge" style="font-size:11px;">{{ p.code }}</span>{% endif %}<div class="g-muted" style="font-size:12px;">{% if p.category %}Solo {{ p.category.name }}{% else %}Toda la orden{% endif %}</div></td>
+      <td><strong>{{ p.name }}</strong>{% if p.code %} <span class="g-badge" style="font-size:11px;">{{ p.code }}</span>{% endif %}<div class="g-muted" style="font-size:12px;">{% if p.category %}Solo {{ p.category.name }}{% else %}Toda la orden{% endif %}{% if p.min_visits %} · clientes con {{ p.min_visits }}+ visitas{% endif %}</div></td>
       <td style="white-space:nowrap;">{% if p.kind == "percent" %}{{ p.value|floatformat:"-2" }}%{% else %}{{ p.value|floatformat:0|peso }}{% endif %}</td>
       <td style="font-size:13px;">{{ p.weekday_labels }}{% if p.start_time %} · {{ p.start_time|time:"H:i" }}–{{ p.end_time|time:"H:i" }}{% endif %}{% if p.valid_from or p.valid_until %}<div class="g-muted">{{ p.valid_from|date:"d/m/Y"|default:"…" }} → {{ p.valid_until|date:"d/m/Y"|default:"…" }}</div>{% endif %}</td>
       <td>{{ p.uses }}{% if p.max_uses %} / {{ p.max_uses }}{% endif %}</td>

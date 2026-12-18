@@ -75,7 +75,10 @@ class ReservationService:
         source: str = Reservation.Source.STAFF,
         client_ip: str | None = None,
     ) -> Reservation:
+        from gourmet.apps.customers.services import find_or_create
+
         return Reservation.objects.create(
+            customer=find_or_create(tenant, customer_phone, customer_name),
             source=source,
             client_ip=client_ip,
             customer_name=customer_name,

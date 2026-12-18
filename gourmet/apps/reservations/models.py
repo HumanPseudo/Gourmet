@@ -80,6 +80,13 @@ class Reservation(models.Model):
     reminded_at: models.DateTimeField[Any, Any] = models.DateTimeField(
         null=True, blank=True
     )
+    customer: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "customers.Customer",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reservations",
+    )
 
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
