@@ -147,6 +147,34 @@ def order_set_customer(request, order_id):
 
 @role_required("waiter", "admin")
 @require_POST
+def order_redeem_points(request, order_id):
+    tenant = current_tenant(request)
+    get_object_or_404(
+        Order.objects.filter(**({"tenant": tenant} if tenant else {})),
+        pk=order_id,
+        status=Order.Status.OPEN,
+    )
+    raw = request.POST.get("points", "0").strip()
+    try:
+        points = int(raw) if raw else 0
+        order = OrderService.redeem_points(order_id, points, tenant=tenant)
+    except ValueError as exc:
+        messages.error(request, str(exc) if "puntos" in str(exc) else "Número inválido")
+    else:
+        log_audit(request, "order.points", str(order_id)[:8], str(points))
+        messages.success(
+            request,
+            f"Puntos canjeados: {points} (−${order.points_discount:,.0f})".replace(
+                ",", "."
+            )
+            if points
+            else "Canje de puntos quitado",
+        )
+    return redirect("order_detail", order_id=order_id)
+
+
+@role_required("waiter", "admin")
+@require_POST
 def order_apply_coupon(request, order_id):
     tenant = current_tenant(request)
     get_object_or_404(

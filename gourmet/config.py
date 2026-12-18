@@ -117,6 +117,14 @@ class Config(GoodConf):
             "0 uses REMOTE_ADDR as the client IP."
         ),
     )
+    LOYALTY_POINTS_PER_1000: int = Field(
+        default=1,
+        description="Loyalty points earned per $1.000 spent (0 disables earning)",
+    )
+    LOYALTY_POINT_VALUE: int = Field(
+        default=10,
+        description="Discount in pesos for each redeemed loyalty point",
+    )
     BUSINESS_NAME: str = Field(
         default="Gourmet",
         description="Business name shown on receipts",

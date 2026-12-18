@@ -8,6 +8,7 @@ from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
 from gourmet.apps.accounts.tenancy import current_tenant
 
+from .loyalty import points_value
 from .models import normalize_phone
 from .services import find_or_create, scoped, with_stats
 
@@ -63,7 +64,13 @@ def customer_detail(request, customer_id):
     return render(
         request,
         "pos/customers/customer_detail.html",
-        {"customer": customer, "orders": orders, "reservations": reservations},
+        {
+            "customer": customer,
+            "orders": orders,
+            "reservations": reservations,
+            "loyalty": customer.loyalty_entries.select_related("order")[:30],
+            "points_value": points_value(customer.tenant, customer.points),
+        },
     )
 
 

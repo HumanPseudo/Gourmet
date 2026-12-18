@@ -34,6 +34,7 @@ class Customer(models.Model):
         max_length=255, blank=True, default=""
     )
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
+    points: models.IntegerField[int, int] = models.IntegerField(default=0)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 
@@ -51,3 +52,44 @@ class Customer(models.Model):
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.phone = normalize_phone(self.phone)
         super().save(*args, **kwargs)
+
+
+class LoyaltyEntry(models.Model):
+    """Ledger of points earned and redeemed, one row per order and kind."""
+
+    class Kind(models.TextChoices):
+        EARN = "earn", "Ganados"
+        REDEEM = "redeem", "Canjeados"
+        ADJUST = "adjust", "Ajuste"
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    customer: models.ForeignKey[Customer, Customer] = models.ForeignKey(
+        Customer, on_delete=models.CASCADE, related_name="loyalty_entries"
+    )
+    order: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "orders.Order",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="loyalty_entries",
+    )
+    kind: models.CharField[str, str] = models.CharField(
+        max_length=10, choices=Kind.choices
+    )
+    points: models.IntegerField[int, int] = models.IntegerField()
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order", "kind"],
+                condition=models.Q(order__isnull=False),
+                name="customers_loyalty_order_kind_uniq",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.customer} {self.points:+d}"

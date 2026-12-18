@@ -45,6 +45,7 @@ from gourmet.apps.inventory.views import (
 from gourmet.apps.orders import views as order_views
 from gourmet.apps.orders.promotion_views import (
     order_apply_coupon,
+    order_redeem_points,
     order_set_customer,
     promotion_delete,
     promotion_list,
@@ -148,6 +149,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="order_apply_coupon",
     ),
     path("pos/promotions/", promotion_list, name="promotion_list"),
+    path(
+        "pos/orders/<uuid:order_id>/points/",
+        order_redeem_points,
+        name="order_redeem_points",
+    ),
     path(
         "pos/orders/<uuid:order_id>/customer/",
         order_set_customer,

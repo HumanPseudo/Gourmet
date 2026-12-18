@@ -40,12 +40,14 @@
     {% if order.discount_amount %}
     <tr><td>Suma</td><td class="item-price">{{ gross_total|floatformat:2|peso }}</td></tr>
     <tr><td>Descuento{% if order.promotion %} ({{ order.promotion.name }}){% endif %}</td><td class="item-price">-{{ order.discount_amount|floatformat:2|peso }}</td></tr>
+    {% if order.points_discount %}<tr class="tax-row"><td>incl. {{ order.points_redeemed }} puntos canjeados</td><td class="item-price">-{{ order.points_discount|floatformat:2|peso }}</td></tr>{% endif %}
     {% endif %}
     <tr><td>Subtotal</td><td class="item-price">{{ order.subtotal|floatformat:2|peso }}</td></tr>
     {% for rate, amount in tax_totals.items %}
     <tr class="tax-row"><td>{% if rate == 8 %}INC 8%{% elif rate == 19 %}IVA 19%{% elif rate == 5 %}IVA 5%{% else %}Impuesto {{ rate }}%{% endif %}</td><td class="item-price">{{ amount|floatformat:2|peso }}</td></tr>
     {% endfor %}
     <tr class="total-row"><td>Total</td><td class="item-price">{{ order.total|floatformat:2|peso }}</td></tr>
+    {% if order.customer %}<tr class="tax-row"><td>{{ order.customer.name }}: saldo {{ order.customer.points }} puntos</td><td></td></tr>{% endif %}
   </table>
   {% if order.payments.all %}
   <div class="payments">
