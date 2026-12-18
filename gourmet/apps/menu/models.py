@@ -10,6 +10,8 @@ from django.core.files.storage import storages
 from django.db import models
 from django.utils.text import slugify
 
+from gourmet.apps.accounts.models import tenant_media_prefix
+
 # Validador para formatos de imagen permitidos
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".jfif"}
 MAX_IMAGE_SIZE = 2 * 1024 * 1024  # 2 MB
@@ -45,10 +47,11 @@ def menu_image_upload_to(instance: Product, filename: str) -> str:
     ext = os.path.splitext(filename)[1].lower()
     if ext == ".jfif":
         ext = ".jpg"
-    cat_slug = slugify(instance.category.name) if instance.category else "misc"
+    cat_slug = slugify(instance.category.name) if instance.category_id else "misc"
     prod_slug = slugify(instance.name) or "producto"
     short_uuid = uuid.uuid4().hex[:8]
-    return f"menu/{cat_slug}/{prod_slug}-{short_uuid}{ext}"
+    prefix = tenant_media_prefix(instance.tenant)
+    return f"{prefix}/menu/{cat_slug}/{prod_slug}-{short_uuid}{ext}"
 
 
 def validate_svg_extension(value) -> None:
@@ -64,7 +67,7 @@ def badge_icon_upload_to(instance: ProductTag, filename: str) -> str:
     """Ruta de almacenamiento para iconos SVG de badges."""
     ext = os.path.splitext(filename)[1].lower()
     slug = slugify(instance.slug or instance.name) or "badge"
-    return f"badges/{slug}{ext}"
+    return f"{tenant_media_prefix(instance.tenant)}/badges/{slug}{ext}"
 
 
 class Category(models.Model):
@@ -133,6 +136,7 @@ class ProductTag(models.Model):
     )
     icon: models.FileField = models.FileField(
         upload_to=badge_icon_upload_to,
+        storage=_menu_image_storage,
         validators=[validate_svg_extension],
         verbose_name="Icon (SVG)",
         help_text="Debe ser un archivo SVG. Obligatorio.",

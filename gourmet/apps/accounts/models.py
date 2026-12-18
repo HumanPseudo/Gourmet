@@ -18,9 +18,19 @@ def _brand_storage():
     return storages["menu_images"]
 
 
+def tenant_media_prefix(tenant: Tenant | None) -> str:
+    """Folder every uploaded file of a tenant lives under.
+
+    Keeps each restaurant's files apart in the bucket, so a tenant's files can
+    be listed, moved or deleted on their own. Rows without a tenant (legacy
+    single-tenant data) go to ``shared/``.
+    """
+    return f"tenants/{tenant.slug}" if tenant is not None else "shared"
+
+
 def tenant_logo_upload_to(instance: Tenant, filename: str) -> str:
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "png"
-    return f"tenants/{instance.slug}/logo-{uuid.uuid4().hex[:8]}.{ext}"
+    return f"{tenant_media_prefix(instance)}/logo-{uuid.uuid4().hex[:8]}.{ext}"
 
 
 def _validate_logo(value) -> None:
