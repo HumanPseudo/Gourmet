@@ -66,7 +66,7 @@ def register(
         )
     except ValueError as e:
         return 400, {"detail": str(e)}
-    return 201, AuthTokenOut(token=token.key, user=UserOut.model_validate(user))
+    return 201, AuthTokenOut(token=token.plaintext, user=UserOut.model_validate(user))
 
 
 @api.post(
@@ -87,7 +87,7 @@ def login_view(
         return 401, {"detail": "Invalid credentials"}
     lockout.reset(payload.email, request)
     token = AuthToken.create_token(user)
-    return 200, AuthTokenOut(token=token.key, user=UserOut.model_validate(user))
+    return 200, AuthTokenOut(token=token.plaintext, user=UserOut.model_validate(user))
 
 
 @api.post(
@@ -100,7 +100,7 @@ def logout_view(request: HttpRequest) -> dict[str, str]:
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         key = auth_header.removeprefix("Bearer ")
-        AuthToken.objects.filter(key=key).delete()
+        AuthToken.lookup(key).delete()
     return {"detail": "Logged out"}
 
 

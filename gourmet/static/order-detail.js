@@ -47,8 +47,8 @@ function splitPanel(orderId) {
             return this.pctSplits.reduce(function(sum, p) { return sum + (parseFloat(p.percentage) || 0); }, 0);
         },
 
-        _getApiToken: function() {
-            var meta = document.querySelector('meta[name=api-token]');
+        _csrf: function() {
+            var meta = document.querySelector('meta[name=csrf-token]');
             return meta ? meta.content : '';
         },
 
@@ -98,7 +98,7 @@ function splitPanel(orderId) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + self._getApiToken(),
+                    'X-CSRFToken': self._csrf(),
                 },
                 body: JSON.stringify(body),
             }).then(function(r) {
@@ -122,7 +122,7 @@ function splitPanel(orderId) {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + self._getApiToken(),
+                    'X-CSRFToken': self._csrf(),
                 },
                 body: JSON.stringify({ method: method, reference: '', tip: '0.00' }),
             }).then(function(r) {
@@ -142,7 +142,7 @@ function splitPanel(orderId) {
             fetch('/api/orders/' + self.orderId + '/splits/' + split.id, {
                 method: 'DELETE',
                 headers: {
-                    'Authorization': 'Bearer ' + self._getApiToken(),
+                    'X-CSRFToken': self._csrf(),
                 },
             }).then(function(r) {
                 if (!r.ok) return r.json().then(function(d) { throw new Error(d.detail || 'Error'); });

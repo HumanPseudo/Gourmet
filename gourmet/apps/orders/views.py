@@ -33,6 +33,10 @@ from gourmet.apps.tables.services import TableService
 from .models import DailyClose, Invoice, Order, OrderItem, Payment
 from .services import OrderService
 
+# Anonymous QR ordering: cap new orders per table to stop scripted floods.
+QR_MAX_ORDERS_PER_WINDOW = 6
+QR_WINDOW_MINUTES = 10
+
 
 def _order_json(order: Order) -> dict:
     total_paid = sum((p.amount for p in order.payments.all()), Decimal("0.00"))
@@ -477,8 +481,6 @@ def order_list(request):
 
 @role_required("waiter", "kitchen", "admin")
 def order_detail(request, order_id):
-    from gourmet.apps.accounts.models import AuthToken
-
     oq = Order.objects.select_related("table").prefetch_related(
         "items__product", "payments"
     )
@@ -486,9 +488,6 @@ def order_detail(request, order_id):
         oq = oq.filter(tenant=_tenant(request))
     order = get_object_or_404(oq, pk=order_id)
     total_paid = sum(p.amount for p in order.payments.all())
-    token = AuthToken.objects.filter(
-        user=request.user
-    ).first() or AuthToken.create_token(request.user)
     return render(
         request,
         "pos/orders/order_detail.html",
@@ -496,7 +495,6 @@ def order_detail(request, order_id):
             "order": order,
             "total_paid": total_paid,
             "pending": order.total - total_paid,
-            "api_token": token.key,
         },
     )
 
@@ -1792,6 +1790,19 @@ def checkout_qr(request: HttpRequest, table_code: str) -> HttpResponse:
             table_code=table_code,
             order_id=existing_order.pk,
         )
+
+    recent_qr = Order.objects.filter(
+        table=table,
+        source=Order.Source.QR,
+        created_at__gte=django_tz.now() - timedelta(minutes=QR_WINDOW_MINUTES),
+    ).count()
+    if recent_qr >= QR_MAX_ORDERS_PER_WINDOW:
+        messages.error(
+            request,
+            "Se hicieron muchos pedidos desde esta mesa en pocos minutos. "
+            "Pide ayuda al mesero, por favor.",
+        )
+        return redirect("menu_public", table_code=table_code)
 
     try:
         order = OrderService.create_from_cart_lines(

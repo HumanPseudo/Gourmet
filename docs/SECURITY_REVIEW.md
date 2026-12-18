@@ -33,6 +33,10 @@ Verificación al cierre: `ruff` 0, `mypy` 0, `pytest` 214/214, Playwright 12/12,
 | 16 | Alta | Zona horaria `UTC`: el corte diario cerraba a las 7 p. m. hora Colombia y las validaciones de fecha se corrían 5 h | `TIME_ZONE` configurable, `America/Bogota` por defecto | SSDF PW.7 | 8.17 |
 | 17 | Media | IP del cliente tomada de `REMOTE_ADDR`: detrás de un proxy todos comparten IP (bloqueo de login y límites aplicarían a todos) | `client_ip()` con `TRUSTED_PROXY_HOPS`; ignora entradas de `X-Forwarded-For` escritas por el cliente | 800-63B 5.2.2 | 8.5, 8.15 |
 | 18 | Media | Reservas públicas anónimas | Límite de 5/hora por IP contado en base de datos (vale con varios workers), validación de fecha/teléfono/personas, aviso Ley 1581, 404 si el módulo está apagado | SSDF PW.1 | 5.34, 8.26 |
+| 19 | Alta | Endpoints de división de cuenta (`/api/orders/{id}/splits`) sin filtro de tenant: con un token de un restaurante se podían ver, crear y pagar divisiones de órdenes de otro | `_own_order()` devuelve 404 si la orden no es del tenant del usuario | SSDF PW.1 | 8.3 |
+| 20 | Media | Tokens de API guardados en claro (un volcado de la BD daba acceso) | Se guarda solo el SHA-256; el token se entrega una vez al iniciar sesión. Los tokens previos se invalidan en la migración | 800-63B 5.1.1.2 | 8.24 |
+| 21 | Media | El detalle de orden creaba y reutilizaba un token de API por usuario para llamadas del navegador | La API de órdenes acepta la sesión del personal con CSRF; la vista ya no crea tokens | SSDF PW.5 | 8.5 |
+| 22 | Media | Checkout QR anónimo sin límite | Máximo 6 pedidos QR por mesa cada 10 minutos, contado en BD | SSDF PW.1 | 8.6 |
 
 ## Controles que ya estaban bien
 
@@ -47,9 +51,7 @@ Verificación al cierre: `ruff` 0, `mypy` 0, `pytest` 214/214, Playwright 12/12,
 
 | Riesgo | Recomendación | Referencia |
 |---|---|---|
-| Los tokens de API se guardan en claro (son la PK) | Guardar el hash SHA-256 y mostrar el token una sola vez | 800-63B 5.1.1.2 · ISO 8.24 |
 | La caché `LocMemCache` es por proceso: con varios workers el bloqueo de login se diluye (las reservas públicas ya cuentan en BD) | Usar Redis en producción (AGENTS.md lo prevé) | ISO 8.5 |
-| El checkout QR es anónimo y no tiene límite de pedidos por sesión | Throttle por mesa/sesión y confirmación del mesero para la primera orden | SSDF PW.1 |
 | Los íconos SVG de badges se sirven desde `/media/`; abiertos directamente ejecutarían scripts | Servir `/media/` con `Content-Security-Policy: sandbox` o sanear el SVG al subirlo (solo los sube el superadmin) | ISO 8.28 |
 | Un usuario no superusuario sin tenant ve datos sin scope (modo de un solo tenant) | En despliegues multitenant, hacer obligatorio `tenant` para el staff | ISO 8.3 |
 | Sin MFA para superadmin | TOTP para cuentas de plataforma | 800-63B AAL2 · ISO 8.5 |

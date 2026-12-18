@@ -24,7 +24,7 @@ class TableAPITests(TestCase):
     def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
             path,
@@ -40,7 +40,7 @@ class TableAPITests(TestCase):
     def _put(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
             path,
@@ -52,7 +52,7 @@ class TableAPITests(TestCase):
     def _delete(self, path: str, token: str | None = None) -> dict:
         headers = {}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.delete(path, **headers)  # type: ignore[arg-type]
         return {"status": response.status_code, "data": response.json()}

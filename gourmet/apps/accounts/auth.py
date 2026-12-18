@@ -7,7 +7,7 @@ from django.http import HttpRequest
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from ninja.errors import HttpError
-from ninja.security import HttpBearer
+from ninja.security import HttpBearer, SessionAuth
 
 from .models import AuthToken
 from .tenancy import tenant_has_module
@@ -16,9 +16,11 @@ from .tenancy import tenant_has_module
 class TokenAuth(HttpBearer):
     def authenticate(self, request: HttpRequest, token: str) -> Any:
         try:
-            auth_token = AuthToken.objects.select_related(
-                "user", "user__tenant", "user__role"
-            ).get(key=token)
+            auth_token = (
+                AuthToken.lookup(token)
+                .select_related("user", "user__tenant", "user__role")
+                .get()
+            )
         except AuthToken.DoesNotExist:
             return None
         ttl = timedelta(hours=settings.API_TOKEN_TTL_HOURS)
@@ -29,6 +31,16 @@ class TokenAuth(HttpBearer):
         if not user.is_active:
             return None
         setattr(request, "tenant", getattr(user, "tenant", None))  # noqa: B010
+        return user
+
+
+class StaffSessionAuth(SessionAuth):
+    """Browser session (with CSRF) for staff pages calling the API."""
+
+    def authenticate(self, request: HttpRequest, key: str | None) -> Any:
+        user = super().authenticate(request, key)
+        if user is None or not (user.is_staff or user.is_superuser):
+            return None
         return user
 
 

@@ -97,12 +97,12 @@ class AuthEndpointTests(TestCase):
         assert result["status"] == 401
 
     def test_logout_deletes_token(self) -> None:
-        result = self._post("/api/auth/logout", {}, token=self.token.key)
+        result = self._post("/api/auth/logout", {}, token=self.token.plaintext)
         assert result["status"] == 200
         assert not AuthToken.objects.filter(key=self.token.key).exists()
 
     def test_me_returns_authenticated_user(self) -> None:
-        result = self._get("/api/auth/me", token=self.token.key)
+        result = self._get("/api/auth/me", token=self.token.plaintext)
         assert result["status"] == 200
         assert result["data"]["email"] == "staff@test.com"
 
@@ -124,7 +124,7 @@ class AdminEndpointTests(TestCase):
     def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
             path,
@@ -136,7 +136,7 @@ class AdminEndpointTests(TestCase):
     def _get(self, path: str, token: str | None = None) -> dict:
         headers = {}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.get(path, **headers)  # type: ignore[arg-type]
         return {"status": response.status_code, "data": response.json()}
@@ -144,7 +144,7 @@ class AdminEndpointTests(TestCase):
     def _put(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
             path,
@@ -156,7 +156,7 @@ class AdminEndpointTests(TestCase):
     def _delete(self, path: str, token: str | None = None) -> dict:
         headers = {}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.delete(path, **headers)  # type: ignore[arg-type]
         return {"status": response.status_code, "data": response.json()}
@@ -211,7 +211,7 @@ class AdminEndpointTests(TestCase):
     def test_non_staff_cannot_access_admin(self) -> None:
         user = User.objects.create_user(email="regular@test.com", password="pass1234")
         user_token = AuthToken.create_token(user)
-        result = self._get("/api/admin/roles", token=user_token.key)
+        result = self._get("/api/admin/roles", token=user_token.plaintext)
         assert result["status"] == 403
 
 
@@ -333,7 +333,7 @@ class SecurityHardeningTests(TestCase):
             created=timezone.now() - timedelta(hours=721)
         )
         response = self.client.get(
-            "/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {token.key}"
+            "/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {token.plaintext}"
         )
         assert response.status_code == 401
         assert not AuthToken.objects.filter(pk=token.pk).exists()
@@ -443,3 +443,29 @@ class TenantBrandingFormTests(TestCase):
         self.tenant.accent_color = "red;}body{"
         request = type("R", (), {"tenant": self.tenant, "user": None})()
         assert branding(request)["brand"]["accent"] == ""
+
+
+class HashedTokenTests(TestCase):
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            email="tok@test.com", password="correct-horse-9"
+        )
+
+    def test_only_the_hash_is_stored_and_login_token_works(self) -> None:
+        import hashlib
+        import json
+
+        response = self.client.post(
+            "/api/auth/login",
+            data=json.dumps({"email": "tok@test.com", "password": "correct-horse-9"}),
+            content_type="application/json",
+        )
+        raw = response.json()["token"]
+        stored = AuthToken.objects.get(user=self.user).key
+        assert stored == hashlib.sha256(raw.encode()).hexdigest()
+        assert raw != stored
+        ok = self.client.get("/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {raw}")
+        assert ok.status_code == 200
+        # A leaked database value is not a usable token.
+        leaked = self.client.get("/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {stored}")
+        assert leaked.status_code == 401
