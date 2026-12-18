@@ -25,10 +25,22 @@
     <label class="g-label" for="hasta">Hasta</label>
     <input type="date" id="hasta" name="hasta" value="{{ hasta }}" class="g-input" style="width:auto;">
   </div>
+  {% if branch_choices %}
+  <div>
+    <label class="g-label" for="sucursal">Sucursal</label>
+    <select id="sucursal" name="sucursal" class="g-input" style="width:auto;">
+      <option value="">{{ active_branch.name }} (actual)</option>
+      <option value="todas"{% if request.report_scope == "todas" %} selected{% endif %}>Todas (consolidado)</option>
+      {% for b in branch_choices %}{% if b.pk != active_branch.pk %}
+        <option value="{{ b.slug }}"{% if request.report_scope == b.slug %} selected{% endif %}>{{ b.name }}</option>
+      {% endif %}{% endfor %}
+    </select>
+  </div>
+  {% endif %}
   <button type="submit" class="g-btn g-btn-primary">Filtrar</button>
-  <a href="{% url 'sales_xlsx' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar Excel</a>
-  <a href="{% url 'sales_pdf' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar PDF</a>
-  <a href="{% url 'sales_csv' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">CSV</a>
+  <a href="{% url 'sales_xlsx' %}?desde={{ desde }}&hasta={{ hasta }}&sucursal={{ request.report_scope }}" class="g-btn g-btn-secondary">Exportar Excel</a>
+  <a href="{% url 'sales_pdf' %}?desde={{ desde }}&hasta={{ hasta }}&sucursal={{ request.report_scope }}" class="g-btn g-btn-secondary">Exportar PDF</a>
+  <a href="{% url 'sales_csv' %}?desde={{ desde }}&hasta={{ hasta }}&sucursal={{ request.report_scope }}" class="g-btn g-btn-secondary">CSV</a>
 </form>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:24px;margin-bottom:36px;border-top:1px solid var(--g-line);">
@@ -41,6 +53,21 @@
 </div>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;">
+  {% if by_branch %}
+  <section class="g-panel" id="sales-by-branch">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Ventas por sucursal</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <table class="g-table" style="border:none;">
+        {% for name, amount in by_branch %}
+          <tr>
+            <td style="padding-left:0;color:var(--g-muted);">{{ name }}</td>
+            <td style="padding-right:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">{{ amount|floatformat:2|peso }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+  {% endif %}
   <section class="g-panel">
     <div class="g-panel-header"><h3 style="font-size:1.35rem;">Pagos por método</h3></div>
     <div style="padding:8px 24px 20px;">

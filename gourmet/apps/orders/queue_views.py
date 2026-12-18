@@ -11,7 +11,8 @@ from django.urls import reverse
 
 from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
-from gourmet.apps.accounts.models import Tenant
+from gourmet.apps.accounts.branches import branch_scope
+from gourmet.apps.accounts.models import Branch, Tenant
 from gourmet.apps.accounts.tenancy import current_tenant
 
 from .services import OrderService
@@ -26,19 +27,35 @@ def _board_tenant(request: HttpRequest, token: str) -> Tenant:
     return tenant
 
 
+def _board_branch(request: HttpRequest, tenant: Tenant) -> Branch:
+    """One screen per branch (``?sucursal=``); the first branch by default."""
+    slug = request.GET.get("sucursal", "")
+    branch = Branch.objects.filter(tenant=tenant, slug=slug, is_active=True).first()
+    return branch or Branch.default_for(tenant.pk)
+
+
 def queue_display(request: HttpRequest, token: str) -> HttpResponse:
     tenant = _board_tenant(request, token)
-    return render(
-        request,
-        "pos/queue/display.html",
-        {"token": token, **OrderService.pickup_queue(tenant)},
-    )
+    branch = _board_branch(request, tenant)
+    with branch_scope(branch):
+        return render(
+            request,
+            "pos/queue/display.html",
+            {
+                "token": token,
+                "branch_slug": request.GET.get("sucursal", ""),
+                **OrderService.pickup_queue(tenant),
+            },
+        )
 
 
 def queue_board(request: HttpRequest, token: str) -> HttpResponse:
     """Board fragment polled by the display."""
     tenant = _board_tenant(request, token)
-    return render(request, "pos/queue/_board.html", OrderService.pickup_queue(tenant))
+    with branch_scope(_board_branch(request, tenant)):
+        return render(
+            request, "pos/queue/_board.html", OrderService.pickup_queue(tenant)
+        )
 
 
 @role_required("admin")
@@ -64,8 +81,17 @@ def queue_settings(request: HttpRequest) -> HttpResponse:
         if tenant.queue_token
         else ""
     )
+    branch = getattr(request, "branch", None)
+    several = Branch.objects.filter(tenant=tenant, is_active=True).count() > 1
+    if url and branch is not None and several:
+        url = f"{url}?sucursal={branch.slug}"  # each branch has its own screen
     return render(
         request,
         "pos/queue/settings.html",
-        {"tenant": tenant, "url": url, **OrderService.pickup_queue(tenant)},
+        {
+            "tenant": tenant,
+            "url": url,
+            "screen_branch": branch if several else None,
+            **OrderService.pickup_queue(tenant),
+        },
     )

@@ -19,7 +19,7 @@ from django.test import Client, TestCase
 from django.urls import URLPattern, URLResolver, get_resolver
 from django.utils import timezone
 
-from gourmet.apps.accounts.models import AuthToken, Role, Tenant, User
+from gourmet.apps.accounts.models import AuthToken, Branch, Role, Tenant, User
 from gourmet.apps.accounts.tenancy import ensure_tenant_modules
 from gourmet.apps.customers.models import Customer
 from gourmet.apps.inventory.models import (
@@ -67,6 +67,7 @@ OBJECT_KWARGS = {
     "tenant_id": "tenant",
     "reason_id": "waste_reason",
     "rule_id": "menu_rule",
+    "branch_id": "branch",
 }
 # kwargs with fixed values (not object ids)
 LITERAL_KWARGS = {"action": "cancel", "module": "orders", "table_code": "M1"}
@@ -118,6 +119,7 @@ class TenantLeakSweepTests(TestCase):
     user: Any
     intruder: Any
     waste_reason: Any
+    branch: Any
     menu_rule: Any
     category: Any
     product: Any
@@ -144,6 +146,9 @@ class TenantLeakSweepTests(TestCase):
             ensure_tenant_modules(t)
 
         a = cls.tenant
+        cls.branch = Branch.objects.get(tenant=a)
+        cls.branch.name = f"{MARK} sucursal"
+        cls.branch.save()
         cls.role = Role.objects.create(tenant=a, name="admin")
         cls.user = User.objects.create_user(
             email="owner@a.test",

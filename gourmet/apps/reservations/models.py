@@ -5,6 +5,7 @@ from typing import Any
 
 from django.db import models
 
+from gourmet.apps.accounts.branches import BranchScopedManager
 from gourmet.apps.tables.models import Table
 
 
@@ -30,6 +31,17 @@ class Reservation(models.Model):
         related_name="reservations",
         db_index=True,
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="reservations",
+        help_text="Sucursal; se asigna sola al crear (ver accounts/branches.py)",
+    )
+    branch_sources = ("table",)
+
+    objects = BranchScopedManager()
 
     table: models.ForeignKey[Table | None, Table | None] = models.ForeignKey(
         Table,

@@ -57,7 +57,8 @@ def _apply_form(request, emp: Employee) -> str | None:
         if not pin.isdigit() or not 4 <= len(pin) <= 8:
             return "El PIN debe tener entre 4 y 8 dígitos."
         emp.set_pin(pin)
-        taken = Employee.objects.filter(
+        # PINs are unique across the company's branches (DB constraint).
+        taken = Employee._base_manager.filter(
             tenant=emp.tenant, pin_hash=emp.pin_hash
         ).exclude(pk=emp.pk)
         if taken.exists():

@@ -20,6 +20,21 @@
     <span class="g-chip {% if tenant.order_link_enabled %}g-chip-success{% else %}g-chip-neutral{% endif %}">{% if tenant.order_link_enabled %}Recibiendo pedidos{% else %}Apagado{% endif %}</span>
   </div>
 
+  {% if branch_links %}
+  <div class="g-panel g-panel-pad" style="margin-bottom:20px;">
+    <div class="g-label">Un link por sede</div>
+    <p class="g-muted" style="font-size:12px;margin:0 0 10px;">El link general pregunta la sede; estos van directo a cada una.</p>
+    {% for b, link in branch_links %}
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+        <strong style="min-width:120px;">{{ b.name }}</strong>
+        <input readonly value="{{ link }}" class="g-input g-mono" style="flex:1;min-width:220px;" data-select-on-focus>
+        <button type="button" class="g-btn g-btn-secondary g-btn-sm" data-copy="{{ link }}">Copiar</button>
+        <a href="{% url 'link_qr' %}?sucursal={{ b.slug }}" class="g-btn g-btn-secondary g-btn-sm">QR</a>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <form method="post" class="g-panel g-panel-pad" style="display:grid;gap:12px;margin-bottom:24px;">
     {% csrf_token %}
     <label><input type="checkbox" name="enabled" value="1" {% if tenant.order_link_enabled %}checked{% endif %}> Recibir pedidos por el link</label>

@@ -6,9 +6,11 @@ from typing import Any
 from uuid import UUID
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from gourmet.apps.inventory.models import DEFAULT_WASTE_REASONS, WasteReason
@@ -16,7 +18,7 @@ from gourmet.apps.menu.models import CategoryAvailabilityRule
 
 from .audit import log_audit
 from .auth import role_required
-from .models import Tenant
+from .models import Branch, Tenant, User
 from .settings_forms import DAYS, BrandForm, MenuRuleForm, OperationForm
 from .tenancy import current_tenant
 
@@ -84,6 +86,13 @@ def settings_hub(request: HttpRequest) -> HttpResponse:
             "rule_form": MenuRuleForm(tenant=tenant),
             "rules": _rules(tenant),
             "waste_reasons": WasteReason.objects.filter(tenant=tenant),
+            # Branch details and staff assignment, for company-wide admins only.
+            "company_branches": Branch.objects.filter(tenant=tenant, is_active=True)
+            if request.user.branch_id is None  # type: ignore[union-attr]
+            else [],
+            "staff_users": User.objects.filter(tenant=tenant, is_active=True)
+            .select_related("role", "branch")
+            .order_by("email"),
             "default_waste_reasons": DEFAULT_WASTE_REASONS,
         },
     )
@@ -164,3 +173,65 @@ def menu_rule_delete(request: HttpRequest, rule_id: UUID) -> HttpResponse:
     log_audit(request, "settings.menu_rule_delete", str(rule))
     rule.delete()
     return redirect("/pos/configuracion/#menu")
+
+
+def _company_admin(request: HttpRequest) -> Tenant:
+    """Branches and staff assignment: only admins who see every branch."""
+    tenant = current_tenant(request)
+    if tenant is None or request.user.branch_id is not None:  # type: ignore[union-attr]
+        raise PermissionDenied
+    return tenant
+
+
+@role_required("admin")
+@require_POST
+def branch_update(request: HttpRequest, branch_id: UUID) -> HttpResponse:
+    tenant = _company_admin(request)
+    branch = get_object_or_404(Branch, pk=branch_id, tenant=tenant)
+    name = request.POST.get("name", "").strip()[:80]
+    if not name:
+        messages.error(request, "La sucursal necesita un nombre")
+    elif (
+        Branch.objects.filter(tenant=tenant, name__iexact=name)
+        .exclude(pk=branch.pk)
+        .exists()
+    ):
+        messages.error(request, f"Ya existe la sucursal {name}")
+    else:
+        branch.name = name
+        branch.address = request.POST.get("address", "").strip()[:200]
+        branch.phone = request.POST.get("phone", "").strip()[:20]
+        branch.save(update_fields=["name", "address", "phone"])
+        log_audit(request, "branch.updated", branch.name)
+        messages.success(request, f"Sucursal {branch.name} guardada")
+    return redirect(f"{reverse('settings_hub')}#sucursales")
+
+
+@role_required("admin")
+@require_POST
+def user_branch(request: HttpRequest, user_id: UUID) -> HttpResponse:
+    """Bind a staff member to one branch, or give them every branch."""
+    tenant = _company_admin(request)
+    staff = get_object_or_404(User, pk=user_id, tenant=tenant)
+    if staff.pk == request.user.pk:
+        messages.error(request, "No puedes limitar tu propio usuario a una sucursal")
+        return redirect(f"{reverse('settings_hub')}#sucursales")
+    slug = request.POST.get("branch", "")
+    branch = (
+        get_object_or_404(Branch, tenant=tenant, slug=slug, is_active=True)
+        if slug
+        else None
+    )
+    staff.branch = branch
+    staff.save(update_fields=["branch"])
+    log_audit(
+        request,
+        "user.branch",
+        staff.email,
+        branch.name if branch else "todas las sucursales",
+    )
+    messages.success(
+        request,
+        f"{staff.email}: {branch.name if branch else 'todas las sucursales'}",
+    )
+    return redirect(f"{reverse('settings_hub')}#sucursales")

@@ -15,7 +15,8 @@ from .models import Customer, CustomerPayment
 def _charges(customer: Customer):
     from gourmet.apps.orders.models import Payment
 
-    return Payment.objects.filter(
+    # Credit is the company's: a sale on credit in any branch counts.
+    return Payment._base_manager.filter(
         method=Payment.Method.CREDIT, order__customer=customer
     ).select_related("order")
 

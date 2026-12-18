@@ -89,7 +89,45 @@ TENANT_OWNED_KWARGS: dict[str, tuple[tuple[str, str], ...]] = {
     "user_id": (("accounts.User", "tenant_id"),),
     "reason_id": (("inventory.WasteReason", "tenant_id"),),
     "rule_id": (("menu.CategoryAvailabilityRule", "category__tenant_id"),),
+    "branch_id": (("accounts.Branch", "tenant_id"),),
 }
+
+
+# URL kwarg -> models it can name, with the lookup to the owning branch id. Staff
+# bound to one branch get 404 on the others' rows (the scoped managers already
+# hide them; this refuses before the view runs, like the tenant check).
+BRANCH_OWNED_KWARGS: dict[str, tuple[tuple[str, str], ...]] = {
+    "order_id": (("orders.Order", "branch_id"),),
+    "item_id": (("orders.OrderItem", "order__branch_id"),),
+    "split_id": (("orders.BillSplit", "order__branch_id"),),
+    "table_id": (("tables.Table", "branch_id"),),
+    "layout_id": (("tables.TableLayout", "branch_id"),),
+    "reservation_id": (("reservations.Reservation", "branch_id"),),
+    "employee_id": (("payroll.Employee", "branch_id"),),
+    "entry_id": (("payroll.TimeEntry", "employee__branch_id"),),
+    "branch_id": (("accounts.Branch", "pk"),),
+}
+
+
+def _owners_differ(
+    mapping: dict[str, tuple[tuple[str, str], ...]],
+    kwargs: dict[str, Any],
+    owner_id: Any,
+) -> bool:
+    for name, value in kwargs.items():
+        for label, owner_path in mapping.get(name, ()):
+            model = apps.get_model(label)
+            try:
+                owners = list(
+                    model._base_manager.filter(pk=value).values_list(
+                        owner_path, flat=True
+                    )[:1]
+                )
+            except (ValueError, ValidationError):
+                continue
+            if owners and owners[0] != owner_id:
+                return True
+    return False
 
 
 def names_foreign_object(kwargs: dict[str, Any], tenant_id: Any) -> bool:
@@ -98,20 +136,7 @@ def names_foreign_object(kwargs: dict[str, Any], tenant_id: Any) -> bool:
     Rows without a tenant count as foreign too: a restaurant's staff never
     works on legacy single-tenant data. Superusers skip this check upstream.
     """
-    for name, value in kwargs.items():
-        for label, owner_path in TENANT_OWNED_KWARGS.get(name, ()):
-            model = apps.get_model(label)
-            try:
-                owners = list(
-                    model.objects.filter(pk=value).values_list(owner_path, flat=True)[
-                        :1
-                    ]
-                )
-            except (ValueError, ValidationError):
-                continue
-            if owners and owners[0] != tenant_id:
-                return True
-    return False
+    return _owners_differ(TENANT_OWNED_KWARGS, kwargs, tenant_id)
 
 
 # Tenant-scoped models whose rows may legitimately have no tenant.
@@ -131,7 +156,7 @@ def tenant_scoped_models() -> list[Any]:
 
 
 def tenantless_queryset(model: Any) -> QuerySet:
-    qs = model._default_manager.filter(tenant__isnull=True)
+    qs = model._base_manager.filter(tenant__isnull=True)
     if model._meta.label == "accounts.User":
         qs = qs.filter(is_superuser=False)
     return qs
@@ -143,6 +168,9 @@ def guard_tenant_kwargs(user: Any, kwargs: dict[str, Any]) -> None:
         return
     tenant_id = getattr(user, "tenant_id", None)
     if tenant_id is not None and names_foreign_object(kwargs, tenant_id):
+        raise Http404
+    branch_id = getattr(user, "branch_id", None)
+    if branch_id is not None and _owners_differ(BRANCH_OWNED_KWARGS, kwargs, branch_id):
         raise Http404
 
 

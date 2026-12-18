@@ -8,6 +8,12 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from gourmet.apps.accounts.branches import (
+    BranchScopedManager,
+    OrderBranchManager,
+    assign_branch,
+)
+
 if TYPE_CHECKING:
     from gourmet.apps.menu.models import Product
     from gourmet.apps.tables.models import Table
@@ -39,6 +45,17 @@ class Order(models.Model):
         related_name="orders",
         db_index=True,
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="orders",
+        help_text="Sucursal; se asigna sola al crear (ver accounts/branches.py)",
+    )
+    branch_sources = ("table",)
+
+    objects = BranchScopedManager()
     table: models.ForeignKey[Table | None, Table | None] = models.ForeignKey(
         "tables.Table",
         on_delete=models.SET_NULL,
@@ -141,14 +158,18 @@ class Order(models.Model):
         return f"Order {self.pk} ({self.status})"
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding:
+            assign_branch(self, *self.branch_sources)
         if self._state.adding and not self.ticket:
-            # Daily turn number, restarted each local day, per restaurant.
+            # Daily turn number, restarted each local day, per branch.
             today = timezone.localdate()
-            same_day = Order.objects.filter(created_at__date=today)
+            same_day = Order._base_manager.filter(created_at__date=today)
             if self.tenant_id is None:
                 same_day = same_day.filter(tenant__isnull=True)
             else:
                 same_day = same_day.filter(tenant_id=self.tenant_id)
+                if self.branch_id is not None:
+                    same_day = same_day.filter(branch_id=self.branch_id)
             last = same_day.aggregate(m=models.Max("ticket"))["m"]
             self.ticket = (last or 0) + 1
         super().save(*args, **kwargs)
@@ -210,6 +231,8 @@ class OrderItem(models.Model):
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 
+    objects = OrderBranchManager()
+
     class Meta:
         ordering = ["priority", "created_at"]
 
@@ -253,6 +276,8 @@ class Payment(models.Model):
     reference: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
+    objects = OrderBranchManager()
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -286,6 +311,8 @@ class Invoice(models.Model):
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 
+    objects = OrderBranchManager()
+
     class Meta:
         ordering = ["-created_at"]
 
@@ -317,6 +344,8 @@ class BillSplit(models.Model):
     )
     paid: models.BooleanField[bool, bool] = models.BooleanField(default=False)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    objects = OrderBranchManager()
 
     class Meta:
         ordering = ["created_at"]
@@ -355,6 +384,17 @@ class DailyClose(models.Model):
         related_name="daily_closes",
         db_index=True,
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="daily_closes",
+        help_text="Sucursal; se asigna sola al crear (ver accounts/branches.py)",
+    )
+    branch_sources = ()
+
+    objects = BranchScopedManager()
     closed_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     closed_by: models.ForeignKey[Any, Any] = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True

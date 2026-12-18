@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
+from gourmet.apps.accounts.branches import company_wide
 from gourmet.apps.accounts.tenancy import current_tenant
 
 from .credit import balance as credit_balance
@@ -18,6 +19,7 @@ from .services import find_or_create, scoped, with_stats
 
 
 @role_required("waiter", "admin")
+@company_wide
 def customer_list(request):
     tenant = current_tenant(request)
     q = request.GET.get("q", "").strip()
@@ -51,6 +53,7 @@ def customer_list(request):
 
 
 @role_required("waiter", "admin")
+@company_wide
 def customer_detail(request, customer_id):
     tenant = current_tenant(request)
     customer = get_object_or_404(with_stats(scoped(tenant)), pk=customer_id)
@@ -89,6 +92,7 @@ def customer_detail(request, customer_id):
 
 @role_required("admin")
 @require_POST
+@company_wide
 def customer_delete(request, customer_id):
     """Erase a customer's personal data (Ley 1581); their orders stay anonymous."""
     customer = get_object_or_404(scoped(current_tenant(request)), pk=customer_id)

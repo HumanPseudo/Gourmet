@@ -57,3 +57,10 @@ def branding(request):
             "transfer_info": tenant.transfer_info,
         }
     }
+
+
+def branches(request):
+    """Active branch and, for company-wide staff, the branches to switch to."""
+    from .branch_views import branch_context
+
+    return branch_context(request)

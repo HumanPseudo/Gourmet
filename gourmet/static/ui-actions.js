@@ -33,3 +33,8 @@ document.addEventListener("click", (event) => {
 document.addEventListener("focusin", (event) => {
   if (event.target.matches("input[data-select-on-focus]")) event.target.select();
 });
+// Submit a form as soon as one of its selects changes (branch switcher).
+document.addEventListener("change", (event) => {
+  const select = event.target.closest("select[data-autosubmit]");
+  if (select && select.form) select.form.requestSubmit();
+});

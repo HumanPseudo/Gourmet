@@ -24,7 +24,8 @@ from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
-from gourmet.apps.accounts.models import Tenant
+from gourmet.apps.accounts.branches import branch_scope
+from gourmet.apps.accounts.models import Branch, Tenant
 from gourmet.apps.accounts.net import client_ip
 from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.customers.models import normalize_phone
@@ -58,6 +59,23 @@ def _link_tenant(request: HttpRequest, slug: str) -> Tenant:
     return tenant
 
 
+def _link_branch(request: HttpRequest, tenant: Tenant, slug: str) -> Branch | None:
+    """Branch the customer orders from: the only one, ``?sucursal=``, or their pick.
+
+    ``None`` means the company has several and the customer has not chosen yet.
+    """
+    branches = list(Branch.objects.filter(tenant=tenant, is_active=True))
+    if len(branches) == 1:
+        return branches[0]
+    by_slug = {b.slug: b for b in branches}
+    key = f"link_branch:{slug}"
+    wanted = request.GET.get("sucursal", "")
+    if wanted in by_slug:
+        request.session[key] = wanted
+        return by_slug[wanted]
+    return by_slug.get(request.session.get(key, ""))
+
+
 def _key(slug: str) -> str:
     return f"@{slug}"
 
@@ -72,6 +90,16 @@ def _render_cart(request: HttpRequest, slug: str) -> HttpResponse:
 
 def link_menu(request: HttpRequest, slug: str) -> HttpResponse:
     tenant = _link_tenant(request, slug)
+    branch = _link_branch(request, tenant, slug)
+    if branch is None:
+        return render(
+            request,
+            "pos/customer/link_branch_pick.html",
+            {
+                "branches": Branch.objects.filter(tenant=tenant, is_active=True),
+                "link_slug": slug,
+            },
+        )
     now = timezone.localtime()
     categories = [
         c
@@ -93,6 +121,7 @@ def link_menu(request: HttpRequest, slug: str) -> HttpResponse:
             "products": products,
             "categories": categories,
             "last_link_order": (request.session.get(SESSION_ORDERS) or [None])[-1],
+            "link_branch": branch,
             **_cart(request, slug),
         },
     )
@@ -206,8 +235,9 @@ def _tax_preview(cart_lines: list[dict], tenant: Tenant) -> Decimal:
 
 def link_checkout(request: HttpRequest, slug: str) -> HttpResponse:
     tenant = _link_tenant(request, slug)
+    branch = _link_branch(request, tenant, slug)
     cart = _cart(request, slug)
-    if not cart["cart_count"]:
+    if not cart["cart_count"] or branch is None:
         return redirect("link_menu", slug=slug)
     errors: list[str] = []
     if request.method == "POST":
@@ -226,20 +256,21 @@ def link_checkout(request: HttpRequest, slug: str) -> HttpResponse:
             data = request.POST
             delivery = data["fulfillment"] == Order.Fulfillment.DELIVERY
             try:
-                order = OrderService.create_link_order(
-                    tenant,
-                    _get_cart_lines(request, _key(slug)),
-                    customer_name=data["customer_name"].strip()[:100],
-                    customer_phone=data["customer_phone"],
-                    fulfillment=data["fulfillment"],
-                    delivery_address=(
-                        data.get("delivery_address", "").strip()[:250]
-                        if delivery
-                        else ""
-                    ),
-                    notes=data.get("notes", "").strip()[:300],
-                    client_ip=ip,
-                )
+                with branch_scope(branch):  # the order lands in the chosen branch
+                    order = OrderService.create_link_order(
+                        tenant,
+                        _get_cart_lines(request, _key(slug)),
+                        customer_name=data["customer_name"].strip()[:100],
+                        customer_phone=data["customer_phone"],
+                        fulfillment=data["fulfillment"],
+                        delivery_address=(
+                            data.get("delivery_address", "").strip()[:250]
+                            if delivery
+                            else ""
+                        ),
+                        notes=data.get("notes", "").strip()[:300],
+                        client_ip=ip,
+                    )
             except ValueError as exc:
                 errors = [str(exc)]
             else:
@@ -265,6 +296,7 @@ def link_checkout(request: HttpRequest, slug: str) -> HttpResponse:
                 )
             },
             "delivery_enabled": tenant.order_link_delivery,
+            "link_branch": branch,
             "tax": (tax := _tax_preview(cart["cart_lines"], tenant)),
             "grand_total": cart["cart_total"] + tax,
         },
@@ -301,8 +333,9 @@ def link_order_status(request: HttpRequest, slug: str, order_id: UUID) -> HttpRe
     )
 
 
-def _public_url(request: HttpRequest, tenant: Tenant) -> str:
-    return request.build_absolute_uri(reverse("link_menu", args=[tenant.slug]))
+def _public_url(request: HttpRequest, tenant: Tenant, branch: str = "") -> str:
+    url = request.build_absolute_uri(reverse("link_menu", args=[tenant.slug]))
+    return f"{url}?sucursal={branch}" if branch else url
 
 
 @role_required("admin")
@@ -339,10 +372,21 @@ def link_settings(request: HttpRequest) -> HttpResponse:
         .order_by("-created_at")
         .prefetch_related("items")[:20]
     )
+    branches = list(Branch.objects.filter(tenant=tenant, is_active=True))
     return render(
         request,
         "pos/orders/link_settings.html",
-        {"tenant": tenant, "url": _public_url(request, tenant), "orders": orders},
+        {
+            "tenant": tenant,
+            "url": _public_url(request, tenant),
+            "orders": orders,
+            # With several branches, one link per branch skips the branch picker.
+            "branch_links": [
+                (b, _public_url(request, tenant, b.slug)) for b in branches
+            ]
+            if len(branches) > 1
+            else [],
+        },
     )
 
 
@@ -352,9 +396,16 @@ def link_qr(request: HttpRequest) -> HttpResponse:
     if tenant is None:
         raise Http404
     buf = io.BytesIO()
-    qrcode.make(_public_url(request, tenant), box_size=12, border=2).save(buf)
-    response = HttpResponse(buf.getvalue(), content_type="image/png")
-    response["Content-Disposition"] = (
-        f'attachment; filename="pedidos-{tenant.slug}.png"'
+    branch = (
+        Branch.objects.filter(
+            tenant=tenant, slug=request.GET.get("sucursal", ""), is_active=True
+        )
+        .values_list("slug", flat=True)
+        .first()
+        or ""
     )
+    qrcode.make(_public_url(request, tenant, branch), box_size=12, border=2).save(buf)
+    response = HttpResponse(buf.getvalue(), content_type="image/png")
+    name = "-".join(filter(None, ["pedidos", tenant.slug, branch]))
+    response["Content-Disposition"] = f'attachment; filename="{name}.png"'
     return response

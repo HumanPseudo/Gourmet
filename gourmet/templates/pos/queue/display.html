@@ -31,7 +31,7 @@
       <h1>{{ brand.name }}</h1>
       {% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="">{% endif %}
     </header>
-    <div hx-get="{% url 'queue_board' token %}" hx-trigger="every 5s" hx-swap="innerHTML">
+    <div hx-get="{% url 'queue_board' token %}{% if branch_slug %}?sucursal={{ branch_slug|urlencode }}{% endif %}" hx-trigger="every 5s" hx-swap="innerHTML">
       {% include "pos/queue/_board.html" %}
     </div>
     <script src="{% static 'vendor/htmx.min.js' %}"></script>

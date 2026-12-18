@@ -9,7 +9,7 @@ from django.contrib.auth.signals import (
     user_login_failed,
 )
 from django.core.exceptions import ValidationError
-from django.db.models.signals import pre_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from .audit import log_audit
@@ -52,3 +52,31 @@ def _require_tenant(sender, instance, raw=False, **kwargs):
         raise ValidationError(
             f"{meta.verbose_name} needs a tenant: select a restaurant first."
         )
+
+
+@receiver(post_save, sender="accounts.Tenant")
+def _default_branch(sender, instance, created, raw=False, **kwargs):
+    """Every company starts with one branch, so its data always has a place."""
+    if created and not raw:
+        from .models import Branch
+
+        Branch.default_for(instance.pk)
+
+
+@receiver(pre_save)
+def _assign_branch(sender, instance, raw=False, **kwargs):
+    """New operational rows land in a branch of their own company."""
+    sources = getattr(sender, "branch_sources", None)
+    if raw or sources is None or not instance._state.adding:
+        return
+    from .branches import assign_branch
+    from .models import Branch
+
+    assign_branch(instance, *sources)
+    if (
+        instance.branch_id is not None
+        and not Branch.objects.filter(
+            pk=instance.branch_id, tenant_id=instance.tenant_id
+        ).exists()
+    ):
+        raise ValidationError("La sucursal no pertenece a esta empresa.")

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .audit import log_audit
 from .auth import role_required
-from .models import FONT_PAIRS, Role, Tenant, TenantModule, User
+from .branches import create_branch, deactivate_problem
+from .models import FONT_PAIRS, Branch, Role, Tenant, TenantModule, User
 from .tenancy import MODULE_REGISTRY, ensure_tenant_modules, tenant_module_map
 
 
@@ -129,6 +133,39 @@ def superadmin_tenant_detail(request, tenant_id):
                 )
             messages.success(request, "Tenant actualizado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
+        if action == "create_branch":
+            try:
+                branch = create_branch(
+                    tenant,
+                    request.POST.get("branch_name", ""),
+                    request.POST.get("branch_address", ""),
+                )
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            else:
+                log_audit(request, "branch.created", branch.name, tenant=tenant)
+                messages.success(request, f"Sucursal {branch.name} creada")
+            return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
+        if action == "toggle_branch":
+            try:
+                branch_id = uuid.UUID(request.POST.get("branch_id", ""))
+            except ValueError:
+                raise Http404 from None
+            branch = get_object_or_404(Branch, pk=branch_id, tenant=tenant)
+            problem = deactivate_problem(branch) if branch.is_active else None
+            if problem:
+                messages.error(request, problem)
+            else:
+                branch.is_active = not branch.is_active
+                branch.save(update_fields=["is_active"])
+                log_audit(
+                    request,
+                    "branch.activated" if branch.is_active else "branch.deactivated",
+                    branch.name,
+                    tenant=tenant,
+                )
+                messages.success(request, f"Sucursal {branch.name} actualizada")
+            return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
         if action == "create_user":
             email = (request.POST.get("email") or "").strip().lower()
             name = (request.POST.get("user_name") or "").strip()
@@ -140,18 +177,26 @@ def superadmin_tenant_detail(request, tenant_id):
                 messages.error(request, "El email ya existe")
             else:
                 role, _ = Role.objects.get_or_create(tenant=tenant, name=role_name)
+                branch = Branch.objects.filter(
+                    tenant=tenant, slug=request.POST.get("branch", "")
+                ).first()  # empty: every branch of the company
                 User.objects.create_user(
                     email=email,
                     password=password,
                     name=name,
                     tenant=tenant,
                     role=role,
+                    branch=branch,
                     is_staff=True,
                 )
                 messages.success(request, f"Usuario {email} creado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
     modules = TenantModule.objects.filter(tenant=tenant).order_by("module")
-    users = User.objects.filter(tenant=tenant).select_related("role").order_by("email")
+    users = (
+        User.objects.filter(tenant=tenant)
+        .select_related("role", "branch")
+        .order_by("email")
+    )
     roles = Role.objects.filter(tenant=tenant).order_by("name")
     return render(
         request,
@@ -163,6 +208,7 @@ def superadmin_tenant_detail(request, tenant_id):
             "modules": modules,
             "users": users,
             "roles": roles,
+            "branches": Branch.objects.filter(tenant=tenant),
             "module_registry": MODULE_REGISTRY,
         },
     )

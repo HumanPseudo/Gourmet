@@ -163,6 +163,55 @@ class Tenant(models.Model):
         return self.name
 
 
+class Branch(models.Model):
+    """A location (sucursal) of a company. Every company has at least one."""
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    tenant: models.ForeignKey[Tenant, Tenant] = models.ForeignKey(
+        Tenant, on_delete=models.CASCADE, related_name="branches"
+    )
+    tenant_id: uuid.UUID
+    name: models.CharField[str, str] = models.CharField(max_length=80)
+    slug: models.SlugField[str, str] = models.SlugField(
+        max_length=80, help_text="Identifica la sucursal en links públicos"
+    )
+    address: models.CharField[str, str] = models.CharField(
+        max_length=200, blank=True, default=""
+    )
+    phone: models.CharField[str, str] = models.CharField(
+        max_length=20, blank=True, default=""
+    )
+    is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    DEFAULT_NAME = "Principal"
+
+    class Meta:
+        ordering = ["created_at", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "slug"], name="accounts_branch_tenant_slug_uniq"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @classmethod
+    def default_for(cls, tenant_id: Any) -> Branch:
+        """The company's first active branch, created if it has none."""
+        branch = cls.objects.filter(tenant_id=tenant_id, is_active=True).first()
+        if branch is None:
+            branch, _ = cls.objects.get_or_create(
+                tenant_id=tenant_id,
+                slug="principal",
+                defaults={"name": cls.DEFAULT_NAME},
+            )
+        return branch
+
+
 class Role(models.Model):
     """
     Model representing user roles (e.g., Admin, Manager, Customer).
@@ -271,6 +320,16 @@ class User(AbstractUser):
         related_name="users",
     )
     role_id: uuid.UUID | None
+    branch: models.ForeignKey[Branch | None, Branch | None] = models.ForeignKey(
+        Branch,
+        # Never fall back to "all branches" because a branch disappeared.
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="users",
+        help_text="Vacío = todas las sucursales de la empresa",
+    )
+    branch_id: uuid.UUID | None
     is_staff: bool
     is_active: bool
 

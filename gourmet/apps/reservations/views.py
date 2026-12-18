@@ -13,7 +13,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.auth import role_required
-from gourmet.apps.accounts.models import Tenant
+from gourmet.apps.accounts.branches import branch_scope
+from gourmet.apps.accounts.models import Branch, Tenant
 from gourmet.apps.accounts.net import client_ip
 from gourmet.apps.accounts.tenancy import current_tenant as _tenant
 from gourmet.apps.accounts.tenancy import tenant_module_map
@@ -269,6 +270,13 @@ def public_reservation(request, slug: str | None = None):
     if tenant is not None:
         request.tenant = tenant  # branding on the public page
     errors: list[str] = []
+    branches = (
+        list(Branch.objects.filter(tenant=tenant, is_active=True)) if tenant else []
+    )
+    if len(branches) < 2:
+        branches = []  # one branch: nothing to choose
+    chosen = request.POST.get("sucursal", "")
+    branch = next((b for b in branches if b.slug == chosen), None)
     if request.method == "POST":
         ip = client_ip(request) or None
         # Counted in the database so the limit holds across workers and restarts.
@@ -279,20 +287,23 @@ def public_reservation(request, slug: str | None = None):
         ).count()
         reserved_for = _parse_reserved_for(request)
         errors = _public_errors(request, reserved_for)
+        if branches and branch is None:
+            errors.append("Elige la sede.")
         if recent >= PUBLIC_MAX_PER_HOUR:
             errors = ["Demasiadas reservas desde esta conexión. Llámanos por favor."]
         if not errors and reserved_for is not None:
-            reservation = ReservationService.create(
-                customer_name=request.POST["customer_name"].strip()[:150],
-                customer_phone=request.POST["customer_phone"].strip()[:30],
-                party_size=int(request.POST["party_size"]),
-                reserved_for=reserved_for,
-                table_id=None,
-                notes=request.POST.get("notes", "").strip()[:300],
-                tenant=tenant,
-                source=Reservation.Source.ONLINE,
-                client_ip=ip,
-            )
+            with branch_scope(branch):  # None: the company's only branch
+                reservation = ReservationService.create(
+                    customer_name=request.POST["customer_name"].strip()[:150],
+                    customer_phone=request.POST["customer_phone"].strip()[:30],
+                    party_size=int(request.POST["party_size"]),
+                    reserved_for=reserved_for,
+                    table_id=None,
+                    notes=request.POST.get("notes", "").strip()[:300],
+                    tenant=tenant,
+                    source=Reservation.Source.ONLINE,
+                    client_ip=ip,
+                )
             return render(
                 request,
                 "pos/reservations/public_done.html",
@@ -305,5 +316,7 @@ def public_reservation(request, slug: str | None = None):
             "errors": errors,
             "form": request.POST,
             "min_date": timezone.localdate().isoformat(),
+            "branches": branches,
+            "chosen_branch": chosen,
         },
     )
