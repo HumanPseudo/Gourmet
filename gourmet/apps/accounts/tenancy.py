@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Any
 
+from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
+from django.http import Http404
 
 from .models import Tenant, TenantModule
 
@@ -58,3 +62,67 @@ def tenant_module_map(tenant: Tenant | None) -> dict[str, bool]:
     rows = TenantModule.objects.filter(tenant=tenant)
     existing = {r.module: r.enabled for r in rows}
     return {k: existing.get(k, True) for k in MODULE_KEYS}
+
+
+# URL kwarg -> models it can name, with the lookup to the owning tenant id.
+# UUIDs are unique across models, so checking every candidate is safe.
+TENANT_OWNED_KWARGS: dict[str, tuple[tuple[str, str], ...]] = {
+    "order_id": (("orders.Order", "tenant_id"),),
+    "item_id": (
+        ("orders.OrderItem", "order__tenant_id"),
+        ("inventory.InventoryItem", "tenant_id"),
+    ),
+    "split_id": (("orders.BillSplit", "order__tenant_id"),),
+    "promotion_id": (("orders.Promotion", "tenant_id"),),
+    "product_id": (("menu.Product", "tenant_id"),),
+    "category_id": (("menu.Category", "tenant_id"),),
+    "table_id": (("tables.Table", "tenant_id"),),
+    "layout_id": (("tables.TableLayout", "tenant_id"),),
+    "customer_id": (("customers.Customer", "tenant_id"),),
+    "employee_id": (("payroll.Employee", "tenant_id"),),
+    "entry_id": (("payroll.TimeEntry", "employee__tenant_id"),),
+    "supplier_id": (("inventory.Supplier", "tenant_id"),),
+    "po_id": (("inventory.PurchaseOrder", "tenant_id"),),
+    "recipe_id": (("inventory.ProductRecipe", "product__tenant_id"),),
+    "reservation_id": (("reservations.Reservation", "tenant_id"),),
+    "role_id": (("accounts.Role", "tenant_id"),),
+    "user_id": (("accounts.User", "tenant_id"),),
+}
+
+
+def names_foreign_object(kwargs: dict[str, Any], tenant_id: Any) -> bool:
+    """True if a URL kwarg points at an object owned by another tenant.
+
+    Objects without a tenant (legacy single-tenant rows) are left to the view.
+    """
+    for name, value in kwargs.items():
+        for label, owner_path in TENANT_OWNED_KWARGS.get(name, ()):
+            model = apps.get_model(label)
+            try:
+                owner = (
+                    model.objects.filter(pk=value)
+                    .values_list(owner_path, flat=True)
+                    .first()
+                )
+            except (ValueError, ValidationError):
+                continue
+            if owner is not None and owner != tenant_id:
+                return True
+    return False
+
+
+def guard_tenant_kwargs(user: Any, kwargs: dict[str, Any]) -> None:
+    """Raise Http404 when a scoped user names another tenant's object."""
+    if user is None or getattr(user, "is_superuser", False):
+        return
+    tenant_id = getattr(user, "tenant_id", None)
+    if tenant_id is not None and names_foreign_object(kwargs, tenant_id):
+        raise Http404
+
+
+def is_anonymous_unscoped(request) -> bool:
+    """Public request with no tenant from host or user: must see nothing."""
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated:
+        return False
+    return getattr(request, "tenant", None) is None

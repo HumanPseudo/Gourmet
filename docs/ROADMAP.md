@@ -9,7 +9,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | 2 — Gestión de negocio | 21/28 |
 | 3 — Back office | 18/19 |
 | 4 — Integraciones | 3/14 |
-| 5 — Multi-tenant | 14/20 |
+| 5 — Multi-tenant | 15/20 |
 
 ## MVP piloto (decidido 2026-12-17)
 
@@ -235,7 +235,7 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 
 - [x] Scoping por tenant en middleware y servicios (`current_tenant`)
 - [x] Prueba de aislamiento del corte de caja
-- [ ] Pruebas de fuga para el resto de módulos
+- [x] Pruebas de fuga para todos los módulos (barrido de URLs con dos tenants + guard central)
 - [ ] Almacenamiento de imágenes aislado por tenant
 
 ---

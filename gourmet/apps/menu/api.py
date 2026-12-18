@@ -3,15 +3,15 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
 from ninja import Router
 from ninja.pagination import paginate
 
 from gourmet.apps.accounts.auth import AdminTokenAuth
-from gourmet.apps.accounts.tenancy import current_tenant
+from gourmet.apps.accounts.tenancy import current_tenant, is_anonymous_unscoped
 from gourmet.apps.schemas import MessageOut
 
-from .models import Product
+from .models import Category, Product
 from .schemas import CategoryIn, CategoryOut, ProductIn, ProductOut
 from .services import CategoryService, ProductService
 
@@ -24,6 +24,8 @@ router = Router(auth=None)
 @router.get("/categories", response=list[CategoryOut], summary="List all categories")
 @paginate
 def list_categories(request: HttpRequest) -> Any:
+    if is_anonymous_unscoped(request):
+        return Category.objects.none()
     tenant = current_tenant(request)
     return CategoryService.list(tenant=tenant)
 
@@ -51,6 +53,8 @@ def create_category(
     summary="Get category by ID",
 )
 def get_category(request: HttpRequest, category_id: UUID) -> CategoryOut:
+    if is_anonymous_unscoped(request):
+        raise Http404
     tenant = current_tenant(request)
     return CategoryOut.model_validate(CategoryService.get(category_id, tenant=tenant))
 
@@ -92,6 +96,8 @@ def delete_category(request: HttpRequest, category_id: UUID) -> dict[str, str]:
 @router.get("/products", response=list[ProductOut], summary="List all products")
 @paginate
 def list_products(request: HttpRequest) -> Any:
+    if is_anonymous_unscoped(request):
+        return Product.objects.none()
     tenant = current_tenant(request)
     return ProductService.list(tenant=tenant)
 
@@ -119,6 +125,8 @@ def create_product(
     summary="Get product by ID",
 )
 def get_product(request: HttpRequest, product_id: UUID) -> Product:
+    if is_anonymous_unscoped(request):
+        raise Http404
     tenant = current_tenant(request)
     return ProductService.get(product_id, tenant=tenant)
 

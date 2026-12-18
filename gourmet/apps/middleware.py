@@ -58,3 +58,24 @@ class TenantMiddleware:
             else:
                 request.tenant = getattr(user, "tenant", None) or host_tenant
         return self.get_response(request)
+
+
+class TenantObjectGuardMiddleware:
+    """404 before any view runs if a URL kwarg names another tenant's object.
+
+    Covers session users. API token users are checked in ``TokenAuth``.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        from gourmet.apps.accounts.tenancy import guard_tenant_kwargs
+
+        user = getattr(request, "user", None)
+        if view_kwargs and user is not None and user.is_authenticated:
+            guard_tenant_kwargs(user, view_kwargs)
+        return None
