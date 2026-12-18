@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block head_title %}Configurar verificación en dos pasos | Gourmet{% endblock %}
+{% block container_class %}g-container{% endblock %}
+{% block content %}
+<div style="max-width:520px;margin:32px auto 0;">
+  <p class="g-eyebrow">Acceso de plataforma</p>
+  <h1 style="margin-bottom:12px;">Configura la verificación en dos pasos</h1>
+  <p class="g-lead" style="margin-bottom:24px;">Las cuentas de plataforma necesitan un segundo factor. Escanea el código con Google Authenticator, Microsoft Authenticator, 1Password u otra app TOTP y escribe el código que muestra.</p>
+  <div class="g-panel g-panel-pad">
+    <div style="max-width:220px;margin:0 auto 16px;background:#fff;padding:8px;" aria-label="Código QR para la app autenticadora">{{ qr_svg|safe }}</div>
+    <div class="g-field">
+      <label class="g-label" for="mfa-secret">¿No puedes escanear? Escribe esta clave</label>
+      <input type="text" id="mfa-secret" class="g-input" value="{{ secret }}" readonly data-select-on-focus style="font-family:monospace;" />
+    </div>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}" />
+      {% if error %}<div class="g-alert g-alert-error" role="alert">{{ error }}</div>{% endif %}
+      <div class="g-field">
+        <label class="g-label" for="mfa-code">Código de 6 dígitos</label>
+        <input type="text" name="code" id="mfa-code" class="g-input" inputmode="numeric"
+               autocomplete="one-time-code" maxlength="6" required autofocus />
+      </div>
+      <button type="submit" class="g-btn g-btn-primary g-btn-block">Activar</button>
+    </form>
+    <form method="post" action="{% url 'logout' %}" style="margin-top:12px;">
+      {% csrf_token %}
+      <button type="submit" class="g-btn g-btn-block">Cerrar sesión</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

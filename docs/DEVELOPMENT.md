@@ -65,6 +65,11 @@ CORS_ALLOWED_ORIGINS=["https://gourmet.chomelo.org"]
 `REDIS_URL=rediss://:clave@host:puerto/0`; para desactivarlo, `REDIS_URL=` vacío
 (el deploy avisará con `gourmet.W003`). Estado: `GET /-/cache/`.
 
+En producción el superusuario debe configurar la verificación en dos pasos en su
+primer ingreso (QR para la app autenticadora y 10 códigos de recuperación). Si pierde
+el teléfono y los códigos: `docker compose exec app python manage.py reset_mfa <email>`.
+`MFA_SUPERUSER=false` la desactiva (no recomendado); en desarrollo está apagada.
+
 `compose.yaml` reenvía esas variables al contenedor; si falta `ALLOWED_HOSTS`, el
 `check --deploy` del entrypoint falla con `gourmet.E001` y el contenedor no arranca.
 `SUPERUSER_PASSWORD` debe quedar vacío salvo que se quiera crear o rotar el

@@ -20,6 +20,7 @@ from gourmet.apps.schemas import MessageOut
 from gourmet.apps.tables.api import router as tables_router
 
 from .auth import AdminTokenAuth, PlatformSuperAdminAuth, TokenAuth
+from .mfa_views import check_code, confirmed_device, mfa_required
 from .models import AuthToken, Role, User
 from .schemas import (
     AuthTokenOut,
@@ -73,8 +74,10 @@ def register(
     "/auth/login",
     auth=None,
     tags=["Auth"],
-    response={200: AuthTokenOut, 401: MessageOut, 429: MessageOut},
+    response={200: AuthTokenOut, 401: MessageOut, 403: MessageOut, 429: MessageOut},
     summary="Login and get auth token",
+    description="Platform superusers with MFA on also send `otp`: the authenticator "
+    "code or a recovery code.",
 )
 def login_view(
     request: HttpRequest, payload: LoginIn
@@ -86,6 +89,11 @@ def login_view(
         lockout.register_failure(payload.email, request)
         return 401, {"detail": "Invalid credentials"}
     lockout.reset(payload.email, request)
+    if mfa_required(user):
+        if confirmed_device(user) is None:
+            return 403, {"detail": "Set up two-step verification on the web first"}
+        if not check_code(user, payload.otp, request):
+            return 401, {"detail": "Invalid or missing verification code"}
     token = AuthToken.create_token(user)
     return 200, AuthTokenOut(token=token.plaintext, user=UserOut.model_validate(user))
 

@@ -16,6 +16,7 @@ class RegisterIn(Schema):
 class LoginIn(Schema):
     email: str
     password: str
+    otp: str = ""  # authenticator or recovery code; required for superusers
 
 
 class RoleOut(Schema):

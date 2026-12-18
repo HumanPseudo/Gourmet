@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block head_title %}Códigos de recuperación | Gourmet{% endblock %}
+{% block container_class %}g-container{% endblock %}
+{% block content %}
+<div style="max-width:520px;margin:32px auto 0;">
+  <p class="g-eyebrow">Verificación en dos pasos activa</p>
+  <h1 style="margin-bottom:12px;">Guarda tus códigos de recuperación</h1>
+  <p class="g-lead" style="margin-bottom:24px;">Cada código sirve una sola vez si pierdes el teléfono. No se volverán a mostrar: guárdalos en tu gestor de contraseñas o imprímelos.</p>
+  <div class="g-panel g-panel-pad">
+    <ul id="recovery-codes" style="list-style:none;padding:0;columns:2;font-family:monospace;font-size:1.1rem;line-height:2;">
+      {% for code in codes %}<li>{{ code }}</li>{% endfor %}
+    </ul>
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button type="button" class="g-btn" data-copy="{{ codes|join:' ' }}">Copiar</button>
+      <button type="button" class="g-btn" data-print>Imprimir</button>
+      <a class="g-btn g-btn-primary" href="{{ next }}" style="margin-left:auto;">Ya los guardé</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
