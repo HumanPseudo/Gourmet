@@ -60,7 +60,7 @@
           style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-weight:700;"
         >
           <span>Precio base</span>
-          <span style="color:var(--color-success);">{{ product.price|floatformat:2|peso }}</span>
+          <span style="color:var(--color-success);">{{ product.shown_price|floatformat:2|peso }}</span>
         </div>
 
         {% if not orderable %}

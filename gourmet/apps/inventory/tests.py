@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from gourmet.apps.accounts.models import AuthToken, User
+from gourmet.apps.inventory.stock import branch_for, set_levels, stock_of
 from gourmet.apps.menu.models import Category, Product
 
 from .models import InventoryItem, ProductRecipe
@@ -21,12 +22,9 @@ class InventoryAPITests(TestCase):
         )
         self.token = AuthToken.create_token(self.admin)
         self.item = InventoryItem.objects.create(
-            name="Flour",
-            unit="kg",
-            stock=Decimal("10.000"),
-            min_stock=Decimal("2.000"),
-            cost_price=Decimal("1.50"),
+            name="Flour", unit="kg", cost_price=Decimal("1.50")
         )
+        set_levels(self.item, None, stock=Decimal("10"), min_stock=Decimal("2"))
 
     def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
@@ -69,7 +67,8 @@ class InventoryAPITests(TestCase):
         return {"status": response.status_code, "data": response.json()}
 
     def test_list_items(self) -> None:
-        InventoryItem.objects.create(name="Sugar", unit="kg", stock=Decimal("5"))
+        sugar = InventoryItem.objects.create(name="Sugar", unit="kg")
+        set_levels(sugar, None, stock=Decimal("5"))
         result = self._get("/api/inventory/items")
         assert result["status"] == 200
         assert result["data"]["count"] == 2
@@ -108,12 +107,8 @@ class InventoryAPITests(TestCase):
         assert not InventoryItem.objects.filter(pk=self.item.pk).exists()
 
     def test_low_stock(self) -> None:
-        InventoryItem.objects.create(
-            name="Low",
-            unit="unit",
-            stock=Decimal("1"),
-            min_stock=Decimal("5"),
-        )
+        low = InventoryItem.objects.create(name="Low", unit="unit")
+        set_levels(low, None, stock=Decimal("1"), min_stock=Decimal("5"))
         result = self._get("/api/inventory/items/low-stock")
         assert result["status"] == 200
         assert any(i["name"] == "Low" for i in result["data"])
@@ -248,10 +243,10 @@ class PurchasingTests(TestCase):
             tenant=self.tenant,
             name="Papa",
             unit="kg",
-            stock=Decimal("10"),
-            min_stock=Decimal("20"),
             cost_price=Decimal("4000"),
         )
+        self.branch = branch_for(self.tenant)
+        set_levels(self.papa, self.branch, stock=Decimal("10"), min_stock=Decimal("20"))
         self.supplier = Supplier.objects.create(
             tenant=self.tenant, name="Abastos", phone="3005556677"
         )
@@ -275,7 +270,7 @@ class PurchasingTests(TestCase):
         assert weighted_cost(self.papa, self.D("10"), self.D("5000")) == self.D(
             "4500.00"
         )
-        self.papa.stock = self.D("0")
+        set_levels(self.papa, self.branch, stock=self.D("0"))
         assert weighted_cost(self.papa, self.D("5"), self.D("6000")) == self.D(
             "6000.00"
         )
@@ -292,7 +287,7 @@ class PurchasingTests(TestCase):
         po.refresh_from_db()
         self.papa.refresh_from_db()
         assert po.status == PurchaseOrder.Status.RECEIVED
-        assert self.papa.stock == self.D("18")
+        assert stock_of(self.papa, self.branch) == self.D("18")
         # (10*4000 + 8*5000) / 18 = 4444.44
         assert self.papa.cost_price == self.D("4444.44")
         assert self.papa.previous_cost_price == self.D("4000")
@@ -307,7 +302,7 @@ class PurchasingTests(TestCase):
         )
         assert again.status_code == 302
         self.papa.refresh_from_db()
-        assert self.papa.stock == self.D("18")
+        assert stock_of(self.papa, self.branch) == self.D("18")
 
     def test_status_flow_and_cancel(self) -> None:
         from .models import PurchaseOrder
@@ -323,7 +318,7 @@ class PurchasingTests(TestCase):
         except ValueError:
             pass
         self.papa.refresh_from_db()
-        assert self.papa.stock == self.D("10")
+        assert stock_of(self.papa, self.branch) == self.D("10")
 
     def test_create_form_suggests_low_stock_and_creates_order(self) -> None:
         from .models import PurchaseOrder

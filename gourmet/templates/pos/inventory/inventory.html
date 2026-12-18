@@ -4,7 +4,7 @@
 {% block content %}
 <div>
   <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
-    <div><p class="g-eyebrow">Gestión</p><h1>Inventario</h1></div>
+    <div><p class="g-eyebrow">Gestión</p><h1>Inventario</h1>{% if by_branch %}<p class="g-muted" style="margin:4px 0 0;" data-testid="stock-branch">Stock de {{ stock_branch.name }}: entradas, ajustes y mínimos aplican a esta sucursal. Insumos, recetas y costos son de toda la empresa.</p>{% endif %}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a href="{% url 'purchase_list' %}" class="g-btn g-btn-primary g-btn-sm">Compras</a>
       <a href="{% url 'supplier_list' %}" class="g-btn g-btn-secondary g-btn-sm">Proveedores</a>
@@ -118,4 +118,26 @@
     </tbody>
   </table></div>
 </div>
+{% if by_branch %}
+<section id="stock-by-branch" class="g-panel g-panel-pad" style="margin-top:24px;" data-testid="stock-by-branch">
+  <h2 style="margin-top:0;">Stock por sucursal</h2>
+  <form method="post" action="{% url 'inventory_transfer' %}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:16px;">
+    {% csrf_token %}
+    <label style="margin:0;"><span class="g-label">Trasladar desde {{ stock_branch.name }}</span>
+      <select name="item" class="g-input" required>{% for item, amounts in by_branch.rows %}<option value="{{ item.pk }}">{{ item.name }} ({{ item.unit }})</option>{% endfor %}</select></label>
+    <label style="margin:0;"><span class="g-label">Cantidad</span><input type="number" name="quantity" step="0.001" min="0.001" required class="g-input" style="width:110px;"></label>
+    <label style="margin:0;"><span class="g-label">Hacia</span>
+      <select name="to" class="g-input" required>{% for b in by_branch.branches %}{% if b.pk != stock_branch.pk %}<option value="{{ b.pk }}">{{ b.name }}</option>{% endif %}{% endfor %}</select></label>
+    <button class="g-btn g-btn-secondary">Trasladar</button>
+  </form>
+  <div class="g-table-wrap"><table class="g-table">
+    <thead><tr><th>Insumo</th>{% for b in by_branch.branches %}<th style="text-align:right;">{{ b.name }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for item, amounts in by_branch.rows %}
+      <tr><td>{{ item.name }} <span class="g-muted">({{ item.unit }})</span></td>{% for amount in amounts %}<td style="text-align:right;font-variant-numeric:tabular-nums;">{{ amount|floatformat:2 }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
 {% endblock %}

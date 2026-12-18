@@ -199,7 +199,7 @@
 
       <div class="product-card__footer">
         <span class="product-card__price">
-          {{ product.price|floatformat:2|peso }}
+          {{ product.shown_price|floatformat:2|peso }}
         </span>
 
         {% if is_available %}

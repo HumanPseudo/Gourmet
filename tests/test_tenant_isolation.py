@@ -29,6 +29,7 @@ from gourmet.apps.inventory.models import (
     Supplier,
     WasteReason,
 )
+from gourmet.apps.inventory.stock import branch_for, set_levels
 from gourmet.apps.menu.models import Category, CategoryAvailabilityRule, Product
 from gourmet.apps.orders.models import BillSplit, Promotion
 from gourmet.apps.orders.services import OrderService
@@ -186,8 +187,9 @@ class TenantLeakSweepTests(TestCase):
             tenant=a, name=f"{MARK} promo", kind="percent", value=Decimal("10")
         )
         cls.inventory_item = InventoryItem.objects.create(
-            tenant=a, name=f"{MARK} harina", unit="kg", stock=Decimal("5")
+            tenant=a, name=f"{MARK} harina", unit="kg"
         )
+        set_levels(cls.inventory_item, branch_for(a), stock=Decimal("5"))
         cls.recipe = ProductRecipe.objects.create(
             product=cls.product, item=cls.inventory_item, quantity=Decimal("0.2")
         )

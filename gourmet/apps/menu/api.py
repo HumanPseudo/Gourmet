@@ -8,9 +8,11 @@ from ninja import Router
 from ninja.pagination import paginate
 
 from gourmet.apps.accounts.auth import AdminTokenAuth
+from gourmet.apps.accounts.branches import active_branch
 from gourmet.apps.accounts.tenancy import current_tenant, is_anonymous_unscoped
 from gourmet.apps.schemas import MessageOut
 
+from .branch_menu import for_branch
 from .models import Category, Product
 from .schemas import CategoryIn, CategoryOut, ProductIn, ProductOut
 from .services import CategoryService, ProductService
@@ -99,7 +101,8 @@ def list_products(request: HttpRequest) -> Any:
     if is_anonymous_unscoped(request):
         return Product.objects.none()
     tenant = current_tenant(request)
-    return ProductService.list(tenant=tenant)
+    # Staff (session or token) get their branch's menu; public reads the company's.
+    return for_branch(ProductService.list(tenant=tenant), active_branch())
 
 
 @router.post(

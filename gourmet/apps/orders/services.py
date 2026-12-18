@@ -5,6 +5,7 @@ import logging
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from django.conf import settings
@@ -16,7 +17,9 @@ from django.utils import timezone
 from gourmet.apps.customers.loyalty import points_value
 from gourmet.apps.customers.loyalty import settle as settle_loyalty
 from gourmet.apps.customers.models import Customer
+from gourmet.apps.inventory import stock as stock_levels
 from gourmet.apps.inventory.models import InventoryMovement, ProductRecipe
+from gourmet.apps.menu import branch_menu
 from gourmet.apps.menu.models import Product
 from gourmet.apps.menu.services import MenuOptionService
 from gourmet.apps.tables.models import Table
@@ -238,7 +241,8 @@ class OrderService:
                 product,
                 option_value_ids,
             )
-            unit_price = (product.price + price_delta).quantize(Decimal("0.01"))
+            base = branch_menu.price_for(product, order.branch)
+            unit_price = (base + price_delta).quantize(Decimal("0.01"))
             OrderService.add_item(
                 order.pk,
                 product.pk,
@@ -310,9 +314,13 @@ class OrderService:
         product = get_object_or_404(pqs)
         if not product.is_available:
             raise ValueError(f"{product.name} está agotado")
+        if not branch_menu.sold_in(product, order.branch):
+            raise ValueError(f"{product.name} no se vende en esta sucursal")
         tax_rate = tax_rate_for(product.tax_type, order.tenant)
         final_price = (
-            unit_price if unit_price is not None else product.price
+            unit_price
+            if unit_price is not None
+            else branch_menu.price_for(product, order.branch)
         ).quantize(Decimal("0.01"))
         return OrderItem.objects.create(
             order=order,
@@ -382,7 +390,8 @@ class OrderService:
             item.product,
             option_value_ids,
         )
-        unit_price = (item.product.price + delta).quantize(Decimal("0.01"))
+        base = branch_menu.price_for(item.product, item.order.branch)
+        unit_price = (base + delta).quantize(Decimal("0.01"))
         item.quantity = quantity
         item.selected_options = selected_options
         item.product_price = unit_price
@@ -405,7 +414,9 @@ class OrderService:
         if item.status == OrderItem.Status.SERVED and requires_prep:
             raise ValueError("Un item servido no puede cancelarse")
         if item.status != OrderItem.Status.READY and item.product_id:
-            OrderService._reverse_inventory(item.product_id, item.quantity)
+            OrderService._reverse_inventory(
+                item.product_id, item.quantity, item.order.branch
+            )
         item.status = OrderItem.Status.CANCELLED
         item.save(update_fields=["status"])
 
@@ -448,11 +459,17 @@ class OrderService:
         item.save(update_fields=["status", "started_at", "notes"])
 
         if effect == "deduct" and item.product:
-            OrderService._deduct_inventory(item.product, item.quantity)
+            OrderService._deduct_inventory(
+                item.product, item.quantity, item.order.branch
+            )
         elif effect == "reverse" and item.product_id:
-            OrderService._reverse_inventory(item.product_id, item.quantity)
+            OrderService._reverse_inventory(
+                item.product_id, item.quantity, item.order.branch
+            )
         elif effect == "waste" and item.product_id:
-            OrderService._record_waste(item.product_id, item.quantity, reason)
+            OrderService._record_waste(
+                item.product_id, item.quantity, reason, item.order.branch
+            )
         return item
 
     @staticmethod
@@ -815,7 +832,9 @@ class OrderService:
                 OrderItem.Status.READY,
                 OrderItem.Status.SERVED,
             ):
-                OrderService._reverse_inventory(item.product_id, item.quantity)
+                OrderService._reverse_inventory(
+                    item.product_id, item.quantity, item.order.branch
+                )
         items.update(status=OrderItem.Status.CANCELLED)
         OrderService._release_table_if_free(order.table_id)
         return OrderService.get(order.pk, tenant=tenant)
@@ -908,30 +927,23 @@ class OrderService:
 
     # Inventario
     @staticmethod
-    def _deduct_inventory(product: Product, quantity: int) -> None:
+    def _deduct_inventory(product: Product, quantity: int, branch: Any) -> None:
+        """Take the recipe's ingredients from the branch that cooks the order."""
         recipes = ProductRecipe.objects.filter(product=product).select_related("item")
         for recipe in recipes:
             needed = recipe.quantity * quantity
-            item = recipe.item
-            if item.stock >= needed:
-                item.stock -= needed
-                item.save(update_fields=["stock"])
-                InventoryMovement.objects.create(
-                    item=item,
-                    type=InventoryMovement.Type.OUT,
-                    quantity=needed,
-                    reference="cocina:preparado",
-                )
-            else:
+            if not stock_levels.take(recipe.item, needed, branch, "cocina:preparado"):
                 logger.warning(
                     "Insufficient stock for %s: have %s, need %s",
-                    item.name,
-                    item.stock,
+                    recipe.item.name,
+                    stock_levels.stock_of(recipe.item, branch),
                     needed,
                 )
 
     @staticmethod
-    def _record_waste(product_id: UUID, quantity: int, reason: str = "") -> None:
+    def _record_waste(
+        product_id: UUID, quantity: int, reason: str = "", branch: Any = None
+    ) -> None:
         """Ingredients were already deducted when cooking; log them as waste."""
         recipes = ProductRecipe.objects.filter(product_id=product_id).select_related(
             "item"
@@ -942,23 +954,17 @@ class OrderService:
                 type=InventoryMovement.Type.WASTE,
                 quantity=recipe.quantity * quantity,
                 reference=f"merma:{reason}"[:100],
+                branch=branch,
             )
 
     @staticmethod
-    def _reverse_inventory(product_id: UUID, quantity: int) -> None:
+    def _reverse_inventory(product_id: UUID, quantity: int, branch: Any) -> None:
         recipes = ProductRecipe.objects.filter(product_id=product_id).select_related(
             "item"
         )
         for recipe in recipes:
-            qty = recipe.quantity * quantity
-            item = recipe.item
-            item.stock += qty
-            item.save(update_fields=["stock"])
-            InventoryMovement.objects.create(
-                item=item,
-                type=InventoryMovement.Type.IN,
-                quantity=qty,
-                reference="order:reverse",
+            stock_levels.add(
+                recipe.item, recipe.quantity * quantity, branch, "order:reverse"
             )
 
     # División de cuentas

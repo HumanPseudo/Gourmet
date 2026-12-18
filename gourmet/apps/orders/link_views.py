@@ -29,6 +29,7 @@ from gourmet.apps.accounts.models import Branch, Tenant
 from gourmet.apps.accounts.net import client_ip
 from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.customers.models import normalize_phone
+from gourmet.apps.menu import branch_menu
 from gourmet.apps.menu.models import Category, Product
 from gourmet.apps.menu.services import MenuAvailabilityService, MenuOptionService
 
@@ -108,11 +109,12 @@ def link_menu(request: HttpRequest, slug: str) -> HttpResponse:
         .order_by("sort_order", "name")
         if MenuAvailabilityService.is_category_available(c, now)
     ]
-    products = (
+    products = branch_menu.for_branch(
         Product.objects.filter(tenant=tenant, category__in=categories)
         .select_related("category")
         .prefetch_related("tags")
-        .order_by("category__sort_order", "sort_order", "name")
+        .order_by("category__sort_order", "sort_order", "name"),
+        branch,
     )
     return render(
         request,
@@ -136,9 +138,13 @@ def link_product_modal(
         pk=product_id,
         tenant=tenant,
     )
+    branch = _link_branch(request, tenant, slug)
+    product.branch_price = branch_menu.price_for(  # type: ignore[attr-defined]
+        product, branch
+    )
     orderable = MenuAvailabilityService.is_product_orderable(
         product, timezone.localtime()
-    )
+    ) and branch_menu.sold_in(product, branch)
     attachments = MenuOptionService.get_product_attachments(product)
     groups, conditions = option_groups(attachments)
     return render(
@@ -152,7 +158,7 @@ def link_product_modal(
                 "product_id": str(product.pk),
                 "submit_url": reverse("link_add", args=[slug]),
                 "item_id": "",
-                "base_price": str(product.price),
+                "base_price": str(product.shown_price),
                 "orderable": orderable,
                 "groups": groups,
                 "conditions": conditions,

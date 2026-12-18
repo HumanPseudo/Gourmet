@@ -3,11 +3,12 @@ from __future__ import annotations
 from decimal import Decimal
 from uuid import UUID
 
-from django.db.models import F, QuerySet
+from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 
 from gourmet.apps.menu.models import Product
 
+from . import stock as levels
 from .models import InventoryItem, InventoryMovement, ProductRecipe
 
 
@@ -15,14 +16,17 @@ class InventoryService:
     @staticmethod
     def list_items(tenant=None) -> QuerySet[InventoryItem]:
         qs = InventoryItem.objects.all()
-        return qs.filter(tenant=tenant) if tenant is not None else qs
+        qs = qs.filter(tenant=tenant) if tenant is not None else qs
+        return levels.with_stock(qs, levels.branch_for(tenant))
 
     @staticmethod
     def get_item(item_id: UUID, tenant=None) -> InventoryItem:
         qs = InventoryItem.objects.all()
         if tenant is not None:
             qs = qs.filter(tenant=tenant)
-        return get_object_or_404(qs, pk=item_id)
+        return get_object_or_404(
+            levels.with_stock(qs, levels.branch_for(tenant)), pk=item_id
+        )
 
     @staticmethod
     def create_item(
@@ -33,14 +37,14 @@ class InventoryService:
         cost_price: Decimal | None,
         tenant=None,
     ) -> InventoryItem:
-        return InventoryItem.objects.create(
-            name=name,
-            unit=unit,
-            stock=stock,
-            min_stock=min_stock,
-            cost_price=cost_price,
-            tenant=tenant,
+        item = InventoryItem.objects.create(
+            name=name, unit=unit, cost_price=cost_price, tenant=tenant
         )
+        # The quantities given are this branch's; other branches start at 0.
+        levels.set_levels(
+            item, levels.branch_for(tenant), stock=stock, min_stock=min_stock
+        )
+        return InventoryService.get_item(item.pk, tenant=tenant)
 
     @staticmethod
     def update_item(
@@ -55,11 +59,12 @@ class InventoryService:
         item = InventoryService.get_item(item_id, tenant=tenant)
         item.name = name
         item.unit = unit
-        item.stock = stock
-        item.min_stock = min_stock
         item.set_cost_price(cost_price)
         item.save()
-        return item
+        levels.set_levels(
+            item, levels.branch_for(tenant), stock=stock, min_stock=min_stock
+        )
+        return InventoryService.get_item(item.pk, tenant=tenant)
 
     @staticmethod
     def delete_item(item_id: UUID, tenant=None) -> None:
@@ -68,8 +73,9 @@ class InventoryService:
 
     @staticmethod
     def low_stock_items(tenant=None) -> QuerySet[InventoryItem]:
-        qs = InventoryItem.objects.filter(stock__lte=F("min_stock"))
-        return qs.filter(tenant=tenant) if tenant is not None else qs
+        qs = InventoryItem.objects.all()
+        qs = qs.filter(tenant=tenant) if tenant is not None else qs
+        return levels.low_stock(qs, levels.branch_for(tenant))
 
     @staticmethod
     def list_recipes(tenant=None) -> QuerySet[ProductRecipe]:

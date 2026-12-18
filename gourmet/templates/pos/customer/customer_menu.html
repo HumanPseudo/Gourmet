@@ -267,7 +267,7 @@
                                         color:var(--color-success);
                                     "
                     >
-                      {{ product.price|floatformat:2|peso }}
+                      {{ product.shown_price|floatformat:2|peso }}
                     </span>
 
                     {% if product.is_available %}

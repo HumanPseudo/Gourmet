@@ -270,6 +270,12 @@ class Product(models.Model):
     def __str__(self) -> str:
         return self.name
 
+    @property
+    def shown_price(self) -> Decimal:
+        """Price in the branch the list was built for (``menu.branch_menu``)."""
+        override = getattr(self, "branch_price", None)
+        return self.price if override is None else override
+
     def get_image_url(self) -> str:
         """Devuelve la URL de la imagen."""
         if not self.image:
@@ -515,3 +521,37 @@ class CategoryAvailabilityRule(models.Model):
 
     def __str__(self) -> str:
         return f"{self.category.name}: {self.name}"
+
+
+class BranchProduct(models.Model):
+    """A branch's own availability or price for a shared menu product."""
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    product: models.ForeignKey[Product, Product] = models.ForeignKey(
+        Product, on_delete=models.CASCADE, related_name="branch_settings"
+    )
+    branch: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "accounts.Branch", on_delete=models.CASCADE, related_name="product_settings"
+    )
+    is_available: models.BooleanField[bool, bool] = models.BooleanField(
+        default=True, help_text="Apagado: la sucursal no vende este producto"
+    )
+    price: models.DecimalField[Decimal | None, Decimal | None] = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Vacío = precio de la empresa",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "branch"], name="menu_branchproduct_uniq"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.product} @ {self.branch}"

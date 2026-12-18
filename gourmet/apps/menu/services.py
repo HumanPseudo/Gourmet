@@ -8,6 +8,9 @@ from django.db.models import Exists, F, OuterRef, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from gourmet.apps.accounts.branches import active_branch
+
+from .branch_menu import price_for
 from .models import (
     Category,
     OptionValue,
@@ -374,7 +377,8 @@ class MenuOptionService:
 
         return {
             "product_id": str(product.pk),
-            "base_price": str(product.price),
+            # The POS runs in the active branch: show its price.
+            "base_price": str(price_for(product, active_branch())),
             "groups": groups,
             "conditions": conditions,
         }

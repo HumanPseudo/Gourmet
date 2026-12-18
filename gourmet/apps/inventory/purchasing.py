@@ -8,14 +8,15 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from .models import InventoryItem, InventoryMovement, PurchaseOrder
+from . import stock as levels
+from .models import InventoryItem, PurchaseOrder
 
 CENT = Decimal("0.01")
 
 
 def weighted_cost(item: InventoryItem, qty: Decimal, unit_cost: Decimal) -> Decimal:
     """Average cost after adding ``qty`` units bought at ``unit_cost``."""
-    stock = max(item.stock, Decimal("0"))
+    stock = max(levels.company_stock(item), Decimal("0"))
     if item.cost_price is None or stock == 0:
         return unit_cost.quantize(CENT)
     value = stock * item.cost_price + qty * unit_cost
@@ -55,14 +56,9 @@ def receive(po: PurchaseOrder, received: dict) -> None:
             continue
         item = InventoryItem.objects.select_for_update().get(pk=line.item_id)
         item.set_cost_price(weighted_cost(item, qty, cost))
-        item.stock += qty
         item.save()
-        InventoryMovement.objects.create(
-            item=item,
-            type=InventoryMovement.Type.IN,
-            quantity=qty,
-            reference=f"compra:{po.short_id}",
-        )
+        # Goods land in the branch that ordered them; the cost is the company's.
+        levels.add(item, qty, po.branch, f"compra:{po.short_id}")
     po.status = PurchaseOrder.Status.RECEIVED
     po.received_at = timezone.now()
     po.due_date = timezone.localdate() + timedelta(days=po.supplier.payment_terms_days)

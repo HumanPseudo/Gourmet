@@ -161,6 +161,7 @@
     <div class="s-grid">
       <a class="g-btn g-btn-secondary" href="{% url 'link_settings' %}">Link de pedidos {% if tenant.order_link_enabled %}· activo{% endif %}</a>
       <a class="g-btn g-btn-secondary" href="{% url 'queue_settings' %}">Pantalla de cola {% if tenant.queue_token %}· activa{% endif %}</a>
+      {% if active_branch %}<a class="g-btn g-btn-secondary" href="{% url 'branch_menu_settings' %}">Menú de {{ active_branch.name }}</a>{% endif %}
       <a class="g-btn g-btn-secondary" href="{% url 'promotion_list' %}">Promociones</a>
       <a class="g-btn g-btn-secondary" href="{% url 'print_qr_tables' %}">QR de mesas</a>
       <a class="g-btn g-btn-secondary" href="{% url 'employee_list' %}">Personal y nómina</a>
