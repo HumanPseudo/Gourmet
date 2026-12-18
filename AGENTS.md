@@ -83,5 +83,8 @@
 - `uv sync --locked` in Dockerfile requires `uv.lock` to be in sync with
   `pyproject.toml` — run `uv lock` on host after dep changes.
 - `makemigrations` must be run inside the container when models change.
+- `/app/.venv` is an anonymous volume: after dependency changes, `docker compose build app`
+  is not enough for the running server. Use `docker compose up -d --force-recreate -V app`
+  (`restart` keeps the old container and its old `.venv`).
 - Pre-commit runs: ruff-check (with --fix), ruff-format, mypy (inside Docker), yamllint,
   cog (generates README sections), prettier (inside Docker with profile), hadolint.

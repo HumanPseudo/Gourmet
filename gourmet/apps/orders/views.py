@@ -1018,6 +1018,9 @@ def print_receipt(request, order_id):
         {
             "order": order,
             "lines": [(i, i.product_price * i.quantity) for i in items],
+            "gross_total": sum(
+                (i.product_price * i.quantity for i in items), Decimal("0")
+            ),
             "tax_totals": tax_totals,
             "business_name": (order.tenant and order.tenant.business_name)
             or settings.BUSINESS_NAME,

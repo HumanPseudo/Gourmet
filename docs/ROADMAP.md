@@ -6,7 +6,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | Fase | Avance |
 |---|---|
 | 1 — POS completo | 32/32 |
-| 2 — Gestión de negocio | 11/27 |
+| 2 — Gestión de negocio | 14/27 |
 | 3 — Back office | 4/19 |
 | 4 — Integraciones | 3/14 |
 | 5 — Multi-tenant | 14/20 |
@@ -129,9 +129,9 @@ La empresa ya es el tenant (ver Fase 5). Falta el nivel sucursal dentro de una e
 ### 2.4 Promociones y Descuentos
 
 - [x] Descuentos por porcentaje (ítem) o monto fijo (orden)
-- [ ] Happy hour (descuento por horario)
-- [ ] Descuento por día de la semana
-- [ ] Cupones (código de descuento)
+- [x] Happy hour (descuento por horario, también cruzando medianoche)
+- [x] Descuento por día de la semana
+- [x] Cupones (código, vigencia, tope de usos); una sola promoción por orden, la mayor
 - [ ] 2x1 y combos
 - [ ] Descuento por cliente frecuente
 

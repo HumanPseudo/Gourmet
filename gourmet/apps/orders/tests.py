@@ -1501,3 +1501,148 @@ class ExcelAndBrandingTests(TestCase):
         response = self.client.get(reverse("index"))
         self.assertContains(response, "--g-accent: #aa0000")
         self.assertContains(response, "Casa Roja")
+
+
+class PromotionTests(TestCase):
+    def setUp(self) -> None:
+        from datetime import datetime
+
+        from django.test.utils import override_settings
+
+        self._tax = override_settings(TAX_RESPONSIBLE=False)
+        self._tax.enable()
+        self.addCleanup(self._tax.disable)
+        self.admin = User.objects.create_superuser(
+            email="promo@test.com", password="admin1234"
+        )
+        self.client.force_login(self.admin)
+        self.drinks = Category.objects.create(name="Bebidas")
+        self.food = Category.objects.create(name="Platos")
+        self.beer = Product.objects.create(
+            category=self.drinks, name="Cerveza", price=Decimal("10000")
+        )
+        self.dish = Product.objects.create(
+            category=self.food, name="Bandeja", price=Decimal("30000")
+        )
+        # A Friday at 18:30 local time.
+        self.friday_evening = timezone.make_aware(datetime(2026, 12, 18, 18, 30))
+
+    def _order(self, opened=None) -> Order:
+        order = OrderService.create(table_id=None)
+        if opened:
+            Order.objects.filter(pk=order.pk).update(created_at=opened)
+        OrderService.add_item(order.pk, self.beer.pk, 2, "")
+        OrderService.add_item(order.pk, self.dish.pk, 1, "")
+        return order
+
+    def _promo(self, **kw):
+        from .models import Promotion
+
+        defaults = {"name": "P", "kind": "percent", "value": Decimal("10")}
+        return Promotion.objects.create(**{**defaults, **kw})
+
+    def test_happy_hour_on_category_applies_by_open_time(self) -> None:
+        from datetime import time
+
+        hh = self._promo(
+            name="Happy hour",
+            value=Decimal("50"),
+            category=self.drinks,
+            start_time=time(17, 0),
+            end_time=time(19, 0),
+        )
+        inside = OrderService.checkout(self._order(self.friday_evening).pk)
+        assert inside.promotion == hh
+        assert inside.discount_amount == Decimal("10000.00")  # 50% of 2 beers
+        assert inside.total == Decimal("40000.00")
+        late = self.friday_evening.replace(hour=20)
+        outside = OrderService.checkout(self._order(late).pk)
+        assert outside.promotion is None
+        assert outside.total == Decimal("50000.00")
+
+    def test_window_crossing_midnight_and_weekdays(self) -> None:
+        from datetime import time
+
+        from .promotions import is_active_at
+
+        night = self._promo(start_time=time(22, 0), end_time=time(2, 0))
+        assert is_active_at(night, self.friday_evening.replace(hour=23))
+        assert is_active_at(night, self.friday_evening.replace(hour=1))
+        assert not is_active_at(night, self.friday_evening)
+        weekend = self._promo(weekdays="56")  # Sat, Sun
+        assert not is_active_at(weekend, self.friday_evening)
+        saturday = self.friday_evening.replace(day=19)
+        assert is_active_at(weekend, saturday)
+
+    def test_coupon_fixed_amount_and_max_uses(self) -> None:
+        self._promo(
+            name="Bienvenida",
+            kind="amount",
+            value=Decimal("5000"),
+            code="HOLA",
+            max_uses=1,
+        )
+        order = self._order()
+        order = OrderService.apply_coupon(order.pk, "hola")
+        assert order.promotion.code == "HOLA"
+        assert order.total == Decimal("45000.00")
+        OrderService.pay(order.pk, "cash", order.total, "")
+        order.items.update(status=OrderItem.Status.SERVED)
+        OrderService.close(order.pk)
+        second = self._order()
+        try:
+            OrderService.apply_coupon(second.pk, "HOLA")
+            raise AssertionError("coupon should be exhausted")
+        except ValueError as exc:
+            assert "agotado" in str(exc)
+
+    def test_only_the_best_single_promotion_applies(self) -> None:
+        self._promo(name="10% todo", value=Decimal("10"))
+        best = self._promo(name="$8000", kind="amount", value=Decimal("8000"))
+        order = OrderService.checkout(self._order().pk)
+        assert order.promotion == best
+        assert order.discount_amount == Decimal("8000.00")
+
+    def test_other_tenants_promotions_do_not_apply(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        other = Tenant.objects.create(name="Otra", slug="otra")
+        self._promo(tenant=other, value=Decimal("90"))
+        self._promo(tenant=other, code="OTRA")
+        order = OrderService.checkout(self._order().pk)
+        assert order.promotion is None
+        try:
+            OrderService.apply_coupon(order.pk, "OTRA")
+        except ValueError:
+            pass
+        mine = Tenant.objects.create(name="Mía", slug="mia")
+        Order.objects.filter(pk=order.pk).update(tenant=mine)
+        order = OrderService.checkout(order.pk)
+        assert order.promotion is None
+
+    def test_admin_page_creates_and_coupon_form_applies(self) -> None:
+        response = self.client.post(
+            reverse("promotion_list"),
+            {
+                "name": "Martes 2x",
+                "kind": "percent",
+                "value": "20",
+                "code": "martes",
+                "weekdays": ["1"],
+            },
+        )
+        assert response.status_code == 302
+        from .models import Promotion
+
+        promo = Promotion.objects.get()
+        assert (promo.code, promo.weekdays) == ("MARTES", "1")
+        page = self.client.get(reverse("promotion_list"))
+        self.assertContains(page, "MARTES")
+        self.assertContains(page, "Mar")
+        bad = self.client.post(reverse("promotion_list"), {"name": "", "value": "0"})
+        assert bad.status_code == 302
+        assert Promotion.objects.count() == 1
+        order = self._order()
+        self.client.post(reverse("order_apply_coupon", args=[order.pk]), {"code": "x"})
+        order.refresh_from_db()
+        assert order.coupon_code == ""
