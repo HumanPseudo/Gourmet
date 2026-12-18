@@ -29,6 +29,10 @@
   workers; if Redis stops answering it degrades to per-process LocMem for 30 s (logged).
   `/-/cache/` reports `redis` / `degraded` / `local` and always returns 200. Empty = LocMem;
   production without it raises deploy warning `gourmet.W003`.
+- `MFA_SUPERUSER` (empty = on in production, off in development): superusers must pass a
+  TOTP code (`accounts/mfa_views.py` middleware) for web, Django admin and
+  `POST /api/auth/login` (`otp` field). `manage.py reset_mfa <email>` clears a lost
+  device. E2E runs with it off; tests use `override_settings(MFA_SUPERUSER=True)`.
 
 ## Architecture
 

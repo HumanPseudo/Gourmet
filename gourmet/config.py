@@ -150,6 +150,13 @@ class Config(GoodConf):
         default=720,
         description="API bearer tokens expire this many hours after login.",
     )
+    MFA_SUPERUSER: bool | None = Field(
+        default=None,
+        description=(
+            "Require an authenticator-app code (TOTP) from platform superusers. "
+            "Empty = on in production, off in development."
+        ),
+    )
     REDIS_URL: str = Field(
         default="",
         description=(

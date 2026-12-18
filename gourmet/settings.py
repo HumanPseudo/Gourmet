@@ -72,6 +72,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "gourmet.apps.accounts.mfa_views.SuperuserMFAMiddleware",
     "gourmet.apps.middleware.TenantMiddleware",
     "gourmet.apps.middleware.TenantObjectGuardMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -284,6 +285,11 @@ SERVER_EMAIL = config.SERVER_EMAIL
 REDIS_URL = config.REDIS_URL
 CACHES = build_caches(REDIS_URL, key_prefix=f"gourmet:{config.DJANGO_ENV}")
 DJANGO_ENV = config.DJANGO_ENV
+MFA_SUPERUSER = (
+    config.MFA_SUPERUSER
+    if config.MFA_SUPERUSER is not None
+    else config.DJANGO_ENV == "production"
+)
 
 # Django Ninja throttling
 NINJA_DEFAULT_THROTTLE_RATES: dict[str, str] = {

@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import URLPattern, path
 
 from .forms import EmailAuthenticationForm
+from .mfa_views import mfa_setup, mfa_verify
 from .views import (
     superadmin_dashboard,
     superadmin_select_tenant,
@@ -20,6 +21,8 @@ urlpatterns: list[URLPattern] = [
         name="login",
     ),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    path("mfa/setup/", mfa_setup, name="mfa_setup"),
+    path("mfa/verify/", mfa_verify, name="mfa_verify"),
     path("platform/", superadmin_dashboard, name="superadmin_dashboard"),
     path(
         "platform/tenants/<uuid:tenant_id>/",

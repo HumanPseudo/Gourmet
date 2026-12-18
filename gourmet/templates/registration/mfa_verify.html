@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block head_title %}Verificación en dos pasos | Gourmet{% endblock %}
+{% block container_class %}g-container{% endblock %}
+{% block content %}
+<div style="max-width:480px;margin:32px auto 0;">
+  <p class="g-eyebrow">Acceso de plataforma</p>
+  <h1 style="margin-bottom:12px;">Verificación en dos pasos</h1>
+  <p class="g-lead" style="margin-bottom:32px;">Escribe el código de 6 dígitos de tu app autenticadora. Si perdiste el teléfono, usa uno de tus códigos de recuperación.</p>
+  <div class="g-panel g-panel-pad">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}" />
+      {% if error %}<div class="g-alert g-alert-error" role="alert">{{ error }}</div>{% endif %}
+      <div class="g-field">
+        <label class="g-label" for="mfa-code">Código</label>
+        <input type="text" name="code" id="mfa-code" class="g-input" inputmode="text"
+               autocomplete="one-time-code" maxlength="11" required autofocus />
+      </div>
+      <button type="submit" class="g-btn g-btn-primary g-btn-block">Verificar</button>
+    </form>
+    <form method="post" action="{% url 'logout' %}" style="margin-top:12px;">
+      {% csrf_token %}
+      <button type="submit" class="g-btn g-btn-block">Cerrar sesión</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

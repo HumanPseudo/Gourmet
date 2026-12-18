@@ -412,3 +412,37 @@ class AuthToken(models.Model):
     @classmethod
     def lookup(cls, raw: str):
         return cls.objects.filter(key=hash_token(raw))
+
+
+class MFADevice(models.Model):
+    """Authenticator app (TOTP) of a platform superuser."""
+
+    user: models.OneToOneField[User, User] = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="mfa_device"
+    )
+    secret: models.CharField[str, str] = models.CharField(max_length=64)
+    confirmed_at: models.DateTimeField[Any, Any] = models.DateTimeField(
+        null=True, blank=True
+    )
+    last_step: models.BigIntegerField[int, int] = models.BigIntegerField(
+        default=-1, help_text="Last accepted TOTP step (a code works only once)"
+    )
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"MFA {self.user}"
+
+
+class MFARecoveryCode(models.Model):
+    """Single-use backup code; only its SHA-256 is stored."""
+
+    user: models.ForeignKey[User, User] = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="mfa_recovery_codes"
+    )
+    code_hash: models.CharField[str, str] = models.CharField(max_length=64)
+    used_at: models.DateTimeField[Any, Any] = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    def __str__(self) -> str:
+        return f"Recovery code of {self.user} ({'used' if self.used_at else 'unused'})"
