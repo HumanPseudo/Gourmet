@@ -108,6 +108,7 @@ from gourmet.apps.tables.views import (
     table_layout_list,
     table_layout_save_positions,
 )
+from gourmet.health import cache_status
 
 # Django admin: solo superadmin de plataforma
 admin.site.has_permission = lambda request: bool(  # type: ignore[method-assign]
@@ -121,6 +122,7 @@ handler500 = "gourmet.views.server_error"
 
 urlpatterns: list[URLPattern | URLResolver] = [
     path(f"{settings.PROJECT_NAME}-admin/", admin.site.urls),
+    path("-/cache/", cache_status, name="cache_status"),
     path("-/", include("django_alive.urls")),
     path("api/", api.urls),
     path("accounts/", include("gourmet.apps.accounts.urls")),

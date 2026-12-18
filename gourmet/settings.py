@@ -18,6 +18,7 @@ from django.utils.csp import CSP
 from django_stubs_ext import monkeypatch
 from sentry_sdk.integrations.django import DjangoIntegration
 
+from .cache import build_caches
 from .config import config
 
 monkeypatch()
@@ -279,12 +280,10 @@ EMAIL_TIMEOUT = 5
 DEFAULT_FROM_EMAIL = config.DEFAULT_FROM_EMAIL
 SERVER_EMAIL = config.SERVER_EMAIL
 
-# Cache
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-    },
-}
+# Cache: Redis shares security counters between gunicorn workers.
+REDIS_URL = config.REDIS_URL
+CACHES = build_caches(REDIS_URL, key_prefix=f"gourmet:{config.DJANGO_ENV}")
+DJANGO_ENV = config.DJANGO_ENV
 
 # Django Ninja throttling
 NINJA_DEFAULT_THROTTLE_RATES: dict[str, str] = {

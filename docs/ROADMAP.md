@@ -32,7 +32,8 @@ sea responsable de INC/IVA.
 - [x] Dependencias sin vulnerabilidades conocidas (pip-audit, npm audit)
 - [x] Hash de tokens API, límite al checkout QR, IDOR en división de cuenta
 - [x] Filas sin tenant: 404 para el personal, prohibidas en producción y verificadas al arrancar
-- [ ] Pendiente: Redis en producción, MFA superadmin
+- [x] Redis en producción: límites de login/PIN/API compartidos entre workers, con degradación por proceso si Redis cae
+- [ ] Pendiente: MFA superadmin
 
 ---
 
