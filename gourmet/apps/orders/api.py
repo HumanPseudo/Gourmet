@@ -2,13 +2,15 @@ from typing import Any
 from uuid import UUID
 
 from django.http import HttpRequest
+from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.pagination import paginate
 
-from gourmet.apps.accounts.auth import RoleTokenAuth, TokenAuth
+from gourmet.apps.accounts.auth import RoleTokenAuth, StaffSessionAuth, TokenAuth
 from gourmet.apps.accounts.tenancy import current_tenant as _tenant
 from gourmet.apps.schemas import MessageOut
 
+from .models import Order
 from .schemas import (
     KitchenItemOut,
     OrderCreateIn,
@@ -28,7 +30,7 @@ from .schemas import (
 )
 from .services import OrderService
 
-router = Router(tags=["Orders"], auth=TokenAuth())
+router = Router(tags=["Orders"], auth=[TokenAuth(), StaffSessionAuth()])
 
 
 @router.get("", response=list[OrderOut], summary="List orders")
@@ -243,12 +245,22 @@ def _split_to_out(split: Any) -> SplitOut:
     return out
 
 
+def _own_order(request: HttpRequest, order_id: UUID) -> Order:
+    """404 unless the order belongs to the caller's tenant."""
+    tenant = _tenant(request)
+    qs = Order.objects.filter(pk=order_id)
+    if tenant is not None:
+        qs = qs.filter(tenant=tenant)
+    return get_object_or_404(qs)
+
+
 @router.get(
     "/{order_id}/splits",
     response=list[SplitOut],
     summary="List splits for an order",
 )
 def list_splits(request: HttpRequest, order_id: UUID) -> list[SplitOut]:
+    _own_order(request, order_id)
     return [_split_to_out(s) for s in OrderService.get_splits(order_id)]
 
 
@@ -262,6 +274,7 @@ def create_splits(
     order_id: UUID,
     payload: SplitByItemsIn | SplitByPercentageIn | SplitEqualIn,
 ) -> tuple[int, Any]:
+    _own_order(request, order_id)
     data = payload.model_dump()
     method = data.get("method", "by_items")
     if method not in ("by_items", "by_percentage", "equal"):
@@ -293,6 +306,7 @@ def pay_split(
     split_id: UUID,
     payload: SplitPayIn,
 ) -> tuple[int, Any]:
+    _own_order(request, order_id)
     try:
         split = OrderService.mark_split_paid(
             split_id,
@@ -316,6 +330,7 @@ def delete_split(
     order_id: UUID,
     split_id: UUID,
 ) -> tuple[int, MessageOut]:
+    _own_order(request, order_id)
     try:
         OrderService.delete_split(split_id, order_id=order_id)
     except ValueError as e:

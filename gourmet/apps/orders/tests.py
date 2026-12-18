@@ -44,7 +44,7 @@ class OrderAPITests(TestCase):
     def _post(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.post(
             path,
@@ -56,7 +56,7 @@ class OrderAPITests(TestCase):
     def _get(self, path: str, token: str | None = None) -> dict:
         headers = {}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.get(path, **headers)  # type: ignore[arg-type]
         return {"status": response.status_code, "data": response.json()}
@@ -64,7 +64,7 @@ class OrderAPITests(TestCase):
     def _put(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.put(
             path,
@@ -76,7 +76,7 @@ class OrderAPITests(TestCase):
     def _patch(self, path: str, data: dict, token: str | None = None) -> dict:
         headers = {"content_type": "application/json"}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.patch(
             path,
@@ -88,7 +88,7 @@ class OrderAPITests(TestCase):
     def _delete(self, path: str, token: str | None = None) -> dict:
         headers = {}
         if token is None:
-            token = self.token.key
+            token = self.token.plaintext
         headers["HTTP_AUTHORIZATION"] = f"Bearer {token}"
         response = self.client.delete(path, **headers)  # type: ignore[arg-type]
         return {"status": response.status_code, "data": response.json()}
@@ -328,7 +328,7 @@ class BillSplitTests(TestCase):
         return order, item1, item2
 
     def _post(self, path: str, data: dict) -> dict:
-        auth = f"Bearer {self.token.key}"
+        auth = f"Bearer {self.token.plaintext}"
         headers = {
             "content_type": "application/json",
             "HTTP_AUTHORIZATION": auth,
@@ -337,11 +337,13 @@ class BillSplitTests(TestCase):
         return {"status": response.status_code, "data": response.json()}
 
     def _get(self, path: str) -> dict:
-        response = self.client.get(path, HTTP_AUTHORIZATION=f"Bearer {self.token.key}")
+        response = self.client.get(
+            path, HTTP_AUTHORIZATION=f"Bearer {self.token.plaintext}"
+        )
         return {"status": response.status_code, "data": response.json()}
 
     def _delete(self, path: str) -> dict:
-        auth = f"Bearer {self.token.key}"
+        auth = f"Bearer {self.token.plaintext}"
         response = self.client.delete(path, HTTP_AUTHORIZATION=auth)
         return {"status": response.status_code, "data": response.json()}
 
@@ -1113,7 +1115,7 @@ class SplitEqualAPITests(TestCase):
             f"/api/orders/{self.order.pk}/splits",
             data=json.dumps(payload),
             content_type="application/json",
-            headers={"authorization": f"Bearer {self.token.key}"},
+            headers={"authorization": f"Bearer {self.token.plaintext}"},
         )
         assert response.status_code == 201, response.content
         return response.json()
@@ -1134,7 +1136,7 @@ class SplitEqualAPITests(TestCase):
         self._post({"n_splits": 2, "labels": ["A", "B"]})
         response = self.client.get(
             f"/api/orders/{self.order.pk}/splits",
-            headers={"authorization": f"Bearer {self.token.key}"},
+            headers={"authorization": f"Bearer {self.token.plaintext}"},
         )
         assert response.status_code == 200
         splits = response.json()
@@ -1169,7 +1171,7 @@ class SplitEqualAPITests(TestCase):
                 {"method": "bogus", "splits": [{"label": "A", "items": []}]}
             ),
             content_type="application/json",
-            headers={"authorization": f"Bearer {self.token.key}"},
+            headers={"authorization": f"Bearer {self.token.plaintext}"},
         )
         assert response.status_code == 400
 
@@ -1646,3 +1648,77 @@ class PromotionTests(TestCase):
         self.client.post(reverse("order_apply_coupon", args=[order.pk]), {"code": "x"})
         order.refresh_from_db()
         assert order.coupon_code == ""
+
+
+class SplitAccessTests(TestCase):
+    """Split endpoints: staff browser session with CSRF, scoped by tenant."""
+
+    def setUp(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        self.other = Tenant.objects.create(name="Otra", slug="otra")
+        self.waiter = User.objects.create_user(
+            email="sw@test.com",
+            password="admin1234",
+            tenant=self.tenant,
+            is_staff=True,
+            role=Role.objects.create(tenant=self.tenant, name="waiter"),
+        )
+        self.order = OrderService.create(table_id=None, tenant=self.tenant)
+        self.url = f"/api/orders/{self.order.pk}/splits"
+
+    def test_staff_session_with_csrf_can_use_splits(self) -> None:
+        from django.test import Client
+
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.waiter)
+        assert client.get(self.url).status_code == 200
+        no_csrf = client.post(
+            self.url,
+            data=json.dumps({"method": "equal", "n_splits": 2, "labels": []}),
+            content_type="application/json",
+        )
+        assert no_csrf.status_code in (401, 403)
+
+    def test_other_tenant_token_gets_404(self) -> None:
+        intruder = User.objects.create_user(
+            email="in@test.com",
+            password="admin1234",
+            tenant=self.other,
+            is_staff=True,
+            role=Role.objects.create(tenant=self.other, name="waiter"),
+        )
+        token = AuthToken.create_token(intruder)
+        response = self.client.get(
+            self.url, HTTP_AUTHORIZATION=f"Bearer {token.plaintext}"
+        )
+        assert response.status_code == 404
+
+    def test_order_detail_no_longer_creates_tokens(self) -> None:
+        self.client.force_login(self.waiter)
+        self.client.get(reverse("order_detail", args=[self.order.pk]))
+        assert not AuthToken.objects.exists()
+
+
+class QROrderCapTests(TestCase):
+    def test_too_many_qr_orders_on_a_table_are_refused(self) -> None:
+        from .views import QR_MAX_ORDERS_PER_WINDOW
+
+        table = Table.objects.create(code="Q9", capacity=4)
+        for _ in range(QR_MAX_ORDERS_PER_WINDOW):
+            Order.objects.create(table=table, source=Order.Source.QR)
+        product = Product.objects.create(
+            category=Category.objects.create(name="C"),
+            name="Jugo",
+            price=Decimal("5000"),
+        )
+        session = self.client.session
+        session[cart_key("Q9")] = {
+            "lines": [{"product_id": str(product.pk), "quantity": 1}]
+        }
+        session.save()
+        before = Order.objects.count()
+        response = self.client.post(reverse("checkout_qr", args=["Q9"]))
+        assert response.status_code == 302
+        assert Order.objects.count() == before

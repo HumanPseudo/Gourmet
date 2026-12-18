@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import secrets
 import uuid
 from typing import Any, TypeVar
@@ -289,15 +290,24 @@ class TenantModule(models.Model):
         return [key for key, _ in cls.MODULE_REGISTRY]
 
 
+def hash_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
 class AuthToken(models.Model):
+    """API token. Only the SHA-256 of the token is stored; the plain value is
+    returned once, at login, as ``plaintext`` on the created instance."""
+
     key: models.CharField[str, str] = models.CharField(max_length=64, primary_key=True)
     user: models.ForeignKey[User, User] = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="auth_tokens"
     )
     created: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
+    plaintext: str = ""
+
     def __str__(self) -> str:
-        return self.key[:16] + "..."
+        return self.key[:12] + "…"
 
     @classmethod
     def generate_key(cls) -> str:
@@ -305,4 +315,11 @@ class AuthToken(models.Model):
 
     @classmethod
     def create_token(cls, user: User) -> AuthToken:
-        return cls.objects.create(key=cls.generate_key(), user=user)
+        raw = cls.generate_key()
+        token = cls.objects.create(key=hash_token(raw), user=user)
+        token.plaintext = raw
+        return token
+
+    @classmethod
+    def lookup(cls, raw: str):
+        return cls.objects.filter(key=hash_token(raw))

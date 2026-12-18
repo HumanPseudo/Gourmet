@@ -30,7 +30,8 @@ sea responsable de INC/IVA.
 - [x] Suite en verde: ruff, mypy, pytest (214) y Playwright (12)
 - [x] Revisión de seguridad NIST/ISO: ver `docs/SECURITY_REVIEW.md`
 - [x] Dependencias sin vulnerabilidades conocidas (pip-audit, npm audit)
-- [ ] Pendiente: hash de tokens API, Redis en producción, MFA superadmin
+- [x] Hash de tokens API, límite al checkout QR, IDOR en división de cuenta
+- [ ] Pendiente: Redis en producción, MFA superadmin
 
 ---
 
