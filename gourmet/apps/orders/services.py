@@ -41,6 +41,31 @@ TAX_RATES: dict[str, Decimal] = {
     "EXENTO": Decimal("0.00"),
 }
 
+
+def charges_tax(tenant) -> bool:
+    """Whether this restaurant charges INC/IVA (per-tenant regime or global)."""
+    regime = getattr(tenant, "tax_regime", "") or ""
+    if regime == "none":
+        return False
+    if regime in ("inc", "iva"):
+        return True
+    return bool(settings.TAX_RESPONSIBLE)
+
+
+def tax_rate_for(tax_type: str, tenant) -> Decimal:
+    """Rate snapshotted on a new order item.
+
+    Products default to INC 8 % (food consumed at the restaurant). Under the
+    IVA regime (fast food, franchises, takeaway) that same food pays IVA 19 %.
+    Explicit IVA 5 %, IVA 19 % and exempt products keep their own rate.
+    """
+    if not charges_tax(tenant):
+        return Decimal("0.00")
+    if tax_type == "INC_8" and getattr(tenant, "tax_regime", "") == "iva":
+        tax_type = "IVA_19"
+    return TAX_RATES.get(tax_type, Decimal("0.00"))
+
+
 KITCHEN_ACTORS = {"kitchen", "admin"}
 WAITER_ACTORS = {"waiter", "admin"}
 BOTH_ACTORS = {"kitchen", "waiter", "admin"}
@@ -285,11 +310,7 @@ class OrderService:
         product = get_object_or_404(pqs)
         if not product.is_available:
             raise ValueError(f"{product.name} está agotado")
-        tax_rate = (
-            TAX_RATES.get(product.tax_type, Decimal("0.00"))
-            if settings.TAX_RESPONSIBLE
-            else Decimal("0.00")
-        )
+        tax_rate = tax_rate_for(product.tax_type, order.tenant)
         final_price = (
             unit_price if unit_price is not None else product.price
         ).quantize(Decimal("0.01"))

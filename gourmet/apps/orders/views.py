@@ -31,7 +31,7 @@ from gourmet.apps.tables.models import Table, TableLayout
 from gourmet.apps.tables.services import TableService
 
 from .models import DailyClose, Invoice, Order, OrderItem, Payment, Promotion
-from .services import OrderService
+from .services import OrderService, charges_tax
 
 # Anonymous QR ordering: cap new orders per table to stop scripted floods.
 QR_MAX_ORDERS_PER_WINDOW = 6
@@ -1122,7 +1122,7 @@ def print_receipt(request, order_id):
             or settings.BUSINESS_NAME,
             "business_nit": (order.tenant and order.tenant.business_nit)
             or settings.BUSINESS_NIT,
-            "tax_responsible": settings.TAX_RESPONSIBLE,
+            "tax_responsible": charges_tax(order.tenant),
             "accepted_invoices": order.invoices.filter(status=Invoice.Status.ACCEPTED),
             "pending": order.total
             - sum((p.amount for p in order.payments.all()), Decimal("0")),

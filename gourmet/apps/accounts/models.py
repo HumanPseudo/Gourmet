@@ -126,6 +126,20 @@ class Tenant(models.Model):
     order_link_delivery: models.BooleanField[bool, bool] = models.BooleanField(
         default=False, help_text="El link ofrece domicilio además de recoger"
     )
+
+    class TaxRegime(models.TextChoices):
+        GLOBAL = "", "Según configuración del servidor (TAX_RESPONSIBLE)"
+        NONE = "none", "No responsable: sin INC ni IVA (< 3.500 UVT)"
+        INC = "inc", "INC 8%: restaurante con servicio a la mesa"
+        IVA = "iva", "IVA 19%: comida rápida, franquicia, para llevar"
+
+    tax_regime: models.CharField[str, str] = models.CharField(
+        max_length=4,
+        choices=TaxRegime.choices,
+        blank=True,
+        default="",
+        help_text="Lo edita solo el superadmin; aplica a los ítems nuevos",
+    )
     queue_token: models.CharField[str, str] = models.CharField(
         max_length=32,
         blank=True,

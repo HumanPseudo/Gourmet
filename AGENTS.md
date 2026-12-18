@@ -58,6 +58,10 @@
   **IVA 19%**.
 - Small restaurants (ingresos < 3.500 UVT ~ $183M COP/year, 1 local) → no INC, no IVA.
 - UVT 2026: $52,374 COP.
+- Per tenant: `Tenant.tax_regime` (none / inc / iva, superadmin-only) overrides the global
+  `TAX_RESPONSIBLE`; under `iva` the default INC_8 products pay IVA 19%. Rates are
+  snapshotted per OrderItem, so a regime change only affects items added afterwards
+  (`orders/services.py` `tax_rate_for`).
 - DEE POS (Documento Equivalente Electrónico) replaces paper tickets — XML + CUFE/QR,
   transmitted to DIAN in real time (not yet implemented in code).
 

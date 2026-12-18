@@ -21,6 +21,7 @@
       <div><label class="g-label">Dominio</label><input class="g-input" name="domain" value="{{ tenant.domain }}"></div>
       <div><label class="g-label">Nombre negocio</label><input class="g-input" name="business_name" value="{{ tenant.business_name }}"></div>
       <div><label class="g-label">NIT</label><input class="g-input" name="business_nit" value="{{ tenant.business_nit }}"></div>
+      <div><label class="g-label">Régimen tributario</label><select class="g-input" name="tax_regime" data-testid="tax-regime">{% for value, label in tax_regimes %}<option value="{{ value }}" {% if tenant.tax_regime == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       <div><label class="g-label">Auto-cierre (min)</label><input class="g-input" name="auto_close_minutes" type="number" value="{{ tenant.auto_close_minutes }}"></div>
       <div><label class="g-label">Puntos por $1.000 (vacío = global)</label><input class="g-input" name="loyalty_points_per_1000" type="number" min="0" value="{{ tenant.loyalty_points_per_1000|default_if_none:'' }}"></div>
       <div><label class="g-label">Valor del punto en $ (vacío = global)</label><input class="g-input" name="loyalty_point_value" type="number" min="0" value="{{ tenant.loyalty_point_value|default_if_none:'' }}"></div>

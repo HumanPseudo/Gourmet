@@ -15,7 +15,6 @@ from urllib.parse import quote
 from uuid import UUID
 
 import qrcode  # type: ignore
-from django.conf import settings
 from django.contrib import messages
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -33,7 +32,7 @@ from gourmet.apps.menu.models import Category, Product
 from gourmet.apps.menu.services import MenuAvailabilityService, MenuOptionService
 
 from .models import Order
-from .services import TAX_RATES, OrderService
+from .services import OrderService, tax_rate_for
 from .views import (
     MAX_CART_QTY,
     _cart_context,
@@ -188,10 +187,8 @@ def _checkout_errors(tenant: Tenant, data: Any) -> list[str]:
     return errors
 
 
-def _tax_preview(cart_lines: list[dict]) -> Decimal:
+def _tax_preview(cart_lines: list[dict], tenant: Tenant) -> Decimal:
     """Tax the checkout will add, so the customer sees the final total."""
-    if not settings.TAX_RESPONSIBLE:
-        return Decimal("0.00")
     types = dict(
         Product.objects.filter(
             pk__in=[line["product_id"] for line in cart_lines]
@@ -199,7 +196,8 @@ def _tax_preview(cart_lines: list[dict]) -> Decimal:
     )
     return sum(
         (
-            line["total"] * TAX_RATES.get(types.get(UUID(line["product_id"]), ""), 0)
+            line["total"]
+            * tax_rate_for(types.get(UUID(line["product_id"]), ""), tenant)
             for line in cart_lines
         ),
         Decimal("0.00"),
@@ -267,7 +265,7 @@ def link_checkout(request: HttpRequest, slug: str) -> HttpResponse:
                 )
             },
             "delivery_enabled": tenant.order_link_delivery,
-            "tax": (tax := _tax_preview(cart["cart_lines"])),
+            "tax": (tax := _tax_preview(cart["cart_lines"], tenant)),
             "grand_total": cart["cart_total"] + tax,
         },
     )
