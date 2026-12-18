@@ -147,6 +147,9 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / PROJECT_NAME / "staticfiles"
 _HAS_MANIFEST = (STATIC_ROOT / "staticfiles.json").exists()
 
+# Business rows must belong to a tenant (enforced on save).
+TENANT_REQUIRED = config.DJANGO_ENV == "production"
+
 # Media files
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

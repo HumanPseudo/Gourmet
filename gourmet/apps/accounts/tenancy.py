@@ -91,24 +91,48 @@ TENANT_OWNED_KWARGS: dict[str, tuple[tuple[str, str], ...]] = {
 
 
 def names_foreign_object(kwargs: dict[str, Any], tenant_id: Any) -> bool:
-    """True if a URL kwarg points at an object owned by another tenant.
+    """True if a URL kwarg points at an object the tenant does not own.
 
-    Objects without a tenant (legacy single-tenant rows) are left to the view.
+    Rows without a tenant count as foreign too: a restaurant's staff never
+    works on legacy single-tenant data. Superusers skip this check upstream.
     """
     for name, value in kwargs.items():
         for label, owner_path in TENANT_OWNED_KWARGS.get(name, ()):
             model = apps.get_model(label)
             try:
-                owner = (
-                    model.objects.filter(pk=value)
-                    .values_list(owner_path, flat=True)
-                    .first()
+                owners = list(
+                    model.objects.filter(pk=value).values_list(owner_path, flat=True)[
+                        :1
+                    ]
                 )
             except (ValueError, ValidationError):
                 continue
-            if owner is not None and owner != tenant_id:
+            if owners and owners[0] != tenant_id:
                 return True
     return False
+
+
+# Tenant-scoped models whose rows may legitimately have no tenant.
+TENANTLESS_ALLOWED = {
+    "accounts.AuditLog",  # platform and login events
+    "menu.ProductTag",  # platform-wide badge catalog, managed by the superadmin
+}
+
+
+def tenant_scoped_models() -> list[Any]:
+    return [
+        m
+        for m in apps.get_models()
+        if any(f.name == "tenant" for f in m._meta.fields)
+        and m._meta.label not in TENANTLESS_ALLOWED
+    ]
+
+
+def tenantless_queryset(model: Any) -> QuerySet:
+    qs = model._default_manager.filter(tenant__isnull=True)
+    if model._meta.label == "accounts.User":
+        qs = qs.filter(is_superuser=False)
+    return qs
 
 
 def guard_tenant_kwargs(user: Any, kwargs: dict[str, Any]) -> None:
