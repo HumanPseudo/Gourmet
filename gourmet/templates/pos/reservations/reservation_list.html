@@ -3,10 +3,11 @@
 {% block container_class %}g-container-wide{% endblock %}
 {% block content %}
 <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
-  <div><p class="g-eyebrow">Servicio</p><h1>Reservas</h1><p class="g-muted" style="margin-top:6px;">{{ selected_date|date:"l d/m/Y" }}</p></div>
+  <div><p class="g-eyebrow">Servicio</p><h1>Reservas</h1><p class="g-muted" style="margin-top:6px;">{{ selected_date|date:"d/m/Y" }}</p></div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <a href="?date={{ prev_date|date:'Y-m-d' }}" class="g-btn g-btn-secondary g-btn-sm">Día anterior</a>
     <a href="{% url 'reservation_calendar' %}" class="g-btn g-btn-secondary g-btn-sm">Calendario</a>
+    <a href="{% url 'reservation_reminders' %}" class="g-btn g-btn-sm {% if pending_reminders %}g-btn-primary{% else %}g-btn-secondary{% endif %}" data-testid="reminders-link">Por recordar{% if pending_reminders %} ({{ pending_reminders }}){% endif %}</a>
     <a href="?date={{ next_date|date:'Y-m-d' }}" class="g-btn g-btn-secondary g-btn-sm">Día siguiente</a>
   </div>
 </div>

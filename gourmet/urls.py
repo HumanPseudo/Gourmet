@@ -65,6 +65,8 @@ from gourmet.apps.reservations.views import (
     reservation_calendar,
     reservation_cancel,
     reservation_list,
+    reservation_remind,
+    reservation_reminders,
 )
 from gourmet.apps.tables.views import (
     table_layout_create,
@@ -244,6 +246,16 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="pos_modify_item",
     ),
     path("pos/reservations/", reservation_list, name="reservation_list"),
+    path(
+        "pos/reservations/reminders/",
+        reservation_reminders,
+        name="reservation_reminders",
+    ),
+    path(
+        "pos/reservations/<uuid:reservation_id>/remind/",
+        reservation_remind,
+        name="reservation_remind",
+    ),
     path("reservar/", public_reservation, name="public_reservation"),
     path(
         "reservar/<slug:slug>/",

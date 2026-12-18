@@ -77,6 +77,9 @@ class Reservation(models.Model):
     client_ip: models.GenericIPAddressField[str | None, str | None] = (
         models.GenericIPAddressField(null=True, blank=True)
     )
+    reminded_at: models.DateTimeField[Any, Any] = models.DateTimeField(
+        null=True, blank=True
+    )
 
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 

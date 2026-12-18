@@ -24,6 +24,7 @@ from gourmet.apps.orders.models import (
     Payment,
 )
 from gourmet.apps.orders.services import OrderService
+from gourmet.apps.reservations.models import Reservation
 from gourmet.apps.tables.models import Table
 
 User = get_user_model()
@@ -223,6 +224,8 @@ class Command(BaseCommand):
         Invoice.objects.filter(order__in=todays_orders).delete()
         todays_orders.delete()
         DailyClose.objects.filter(closed_at__gte=today_start).delete()
+        # Online bookings count towards the public per-IP limit; start clean.
+        Reservation.objects.filter(source=Reservation.Source.ONLINE).delete()
         for m in InventoryMovement.objects.filter(
             reference__in=["order:auto", "cocina:preparado"],
             created_at__gte=today_start,

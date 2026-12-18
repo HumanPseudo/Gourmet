@@ -291,3 +291,87 @@ class PublicReservationTests(TestCase):
         assert local.date().isoformat() == self.data["date"]
         assert (local.hour, local.minute) == (23, 30)
         assert str(timezone.get_current_timezone()) == "America/Bogota"
+
+
+class ReservationReminderTests(TestCase):
+    def setUp(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+
+        self.tenant = Tenant.objects.create(
+            name="Casa", slug="casa", business_name="Casa Ajiaco"
+        )
+        self.admin = User.objects.create_superuser(
+            email="rem@test.com", password="admin1234"
+        )
+        self.client.force_login(self.admin)
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        at = timezone.make_aware(datetime.combine(tomorrow, datetime.min.time()))
+        self.r = Reservation.objects.create(
+            tenant=self.tenant,
+            customer_name="Ana",
+            customer_phone="300 123 4567",
+            party_size=4,
+            reserved_for=at.replace(hour=20),
+        )
+
+    def _make(self, days: int, **kwargs) -> Reservation:
+        day = timezone.localdate() + timedelta(days=days)
+        at = timezone.make_aware(datetime.combine(day, datetime.min.time()))
+        return Reservation.objects.create(
+            tenant=self.tenant,
+            customer_name=kwargs.pop("name", "X"),
+            customer_phone=kwargs.pop("phone", "3001112233"),
+            reserved_for=at.replace(hour=21),
+            **kwargs,
+        )
+
+    def test_queue_has_only_upcoming_unreminded_with_phone(self) -> None:
+        self._make(3, name="Lejos")
+        self._make(1, name="SinTel", phone="")
+        self._make(1, name="Cancelada", status=Reservation.Status.CANCELLED)
+        self._make(-1, name="Ayer")
+        names = [
+            r.customer_name for r in ReservationService.pending_reminders(self.tenant)
+        ]
+        assert names == ["Ana"]
+
+    def test_remind_marks_and_redirects_to_whatsapp(self) -> None:
+        response = self.client.post(reverse("reservation_remind", args=[self.r.pk]))
+        assert response.status_code == 302
+        url = response["Location"]
+        assert url.startswith("https://wa.me/573001234567?text=")
+        assert "Casa%20Ajiaco" in url
+        assert "ma%C3%B1ana" in url  # "mañana"
+        assert "20%3A00" in url
+        self.r.refresh_from_db()
+        assert self.r.reminded_at is not None
+        assert not ReservationService.pending_reminders(self.tenant).exists()
+
+    def test_remind_requires_post_and_tenant_scope(self) -> None:
+        from gourmet.apps.accounts.models import Role, Tenant
+
+        url = reverse("reservation_remind", args=[self.r.pk])
+        assert self.client.get(url).status_code == 405
+        other = Tenant.objects.create(name="Otra", slug="otra")
+        waiter = User.objects.create_user(
+            email="w2@test.com",
+            password="admin1234",
+            tenant=other,
+            is_staff=True,
+            role=Role.objects.create(tenant=other, name="waiter"),
+        )
+        self.client.force_login(waiter)
+        assert self.client.post(url).status_code == 404
+
+    def test_list_shows_pending_count(self) -> None:
+        response = self.client.get(reverse("reservation_list"))
+        self.assertContains(response, "Por recordar (1)")
+        page = self.client.get(reverse("reservation_reminders"))
+        self.assertContains(page, "Ana")
+
+    def test_whatsapp_number_normalisation(self) -> None:
+        from .views import whatsapp_number
+
+        assert whatsapp_number("300 123 4567") == "573001234567"
+        assert whatsapp_number("+57 300-123-4567") == "573001234567"
+        assert whatsapp_number("6012345678") == "6012345678"

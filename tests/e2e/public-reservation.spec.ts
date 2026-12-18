@@ -5,7 +5,10 @@ import { loginAsAdmin } from "./helpers";
 test("cliente reserva por el link público y el personal la ve como Online", async ({
   page,
 }) => {
-  const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+  // The app runs on America/Bogota; UTC would be a day ahead after 19:00 local.
+  const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toLocaleDateString("en-CA", {
+    timeZone: "America/Bogota",
+  });
   const name = `E2E Reserva ${Date.now()}`;
 
   await page.goto("/reservar/");
@@ -23,4 +26,10 @@ test("cliente reserva por el link público y el personal la ve como Online", asy
   const row = page.locator("summary", { hasText: name });
   await expect(row).toContainText("Online");
   await expect(page.getByTestId("public-reservation-url")).toHaveValue(/\/reservar\//);
+
+  await page.getByTestId("reminders-link").click();
+  await expect(page.getByTestId("pending-reminders")).toContainText(name);
+  await expect(
+    page.locator("tr", { hasText: name }).getByRole("button", { name: /WhatsApp/ }),
+  ).toBeVisible();
 });

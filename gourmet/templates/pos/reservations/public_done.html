@@ -4,7 +4,7 @@
 <div style="max-width:520px;margin:0 auto;text-align:center;" data-testid="reservation-done">
   <p class="g-eyebrow">Reservas</p>
   <h1>¡Listo, {{ reservation.customer_name }}!</h1>
-  <p style="margin-top:12px;">Te esperamos el <strong>{{ reservation.reserved_for|date:"l d/m/Y" }}</strong> a las <strong>{{ reservation.reserved_for|time:"H:i" }}</strong> para {{ reservation.party_size }} persona{{ reservation.party_size|pluralize }}.</p>
+  <p style="margin-top:12px;">Te esperamos el <strong>{{ reservation.reserved_for|date:"d/m/Y" }}</strong> a las <strong>{{ reservation.reserved_for|time:"H:i" }}</strong> para {{ reservation.party_size }} persona{{ reservation.party_size|pluralize }}.</p>
   <p class="g-muted" style="margin-top:8px;">Si necesitas cambiarla, llámanos.</p>
 </div>
 {% endblock %}

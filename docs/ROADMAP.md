@@ -1,14 +1,14 @@
 # Roadmap: Gourmet → SIESA
 
-Estado al 2026-12-17: **Fase 1 completa salvo recordatorios de reservas**, **Fase 5 (multi-tenant) casi
+Estado al 2026-12-17: **Fase 1 completa** (el envío automático por API pasa a Fase 4), **Fase 5 (multi-tenant) casi
 completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 
 | Fase | Avance |
 |---|---|
-| 1 — POS completo | 31/32 |
+| 1 — POS completo | 32/32 |
 | 2 — Gestión de negocio | 11/27 |
 | 3 — Back office | 4/19 |
-| 4 — Integraciones | 3/13 |
+| 4 — Integraciones | 3/14 |
 | 5 — Multi-tenant | 14/20 |
 
 ## MVP piloto (decidido 2026-12-17)
@@ -51,11 +51,11 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 - [x] Click en mesa → ver orden activa
 - [x] Asignar mesas a meseros
 
-### 1.3 Reservas
+### 1.3 Reservas ✅
 
 - [x] CRUD de reservas (fecha, hora, personas, mesa)
 - [x] Vista calendario de reservas
-- [ ] Recordatorios automáticos
+- [x] Recordatorios: cola "Por recordar" (hoy y mañana) con WhatsApp en un clic
 - [x] Link público para reservas online (`/reservar/<slug>/`, límite por IP, aviso Ley 1581)
 
 ### 1.4 Autogestión (QR por mesa) ✅
@@ -180,6 +180,7 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 ### 4.1 Canales de venta
 
 - [ ] Pedidos por WhatsApp (bot básico)
+- [ ] Recordatorios de reserva enviados automáticamente (API de WhatsApp/SMS)
 - [ ] Pedidos por Instagram DM
 - [ ] Integración con Rappi/DiDi (API)
 - [ ] Link de pedidos para redes sociales
