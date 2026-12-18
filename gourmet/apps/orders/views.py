@@ -436,10 +436,10 @@ def kitchen(request):
         i.preparing = (
             int((now - i.started_at).total_seconds() / 60) if i.started_at else None
         )
-        if i.order.source == Order.Source.LINK:
-            i.table_code = f"Link · {i.order.customer_name}"[:28]
-        else:
-            i.table_code = i.order.table.code if i.order.table else ""
+        if i.order.table:
+            i.table_code = i.order.table.code
+        else:  # takeaway / link: the turn number shown on the queue screen
+            i.table_code = f"#{i.order.ticket} {i.order.first_name}".strip()
         if i.status == "pending":
             pending += 1
         elif i.status == "preparing":

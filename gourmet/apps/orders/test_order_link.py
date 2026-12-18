@@ -142,7 +142,7 @@ class OrderLinkTests(TestCase):
         assert self.tenant.whatsapp_phone == "573001234567"
 
         kitchen = staff.get(reverse("kitchen")).content.decode()
-        assert "Link · Ana" in kitchen
+        assert "#1 Ana" in kitchen
         detail = staff.get(reverse("order_detail", args=[Order.objects.get().pk]))
         assert "3001234567" in detail.content.decode()
 

@@ -6,6 +6,7 @@
 <div style="max-width:520px;margin:0 auto;">
   <p class="g-eyebrow">Pedido #{{ number }}</p>
   <h1 style="margin-bottom:8px;">¡Gracias, {{ order.customer_name }}!</h1>
+  <p style="margin:0 0 8px;" data-testid="link-ticket">Tu turno: <strong style="font-size:28px;">{{ order.ticket }}</strong></p>
   <p style="font-size:18px;margin:0 0 16px;" data-testid="link-order-status">
     {% if order.status == "cancelled" %}Pedido cancelado{% elif order.status == "closed" %}Entregado{% else %}{{ label }}{% endif %}
   </p>

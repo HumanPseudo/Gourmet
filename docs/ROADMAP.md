@@ -8,7 +8,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | 1 — POS completo | 32/32 |
 | 2 — Gestión de negocio | 23/28 |
 | 3 — Back office | 19/19 |
-| 4 — Integraciones | 5/14 |
+| 4 — Integraciones | 6/14 |
 | 5 — Multi-tenant | 18/20 |
 
 ## MVP piloto (decidido 2026-12-17)
@@ -203,7 +203,7 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 - [x] Impresora de recibos térmica 80 mm (comprobante y comanda vía navegador)
 - [ ] Impresión directa ESC/POS
 - [x] Pantalla de cocina (KDS continuo por estados)
-- [ ] Display público de pedidos en cola (hoy cada cliente ve el suyo por QR)
+- [x] Display público de pedidos en cola (`/cola/<token>/` para TV: turno diario + primer nombre, en preparación / listos; URL secreta rotable; turno también en comprobante, KDS y estado del link)
 
 ---
 
