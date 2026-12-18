@@ -10,6 +10,14 @@
   <style>.g-public-form .g-input { box-sizing: border-box; width: 100%; min-width: 0; } .g-public-form label { min-width: 0; }</style>
   <form method="post" class="g-panel g-panel-pad g-public-form" style="display:grid;gap:14px;">
     {% csrf_token %}
+    {% if branches %}
+    <label class="g-field" style="margin:0;"><span class="g-label">Sede</span>
+      <select name="sucursal" required class="g-input">
+        <option value="">Elige la sede</option>
+        {% for b in branches %}<option value="{{ b.slug }}"{% if b.slug == chosen_branch %} selected{% endif %}>{{ b.name }}{% if b.address %} · {{ b.address }}{% endif %}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
     <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input type="text" name="customer_name" value="{{ form.customer_name }}" maxlength="150" required class="g-input" autocomplete="name"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Teléfono</span><input type="tel" name="customer_phone" value="{{ form.customer_phone }}" maxlength="30" required class="g-input" autocomplete="tel"></label>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">

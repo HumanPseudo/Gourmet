@@ -8,6 +8,8 @@ from django.conf import settings
 from django.db import models
 from django.utils.crypto import salted_hmac
 
+from gourmet.apps.accounts.branches import BranchScopedManager, EmployeeBranchManager
+
 
 def hash_pin(pin: str) -> str:
     return salted_hmac("payroll.pin", pin).hexdigest()
@@ -30,6 +32,17 @@ class Employee(models.Model):
         blank=True,
         related_name="employees",
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="employees",
+        help_text="Sucursal; se asigna sola al crear (ver accounts/branches.py)",
+    )
+    branch_sources = ()
+
+    objects = BranchScopedManager()
     user: models.OneToOneField[Any, Any] = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -94,6 +107,8 @@ class Shift(models.Model):
     start: models.TimeField[Any, Any] = models.TimeField()
     end: models.TimeField[Any, Any] = models.TimeField()
 
+    objects = EmployeeBranchManager()
+
     class Meta:
         ordering = ["date", "start"]
         constraints = [
@@ -118,6 +133,8 @@ class TimeEntry(models.Model):
         null=True, blank=True
     )
     edited: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+
+    objects = EmployeeBranchManager()
 
     class Meta:
         ordering = ["-clock_in"]

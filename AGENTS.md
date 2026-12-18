@@ -45,6 +45,24 @@
 - Paginated endpoints use `@paginate` — response shape is
   `{"count": int, "items": [...]}`.
 
+## Branches (sucursales)
+
+- The company is the tenant; `accounts.Branch` is a location inside it. Every tenant gets
+  a "Principal" branch on creation (signal + data migration `accounts/0017`).
+- Branch-owned: Order, DailyClose, Table, TableLayout, Reservation, JukeboxQueueItem,
+  Employee (FK `branch`, `on_delete=RESTRICT`). Shared by the company: menu, customers
+  (credit, loyalty, history), promotions, suppliers, roles, inventory (stock per branch
+  is the next PR).
+- `accounts/branches.py`: their default manager (`BranchScopedManager`) filters by the
+  request's active branch, set by `BranchMiddleware` (session users) or `TokenAuth`
+  (API; `X-Branch: <slug>` for company-wide users). New rows get it in `pre_save`.
+  Unscoped: superusers, anonymous/public pages, management commands.
+- Use `Model._base_manager` for company-wide checks (uniqueness, IDOR guard, credit);
+  `company_wide` / `all_branches()` for views over every branch; `branch_report` for
+  `?sucursal=todas|<slug>` reports. Table codes stay unique per company (QR URLs).
+- `User.branch` empty = every branch (switcher in the nav, consolidated dashboard);
+  set = only that branch (also 404 via `BRANCH_OWNED_KWARGS`).
+
 ## App structure
 
 - `gourmet/apps/accounts/` — auth, roles, users.

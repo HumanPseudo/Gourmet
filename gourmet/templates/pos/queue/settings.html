@@ -7,14 +7,14 @@
   <p class="g-muted" style="margin-bottom:20px;">Abre esta URL en un televisor junto a la caja. Muestra el turno y el primer nombre de los pedidos sin mesa (para llevar y link de redes): en preparación y listos para recoger. Se actualiza sola cada 5 segundos.</p>
   <div class="g-panel g-panel-pad" style="margin-bottom:20px;">
     {% if url %}
-      <div class="g-label">URL de la pantalla</div>
+      <div class="g-label">URL de la pantalla{% if screen_branch %} de {{ screen_branch.name }}{% endif %}</div>
       <input readonly value="{{ url }}" class="g-input g-mono" data-testid="queue-url" style="width:100%;box-sizing:border-box;" data-select-on-focus>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
         <a href="{{ url }}" target="_blank" rel="noopener" class="g-btn g-btn-primary g-btn-sm">Abrir pantalla</a>
         <form method="post" style="margin:0;">{% csrf_token %}<button name="action" value="new" class="g-btn g-btn-secondary g-btn-sm">Cambiar URL</button></form>
         <form method="post" style="margin:0;">{% csrf_token %}<button name="action" value="off" class="g-btn g-btn-secondary g-btn-sm">Apagar</button></form>
       </div>
-      <p class="g-muted" style="font-size:12px;margin:10px 0 0;">Quien tenga la URL ve los turnos. Si se filtra, usa "Cambiar URL".</p>
+      <p class="g-muted" style="font-size:12px;margin:10px 0 0;">Quien tenga la URL ve los turnos. Si se filtra, usa "Cambiar URL".{% if screen_branch %} Para otra sede, cámbiala en el selector de sucursal de arriba.{% endif %}</p>
     {% else %}
       <p style="margin-top:0;">La pantalla está apagada.</p>
       <form method="post" style="margin:0;">{% csrf_token %}<button name="action" value="new" class="g-btn g-btn-primary">Activar pantalla</button></form>

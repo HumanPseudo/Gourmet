@@ -9,8 +9,25 @@ from django.utils import timezone
 from ninja.errors import HttpError
 from ninja.security import HttpBearer, SessionAuth
 
-from .models import AuthToken
+from .branches import set_active_branch
+from .models import AuthToken, Branch
 from .tenancy import guard_tenant_kwargs, tenant_has_module
+
+
+def api_branch(user: Any, slug: str) -> Branch | None:
+    """Branch for an API token: the user's own, else ``X-Branch`` (slug), else first."""
+    if user.is_superuser or user.tenant_id is None:
+        return None
+    if user.branch_id is not None:
+        return user.branch
+    if slug:
+        branch = Branch.objects.filter(
+            tenant_id=user.tenant_id, slug=slug, is_active=True
+        ).first()
+        if branch is None:
+            raise HttpError(404, "Unknown branch")
+        return branch
+    return Branch.default_for(user.tenant_id)
 
 
 class TokenAuth(HttpBearer):
@@ -18,7 +35,7 @@ class TokenAuth(HttpBearer):
         try:
             auth_token = (
                 AuthToken.lookup(token)
-                .select_related("user", "user__tenant", "user__role")
+                .select_related("user", "user__tenant", "user__role", "user__branch")
                 .get()
             )
         except AuthToken.DoesNotExist:
@@ -31,6 +48,9 @@ class TokenAuth(HttpBearer):
         if not user.is_active:
             return None
         setattr(request, "tenant", getattr(user, "tenant", None))  # noqa: B010
+        branch = api_branch(user, request.headers.get("X-Branch", ""))
+        setattr(request, "branch", branch)  # noqa: B010
+        set_active_branch(branch)  # BranchMiddleware resets it after the request
         match = getattr(request, "resolver_match", None)
         if match is not None:
             try:

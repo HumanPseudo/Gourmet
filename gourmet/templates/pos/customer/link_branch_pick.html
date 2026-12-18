@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block head_title %}Elige la sede | {{ brand.name }}{% endblock %}
+{% block content %}
+<div style="max-width:560px;margin:24px auto;padding:0 16px;">
+  <p class="g-eyebrow">Pedido en línea</p>
+  <h1 style="margin-bottom:8px;">¿A qué sede le pides?</h1>
+  <p class="g-muted" style="margin-bottom:20px;">Tu pedido llega a la cocina de la sede que elijas.</p>
+  <div style="display:grid;gap:12px;">
+    {% for b in branches %}
+      <a href="{% url 'link_menu' link_slug %}?sucursal={{ b.slug }}" class="g-panel g-panel-pad" data-testid="branch-option" style="display:block;text-decoration:none;color:inherit;">
+        <strong style="font-size:1.1rem;">{{ b.name }}</strong>
+        {% if b.address %}<div class="g-muted">{{ b.address }}</div>{% endif %}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

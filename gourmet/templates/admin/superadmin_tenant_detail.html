@@ -69,6 +69,36 @@
     </div>
   </section>
 
+  <section class="g-panel" id="branches">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Sucursales</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <form method="post" style="display:grid;gap:8px;margin-bottom:16px;">{% csrf_token %}
+        <input type="hidden" name="action" value="create_branch">
+        <input class="g-input" name="branch_name" placeholder="nombre (p. ej. Chapinero)" required maxlength="80">
+        <input class="g-input" name="branch_address" placeholder="dirección" maxlength="200">
+        <button class="g-btn g-btn-primary g-btn-sm" type="submit">Crear sucursal</button>
+      </form>
+      <table class="g-table" style="border:none;">
+        <thead><tr><th>Sucursal</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+        {% for b in branches %}
+          <tr>
+            <td>{{ b.name }}<div class="g-muted" style="font-size:12px;">{{ b.slug }}{% if b.address %} · {{ b.address }}{% endif %}</div></td>
+            <td>{% if b.is_active %}<span style="color:green;">Activa</span>{% else %}<span style="color:#999;">Inactiva</span>{% endif %}</td>
+            <td style="text-align:right;">
+              <form method="post">{% csrf_token %}
+                <input type="hidden" name="action" value="toggle_branch">
+                <input type="hidden" name="branch_id" value="{{ b.pk }}">
+                <button class="g-btn g-btn-secondary g-btn-sm" type="submit">{% if b.is_active %}Desactivar{% else %}Activar{% endif %}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="g-panel">
     <div class="g-panel-header"><h3 style="font-size:1.35rem;">Usuarios del tenant</h3></div>
     <div style="padding:8px 24px 20px;">
@@ -78,14 +108,18 @@
         <input class="g-input" name="user_name" placeholder="nombre">
         <input class="g-input" name="password" type="password" placeholder="contraseña" required>
         <select class="g-input" name="role"><option value="admin">admin</option><option value="waiter">waiter</option><option value="kitchen">kitchen</option></select>
+        <select class="g-input" name="branch" aria-label="Sucursal">
+          <option value="">Todas las sucursales</option>
+          {% for b in branches %}{% if b.is_active %}<option value="{{ b.slug }}">Solo {{ b.name }}</option>{% endif %}{% endfor %}
+        </select>
         <button class="g-btn g-btn-primary g-btn-sm" type="submit">Crear usuario</button>
       </form>
       <table class="g-table" style="border:none;">
-        <thead><tr><th>Email</th><th>Rol</th><th>Staff</th></tr></thead>
+        <thead><tr><th>Email</th><th>Rol</th><th>Sucursal</th><th>Staff</th></tr></thead>
         <tbody>
         {% for u in users %}
-          <tr><td>{{ u.email }}</td><td>{{ u.role.name|default:"-" }}</td><td>{% if u.is_staff %}Sí{% else %}No{% endif %}</td></tr>
-        {% empty %}<tr><td colspan="3" class="g-muted">Sin usuarios.</td></tr>{% endfor %}
+          <tr><td>{{ u.email }}</td><td>{{ u.role.name|default:"-" }}</td><td>{% if u.branch %}{{ u.branch.name }}{% else %}Todas{% endif %}</td><td>{% if u.is_staff %}Sí{% else %}No{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="4" class="g-muted">Sin usuarios.</td></tr>{% endfor %}
         </tbody>
       </table>
     </div>

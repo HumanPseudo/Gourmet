@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 from django.conf import settings
 from django.db import models
 
+from gourmet.apps.accounts.branches import BranchScopedManager
+
 if TYPE_CHECKING:
     from gourmet.apps.accounts.models import User
 
@@ -31,6 +33,17 @@ class Table(models.Model):
         related_name="tables",
         db_index=True,
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="tables",
+        help_text="Sucursal; se asigna sola al crear (ver accounts/branches.py)",
+    )
+    branch_sources = ()
+
+    objects = BranchScopedManager()
     is_active: models.BooleanField[bool, bool] = models.BooleanField(
         default=True,
         verbose_name="Active",
@@ -75,6 +88,7 @@ class Table(models.Model):
         verbose_name_plural = "Tables"
         ordering = ["code"]
         constraints = [
+            # Per company, not per branch: the public QR URL is /menu/mesa/<code>/.
             models.UniqueConstraint(
                 fields=["tenant", "code"], name="tables_table_tenant_code_uniq"
             )
@@ -100,6 +114,17 @@ class TableLayout(models.Model):
         related_name="table_layouts",
         db_index=True,
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="table_layouts",
+        help_text="Sucursal; se asigna sola al crear (ver accounts/branches.py)",
+    )
+    branch_sources = ()
+
+    objects = BranchScopedManager()
 
     name: models.CharField[str, str] = models.CharField(
         max_length=100,

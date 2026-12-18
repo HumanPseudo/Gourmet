@@ -20,7 +20,7 @@ from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
 from django.views.generic import TemplateView
 
-from gourmet.apps.accounts import settings_views
+from gourmet.apps.accounts import branch_views, settings_views
 from gourmet.apps.accounts.api import api
 from gourmet.apps.customers.account_views import (
     accounts_overview,
@@ -410,6 +410,17 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("pos/link-pedidos/", link_views.link_settings, name="link_settings"),
     path("pos/cola/", queue_views.queue_settings, name="queue_settings"),
     path("pos/configuracion/", settings_views.settings_hub, name="settings_hub"),
+    path("pos/sucursal/", branch_views.switch_branch, name="switch_branch"),
+    path(
+        "pos/configuracion/sucursales/<uuid:branch_id>/",
+        settings_views.branch_update,
+        name="branch_update",
+    ),
+    path(
+        "pos/configuracion/usuarios/<uuid:user_id>/sucursal/",
+        settings_views.user_branch,
+        name="user_branch",
+    ),
     path(
         "pos/configuracion/merma/",
         settings_views.waste_reason_add,

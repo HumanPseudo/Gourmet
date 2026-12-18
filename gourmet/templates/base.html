@@ -59,6 +59,22 @@
               {% elif user.is_superuser %}
                 <span class="g-nav-link" style="opacity:.65;">Tenant: global</span>
               {% endif %}
+              {% if branch_choices %}
+                <form action="{% url 'switch_branch' %}" method="post" style="display:inline;margin:0;">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+                  <label for="branch-switch" class="g-nav-link" style="opacity:.85;">Sucursal</label>
+                  <select id="branch-switch" name="branch" class="g-input" data-autosubmit
+                          style="width:auto;display:inline-block;padding:2px 8px;font-size:.85rem;">
+                    {% for b in branch_choices %}
+                      <option value="{{ b.pk }}"{% if b.pk == active_branch.pk %} selected{% endif %}>{{ b.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <noscript><button type="submit" class="g-nav-link">Cambiar</button></noscript>
+                </form>
+              {% elif user.branch %}
+                <span class="g-nav-link" style="opacity:.85;">Sucursal: {{ user.branch.name }}</span>
+              {% endif %}
               <span>{{ user.name|default:user.email }}</span>
               <form action="{% url 'logout' %}" method="post" style="display:inline;margin:0;">
                 {% csrf_token %}

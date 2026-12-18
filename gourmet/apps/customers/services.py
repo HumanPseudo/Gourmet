@@ -48,4 +48,7 @@ def find_or_create(tenant, phone: str, name: str = "") -> Customer | None:
 def visit_count(customer: Customer | None) -> int:
     if customer is None:
         return 0
-    return customer.orders.filter(status=CLOSED).count()
+    from gourmet.apps.orders.models import Order
+
+    # Visits in every branch of the company count.
+    return Order._base_manager.filter(customer=customer, status=CLOSED).count()

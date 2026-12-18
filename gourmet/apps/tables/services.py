@@ -20,7 +20,7 @@ class TableService:
 
     @staticmethod
     def create(data: TableIn, tenant=None) -> Table:
-        if Table.objects.filter(code=data.code, tenant=tenant).exists():
+        if Table._base_manager.filter(code=data.code, tenant=tenant).exists():
             raise ValueError("A table with this code already exists")
         return Table.objects.create(
             code=data.code,
@@ -41,7 +41,7 @@ class TableService:
     def update(table: Table, data: TableIn) -> Table:
         if (
             data.code != table.code
-            and Table.objects.filter(code=data.code, tenant=table.tenant).exists()
+            and Table._base_manager.filter(code=data.code, tenant=table.tenant).exists()
         ):
             raise ValueError("A table with this code already exists")
         table.code = data.code

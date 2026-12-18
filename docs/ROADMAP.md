@@ -115,11 +115,13 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 La empresa ya es el tenant (ver Fase 5). Falta el nivel sucursal dentro de una empresa.
 
 - [x] Modelo Company (Tenant) con datos aislados por empresa
-- [ ] Modelo Sucursal dentro de la empresa
-- [ ] Datos aislados por sucursal
-- [ ] Vista consolidada (todas las sucursales)
-- [ ] Permisos por sucursal
-- [ ] Menú compartido o por sucursal
+- [x] Modelo Sucursal dentro de la empresa (cada empresa arranca con "Principal"; el superadmin crea más)
+- [x] Datos aislados por sucursal: mesas, órdenes, caja, reservas, rockola y personal; menú, clientes y promociones compartidos
+- [x] Vista consolidada: dashboard y exportaciones con "Todas" y ventas por sucursal
+- [x] Permisos por sucursal: usuario de una sede o de todas (selector en la barra)
+- [x] Links públicos por sede: pedidos, pantalla de cola y reservas
+- [ ] Stock de inventario por sucursal
+- [ ] Menú compartido con disponibilidad y precio por sucursal
 
 ### 2.3 Clientes y Fidelización ✅
 

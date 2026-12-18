@@ -5,6 +5,8 @@ from typing import Any
 
 from django.db import models
 
+from gourmet.apps.accounts.branches import BranchScopedManager
+
 
 class JukeboxQueueItem(models.Model):
     """
@@ -32,6 +34,17 @@ class JukeboxQueueItem(models.Model):
         related_name="jukebox_queue",
         db_index=True,
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="jukebox_items",
+        help_text="Sucursal; se asigna sola al crear (ver accounts/branches.py)",
+    )
+    branch_sources = ()
+
+    objects = BranchScopedManager()
     video_id: models.CharField[str, str] = models.CharField(
         max_length=50, verbose_name="Video ID"
     )

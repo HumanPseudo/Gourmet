@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
+from gourmet.apps.accounts.branch_views import branch_report
 from gourmet.apps.accounts.models import User
 from gourmet.apps.accounts.tenancy import current_tenant as _tenant
 from gourmet.apps.menu.models import Category, Product
@@ -596,6 +597,7 @@ def close_order(request, order_id):
 
 
 @role_required("admin")
+@branch_report
 def dashboard(request):
     today = django_tz.localdate()
     desde = request.GET.get("desde", "")
@@ -635,9 +637,10 @@ def dashboard(request):
     by_category: dict[str, Decimal] = {}
     by_hour: dict[int, int] = {}
     by_waiter: dict[str, Decimal] = {}
+    by_branch: dict[str, Decimal] = {}
     product_sales: dict[Any, list] = {}
 
-    orders = orders.select_related("opened_by").prefetch_related(
+    orders = orders.select_related("opened_by", "branch").prefetch_related(
         "items__product__category"
     )
     for o in orders:
@@ -645,6 +648,8 @@ def dashboard(request):
         by_hour[hour] = by_hour.get(hour, 0) + 1
         waiter = o.opened_by.email if o.opened_by else "QR / sin asignar"
         by_waiter[waiter] = by_waiter.get(waiter, Decimal("0.00")) + o.total
+        branch_name = o.branch.name if o.branch else "Sin sucursal"
+        by_branch[branch_name] = by_branch.get(branch_name, Decimal("0.00")) + o.total
         total_sales += o.total
         total_discount += o.discount_amount
         for p in o.payments.all():
@@ -717,6 +722,10 @@ def dashboard(request):
             "top_products": top_sorted,
             "by_category": sorted(by_category.items(), key=lambda x: -x[1]),
             "by_waiter": sorted(by_waiter.items(), key=lambda x: -x[1]),
+            # Only meaningful in the consolidated view (?sucursal=todas).
+            "by_branch": sorted(by_branch.items(), key=lambda x: -x[1])
+            if request.report_scope == "todas"
+            else [],
             "by_hour": [
                 (h, by_hour[h], int(by_hour[h] * 100 / peak_max))
                 for h in sorted(by_hour)
@@ -857,6 +866,7 @@ SALES_HEADER = [
     "Metodo",
     "Pagado",
     "Propina",
+    "Sucursal",
 ]
 
 
@@ -870,7 +880,7 @@ def _sales_rows(request: HttpRequest) -> list[list[Any]]:
             status=Order.Status.CLOSED,
             **({"tenant": _tenant(request)} if _tenant(request) else {}),
         )
-        .select_related("table", "opened_by")
+        .select_related("table", "opened_by", "branch")
         .prefetch_related("payments")
         .order_by("created_at")
     )
@@ -894,15 +904,17 @@ def _sales_rows(request: HttpRequest) -> list[list[Any]]:
             o.discount_amount,
             o.total,
         ]
+        branch = o.branch.name if o.branch else ""
         payments = list(o.payments.all())
         for p in payments:
-            rows.append([*row, p.get_method_display(), p.amount, p.tip])
+            rows.append([*row, p.get_method_display(), p.amount, p.tip, branch])
         if not payments:
-            rows.append([*row, "", Decimal("0"), Decimal("0")])
+            rows.append([*row, "", Decimal("0"), Decimal("0"), branch])
     return rows
 
 
 @role_required("admin")
+@branch_report
 def sales_csv(request):
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = "attachment; filename=ventas.csv"
@@ -913,6 +925,7 @@ def sales_csv(request):
 
 
 @role_required("admin")
+@branch_report
 def sales_xlsx(request):
     from openpyxl import Workbook
     from openpyxl.styles import Font
@@ -931,7 +944,7 @@ def sales_xlsx(request):
             cell.number_format = money
     for cell in ws["B"][1:]:
         cell.number_format = "yyyy-mm-dd hh:mm"
-    widths = {"A": 10, "B": 18, "C": 8, "D": 26, "H": 16}
+    widths = {"A": 10, "B": 18, "C": 8, "D": 26, "H": 16, "K": 18}
     for col, width in widths.items():
         ws.column_dimensions[col].width = width
     ws.freeze_panes = "A2"
@@ -950,6 +963,7 @@ def _cop(value: Decimal) -> str:
 
 
 @role_required("admin")
+@branch_report
 def sales_pdf(request):
     """Same rows as the CSV/XLSX, as an A4 landscape PDF with totals."""
     from fpdf import FPDF
@@ -975,12 +989,12 @@ def sales_pdf(request):
     pdf.cell(0, 6, f"Ventas del {desde} al {hasta}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
 
-    widths = [18, 30, 14, 58, 26, 24, 26, 26, 26, 24]
+    widths = [18, 30, 14, 40, 26, 24, 26, 26, 26, 22, 24]
     money_cols = {4, 5, 6, 8, 9}
     pdf.set_font("Helvetica", "", 8)
     with pdf.table(
         col_widths=widths,
-        text_align=["LEFT"] * 4 + ["RIGHT"] * 3 + ["LEFT"] + ["RIGHT"] * 2,
+        text_align=["LEFT"] * 4 + ["RIGHT"] * 3 + ["LEFT"] + ["RIGHT"] * 2 + ["LEFT"],
         first_row_as_headings=True,
     ) as table:
         table.row(SALES_HEADER)

@@ -11,7 +11,7 @@
   <p class="g-eyebrow">Administración</p>
   <h1 style="margin-bottom:6px;">Configuración de {{ tenant.name }}</h1>
   <p class="g-muted" style="margin-bottom:24px;">
-    Ir a: <a href="#negocio">Negocio</a> · <a href="#marca">Marca y pagos</a> · <a href="#operacion">Operación</a> · <a href="#merma">Merma</a> · <a href="#menu">Reglas de menú</a> · <a href="#canales">Canales y más</a>
+    Ir a: <a href="#negocio">Negocio</a> · <a href="#marca">Marca y pagos</a> · <a href="#operacion">Operación</a> · <a href="#merma">Merma</a> · <a href="#menu">Reglas de menú</a> · {% if company_branches %}<a href="#sucursales">Sucursales</a> · {% endif %}<a href="#canales">Canales y más</a>
   </p>
 
   <section id="negocio" class="s-section g-panel g-panel-pad" data-testid="settings-fiscal">
@@ -111,6 +111,50 @@
       </form>
     </details>
   </section>
+
+  {% if company_branches %}
+  <section id="sucursales" class="s-section g-panel g-panel-pad" data-testid="settings-branches">
+    <h2 style="margin-top:0;">Sucursales</h2>
+    <p class="g-muted" style="margin-top:0;">Mesas, órdenes, caja, reservas, rockola y personal son de cada sucursal; el menú, los clientes y las promociones se comparten. Para abrir o cerrar una sucursal, escribe a soporte de la plataforma.</p>
+    {% for b in company_branches %}
+      <form method="post" action="{% url 'branch_update' b.pk %}" class="s-form" style="display:grid;grid-template-columns:1fr 2fr 1fr auto;gap:8px;align-items:end;margin-bottom:10px;">
+        {% csrf_token %}
+        <label style="margin:0;"><span class="g-label">Nombre</span><input type="text" name="name" value="{{ b.name }}" maxlength="80" required class="g-input"></label>
+        <label style="margin:0;"><span class="g-label">Dirección</span><input type="text" name="address" value="{{ b.address }}" maxlength="200" class="g-input"></label>
+        <label style="margin:0;"><span class="g-label">Teléfono</span><input type="text" name="phone" value="{{ b.phone }}" maxlength="20" class="g-input"></label>
+        <button class="g-btn g-btn-secondary">Guardar</button>
+      </form>
+    {% endfor %}
+
+    <h3 style="margin:20px 0 8px;">Quién trabaja dónde</h3>
+    <p class="g-muted" style="margin-top:0;font-size:13px;">"Todas" puede cambiar de sucursal y ver el consolidado; con una sucursal, el usuario solo ve y opera esa.</p>
+    <table class="g-table" style="width:100%;" data-testid="user-branches">
+      <thead><tr><th>Usuario</th><th>Rol</th><th>Sucursal</th></tr></thead>
+      <tbody>
+      {% for u in staff_users %}
+        <tr>
+          <td>{{ u.name|default:u.email }}<div class="g-muted" style="font-size:12px;">{{ u.email }}</div></td>
+          <td>{{ u.role.name|default:"—" }}</td>
+          <td>
+            {% if u.pk == user.pk %}
+              {% if u.branch %}{{ u.branch.name }}{% else %}Todas{% endif %} <span class="g-muted" style="font-size:12px;">(tú)</span>
+            {% else %}
+              <form method="post" action="{% url 'user_branch' u.pk %}" style="margin:0;">
+                {% csrf_token %}
+                <select name="branch" class="g-input" data-autosubmit aria-label="Sucursal de {{ u.email }}" style="width:auto;">
+                  <option value="">Todas</option>
+                  {% for b in company_branches %}<option value="{{ b.slug }}"{% if u.branch_id == b.pk %} selected{% endif %}>{{ b.name }}</option>{% endfor %}
+                </select>
+                <noscript><button class="g-btn g-btn-secondary g-btn-sm">Guardar</button></noscript>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
 
   <section id="canales" class="s-section g-panel g-panel-pad">
     <h2 style="margin-top:0;">Canales y más</h2>

@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
+from gourmet.apps.accounts.branches import company_wide
 from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.inventory import payables
 from gourmet.apps.inventory.models import Supplier
@@ -39,6 +40,7 @@ def _business(tenant) -> str:
 
 
 @role_required("admin")
+@company_wide
 def accounts_overview(request):
     tenant = current_tenant(request)
     receivable = credit.receivables(scoped(tenant))
@@ -64,6 +66,7 @@ def accounts_overview(request):
 
 @role_required("admin")
 @require_POST
+@company_wide
 def customer_credit(request, customer_id):
     """Set the credit limit or register an abono."""
     customer = get_object_or_404(scoped(current_tenant(request)), pk=customer_id)
@@ -99,6 +102,7 @@ def customer_credit(request, customer_id):
 
 @role_required("admin")
 @require_POST
+@company_wide
 def customer_balance_reminder(request, customer_id):
     tenant = current_tenant(request)
     customer = get_object_or_404(scoped(tenant), pk=customer_id)

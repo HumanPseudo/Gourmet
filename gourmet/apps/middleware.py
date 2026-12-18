@@ -60,6 +60,47 @@ class TenantMiddleware:
         return self.get_response(request)
 
 
+class BranchMiddleware:
+    """Pick the request's branch and scope branch-owned queries to it.
+
+    Staff bound to a branch always work there. Staff with every branch (owner,
+    admin) work on the one chosen in the switcher, else the first. Superusers
+    and anonymous visitors stay unscoped (see ``accounts/branches.py``).
+    """
+
+    SESSION_KEY = "active_branch_id"
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from gourmet.apps.accounts.branches import branch_scope
+
+        request.branch = self._resolve(request)
+        with branch_scope(request.branch):
+            return self.get_response(request)
+
+    def _resolve(self, request):
+        from gourmet.apps.accounts.models import Branch
+
+        user = getattr(request, "user", None)
+        tenant = getattr(request, "tenant", None)
+        if user is None or not user.is_authenticated or user.is_superuser:
+            return None
+        if tenant is None or user.tenant_id != tenant.pk:
+            return None
+        if user.branch_id is not None:
+            return user.branch
+        chosen = request.session.get(self.SESSION_KEY)
+        if chosen:
+            branch = Branch.objects.filter(
+                pk=chosen, tenant=tenant, is_active=True
+            ).first()
+            if branch is not None:
+                return branch
+        return Branch.default_for(tenant.pk)
+
+
 class TenantObjectGuardMiddleware:
     """404 before any view runs if a URL kwarg names another tenant's object.
 
