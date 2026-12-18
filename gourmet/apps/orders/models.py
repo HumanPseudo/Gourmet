@@ -184,6 +184,7 @@ class Payment(models.Model):
         CARD = "card", "Card"
         TRANSFER = "transfer", "Transfer"
         OTHER = "other", "Other"
+        CREDIT = "credit", "Credit"
 
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False

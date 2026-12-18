@@ -21,6 +21,12 @@ from django.urls import URLPattern, URLResolver, include, path
 from django.views.generic import TemplateView
 
 from gourmet.apps.accounts.api import api
+from gourmet.apps.customers.account_views import (
+    accounts_overview,
+    customer_balance_reminder,
+    customer_credit,
+    supplier_payment,
+)
 from gourmet.apps.customers.views import (
     customer_delete,
     customer_detail,
@@ -192,6 +198,22 @@ urlpatterns: list[URLPattern | URLResolver] = [
     ),
     path("pos/inventory/", inventory_list, name="inventory_list"),
     path("pos/inventory/suppliers/", supplier_list, name="supplier_list"),
+    path("pos/accounts/", accounts_overview, name="accounts_overview"),
+    path(
+        "pos/customers/<uuid:customer_id>/credit/",
+        customer_credit,
+        name="customer_credit",
+    ),
+    path(
+        "pos/customers/<uuid:customer_id>/remind-balance/",
+        customer_balance_reminder,
+        name="customer_balance_reminder",
+    ),
+    path(
+        "pos/inventory/suppliers/<uuid:supplier_id>/pay/",
+        supplier_payment,
+        name="supplier_payment",
+    ),
     path(
         "pos/inventory/suppliers/<uuid:supplier_id>/",
         supplier_detail,

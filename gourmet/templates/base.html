@@ -54,6 +54,7 @@
               {% if user.is_superuser or user.role.name == 'admin' %}
                 <a class="g-nav-link" href="{% url 'dashboard' %}">Dashboard</a>
                 <a class="g-nav-link" href="{% url 'inventory_list' %}">Inventario</a>
+                <a class="g-nav-link" href="{% url 'accounts_overview' %}">Cartera</a>
               {% endif %}
               {% if user.is_superuser %}
                 <a class="g-nav-link" href="{% url 'superadmin_dashboard' %}">Plataforma</a>

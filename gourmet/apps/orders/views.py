@@ -768,13 +768,28 @@ def _close_summary(day: Any, tenant: Any = None) -> dict[str, Any]:
         Payment.Method.CARD: "Tarjeta",
         Payment.Method.TRANSFER: "Transferencia",
         Payment.Method.OTHER: "Otro",
+        Payment.Method.CREDIT: "A crédito (por cobrar)",
     }
+    from gourmet.apps.customers.models import CustomerPayment
+
+    collections = CustomerPayment.objects.filter(
+        created_at__date=day,
+        **({"customer__tenant": tenant} if tenant else {}),
+    )
+    collected = sum((c.amount for c in collections), zero)
+    collected_cash = sum(
+        (c.amount for c in collections if c.method == Payment.Method.CASH), zero
+    )
     cent = Decimal("0.01")
     return {
+        "collected": collected.quantize(cent),
+        "collected_cash": collected_cash.quantize(cent),
         "order_count": len(orders),
         "total_sales": total_sales.quantize(cent),
         "total_paid": total_paid.quantize(cent),
-        "total_cash": by_method.get(Payment.Method.CASH, zero).quantize(cent),
+        "total_cash": (
+            by_method.get(Payment.Method.CASH, zero) + collected_cash
+        ).quantize(cent),
         "total_tax": total_tax.quantize(cent),
         "total_tips": total_tips.quantize(cent),
         "total_discount": total_discount.quantize(cent),

@@ -7,7 +7,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 |---|---|
 | 1 — POS completo | 32/32 |
 | 2 — Gestión de negocio | 21/28 |
-| 3 — Back office | 9/19 |
+| 3 — Back office | 13/19 |
 | 4 — Integraciones | 3/14 |
 | 5 — Multi-tenant | 14/20 |
 
@@ -168,12 +168,12 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 - [ ] Liquidación básica (salario + horas extra)
 - [ ] Propinas separadas por empleado (hoy se registran por pago y se totalizan en el corte)
 
-### 3.4 Cuentas por cobrar/pagar
+### 3.4 Cuentas por cobrar/pagar ✅
 
-- [ ] Facturación a crédito (clientes frecuentes)
-- [ ] Cuentas por pagar a proveedores
-- [ ] Recordatorios de pago
-- [ ] Estado de cuenta
+- [x] Venta a crédito con cupo por cliente y abonos
+- [x] Cuentas por pagar a proveedores (plazo en días, vencimiento por compra, pagos)
+- [x] Recordatorios de pago por WhatsApp desde la cartera
+- [x] Estado de cuenta con saldo corrido (clientes y proveedores)
 
 ---
 

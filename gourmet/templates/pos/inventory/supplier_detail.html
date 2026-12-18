@@ -18,10 +18,35 @@
   <label class="g-field" style="margin:0;"><span class="g-label">Contacto</span><input name="contact_name" value="{{ supplier.contact_name }}" maxlength="150" class="g-input"></label>
   <label class="g-field" style="margin:0;"><span class="g-label">Teléfono</span><input name="phone" value="{{ supplier.phone }}" maxlength="30" class="g-input"></label>
   <label class="g-field" style="margin:0;"><span class="g-label">Email</span><input name="email" type="email" value="{{ supplier.email }}" class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">Plazo de pago (días)</span><input name="payment_terms_days" type="number" min="0" value="{{ supplier.payment_terms_days }}" class="g-input"></label>
   <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="is_active" {% if supplier.is_active %}checked{% endif %}> Activo</label>
   <label class="g-field" style="margin:0;grid-column:1/-1;"><span class="g-label">Notas</span><textarea name="notes" rows="2" class="g-input">{{ supplier.notes }}</textarea></label>
   <div><button type="submit" class="g-btn g-btn-primary">Guardar</button></div>
 </form>
+<section class="g-panel" style="margin-bottom:24px;" data-testid="supplier-account">
+  <div class="g-panel-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+    <h3 style="font-size:1.35rem;">Estado de cuenta</h3>
+    <span>Le debemos: <strong data-testid="supplier-balance">{{ balance|floatformat:0|peso }}</strong></span>
+  </div>
+  <div style="padding:8px 24px 20px;display:grid;gap:16px;">
+    {% if balance > 0 %}
+    <form method="post" action="{% url 'supplier_payment' supplier.pk %}" style="display:flex;gap:6px;align-items:end;margin:0;flex-wrap:wrap;">{% csrf_token %}
+      <label class="g-field" style="margin:0;"><span class="g-label">Pago</span><input name="amount" type="number" min="1" step="0.01" max="{{ balance|stringformat:'s' }}" value="{{ balance|stringformat:'s' }}" class="g-input" style="width:140px;" required></label>
+      <select name="method" class="g-select"><option value="cash">Efectivo</option><option value="transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option></select>
+      <input name="reference" placeholder="Referencia" class="g-input" style="width:140px;">
+      <button type="submit" class="g-btn g-btn-primary g-btn-sm">Registrar pago</button>
+    </form>
+    {% endif %}
+    <div class="g-table-wrap"><table class="g-table" data-testid="statement">
+    <thead><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right;">Cargo</th><th style="text-align:right;">Abono</th><th style="text-align:right;">Saldo</th></tr></thead>
+    <tbody>
+    {% for l in statement %}
+      <tr><td>{{ l.when|date:"d/m/Y" }}</td><td>{% if l.url %}<a href="{{ l.url }}">{{ l.concept }}</a>{% else %}{{ l.concept }}{% endif %}</td><td style="text-align:right;">{% if l.charge %}{{ l.charge|floatformat:0|peso }}{% endif %}</td><td style="text-align:right;">{% if l.payment %}{{ l.payment|floatformat:0|peso }}{% endif %}</td><td style="text-align:right;font-weight:600;">{{ l.balance|floatformat:0|peso }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="g-muted">Sin movimientos.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  </div>
+</section>
 <div class="g-table-wrap"><table class="g-table">
   <thead><tr><th>Orden</th><th>Fecha</th><th>Estado</th><th style="text-align:right;">Total</th></tr></thead>
   <tbody>

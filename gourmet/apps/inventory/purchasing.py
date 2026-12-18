@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -64,7 +65,8 @@ def receive(po: PurchaseOrder, received: dict) -> None:
         )
     po.status = PurchaseOrder.Status.RECEIVED
     po.received_at = timezone.now()
-    po.save(update_fields=["status", "received_at"])
+    po.due_date = timezone.localdate() + timedelta(days=po.supplier.payment_terms_days)
+    po.save(update_fields=["status", "received_at", "due_date"])
 
 
 def cancel(po: PurchaseOrder) -> None:

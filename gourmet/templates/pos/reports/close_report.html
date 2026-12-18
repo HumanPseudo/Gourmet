@@ -33,7 +33,7 @@
     {% empty %}
       <p class="g-muted">Sin pagos registrados</p>
     {% endfor %}
-    <div style="display:flex;justify-content:space-between;padding-top:10px;margin-top:10px;border-top:1px solid var(--g-line-soft);"><span>Total cobrado</span><strong>{{ total_paid|floatformat:2|peso }}</strong></div>
+    <div style="display:flex;justify-content:space-between;padding-top:10px;margin-top:10px;border-top:1px solid var(--g-line-soft);"><span>Total cobrado</span><strong>{{ total_paid|floatformat:2|peso }}</strong></div>    {% if collected %}<div style="display:flex;justify-content:space-between;margin-top:10px;" data-testid="collections"><span class="g-muted">Abonos de cartera recibidos{% if collected_cash %} (efectivo {{ collected_cash|floatformat:0|peso }}, incluido en Efectivo){% endif %}</span><strong>{{ collected|floatformat:2|peso }}</strong></div>{% endif %}
   </div>
   <div class="g-panel g-panel-pad" data-testid="reconciliation">
     <p class="g-eyebrow">Cuadre</p>
