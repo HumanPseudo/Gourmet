@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Link de pedidos | Gourmet{% endblock %}
+{% block content %}
+<div style="max-width:760px;">
+  <p class="g-eyebrow">Canales de venta</p>
+  <h1 style="margin-bottom:8px;">Link de pedidos para redes</h1>
+  <p class="g-muted" style="margin-bottom:20px;">Ponlo en la bio de Instagram, TikTok o en el estado de WhatsApp. El pedido llega directo a cocina a nombre del cliente y se paga al recibirlo.</p>
+
+  <div class="g-panel g-panel-pad" style="margin-bottom:20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;">
+    <div style="flex:1;min-width:240px;">
+      <div class="g-label">Tu link</div>
+      <input readonly value="{{ url }}" class="g-input g-mono" data-testid="order-link" style="width:100%;box-sizing:border-box;" onclick="this.select()">
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <button type="button" class="g-btn g-btn-secondary g-btn-sm" onclick="navigator.clipboard.writeText('{{ url|escapejs }}');this.textContent='Copiado'">Copiar</button>
+        <a href="{% url 'link_qr' %}" class="g-btn g-btn-secondary g-btn-sm">Descargar QR</a>
+        {% if tenant.order_link_enabled %}<a href="{{ url }}" target="_blank" rel="noopener" class="g-btn g-btn-secondary g-btn-sm">Abrir</a>{% endif %}
+      </div>
+    </div>
+    <span class="g-chip {% if tenant.order_link_enabled %}g-chip-success{% else %}g-chip-neutral{% endif %}">{% if tenant.order_link_enabled %}Recibiendo pedidos{% else %}Apagado{% endif %}</span>
+  </div>
+
+  <form method="post" class="g-panel g-panel-pad" style="display:grid;gap:12px;margin-bottom:24px;">
+    {% csrf_token %}
+    <label><input type="checkbox" name="enabled" value="1" {% if tenant.order_link_enabled %}checked{% endif %}> Recibir pedidos por el link</label>
+    <label><input type="checkbox" name="delivery" value="1" {% if tenant.order_link_delivery %}checked{% endif %}> Ofrecer domicilio (además de recoger en el local)</label>
+    <label class="g-field" style="margin:0;max-width:320px;"><span class="g-label">WhatsApp del negocio</span><input type="tel" name="whatsapp" value="{{ tenant.whatsapp_phone }}" class="g-input" placeholder="3001234567"></label>
+    <p class="g-muted" style="font-size:12px;margin:0;">El cliente ve un botón para escribirte con el número de su pedido.</p>
+    <div><button type="submit" class="g-btn g-btn-primary">Guardar</button></div>
+  </form>
+
+  <h2 style="margin-bottom:10px;">Últimos pedidos por link</h2>
+  {% if orders %}
+    <table style="width:100%;border-collapse:collapse;font-size:14px;" data-testid="link-orders">
+      {% for order in orders %}
+        <tr style="border-bottom:1px solid var(--g-line-soft);">
+          <td style="padding:8px 0;"><a href="{% url 'order_detail' order.pk %}" class="g-mono">#{{ order.pk|stringformat:".8s" }}</a></td>
+          <td>{{ order.created_at|date:"d/m H:i" }}</td>
+          <td>{{ order.customer_name }}</td>
+          <td>{{ order.get_fulfillment_display }}</td>
+          <td style="text-align:right;">{{ order.total|peso }}</td>
+          <td style="text-align:right;">{{ order.status }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p class="g-muted">Aún no hay pedidos por link.</p>
+  {% endif %}
+</div>
+{% endblock %}

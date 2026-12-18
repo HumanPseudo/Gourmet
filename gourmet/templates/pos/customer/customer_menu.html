@@ -14,7 +14,7 @@
         border-bottom: 2px solid #e5e7eb;
     "
     >
-      <h1 style="margin: 0; font-size: 22px; color: #1f2937;">Nuestro menú</h1>
+      <h1 style="margin: 0; font-size: 22px; color: #1f2937;">{% if link_slug %}Pide en {{ brand.name }}{% else %}Nuestro menú{% endif %}</h1>
 
       <div
         style="
@@ -26,6 +26,10 @@
             font-weight: 600;
         "
       >
+        {% if link_slug %}
+          Para llevar{% if last_link_order %} ·
+          <a href="{% url 'link_order_status' link_slug last_link_order %}" style="color:#4b5563;">Mi pedido</a>{% endif %}
+        {% else %}
         Mesa: <span style="color:var(--color-success);">{{ table.code }}</span>
         <a
           href="{% url 'customer_orders' table_code %}"
@@ -33,6 +37,7 @@
         >
           Mis pedidos
         </a>
+        {% endif %}
       </div>
     </div>
 
@@ -268,7 +273,7 @@
                     {% if product.is_available %}
                       <button
                         type="button"
-                        hx-get="{% url 'product_modal_public' table_code product.id %}"
+                        hx-get="{% if link_slug %}{% url 'link_product_modal' link_slug product.id %}{% else %}{% url 'product_modal_public' table_code product.id %}{% endif %}"
                         hx-target="#product-modal-container"
                         hx-swap="innerHTML"
                         style="

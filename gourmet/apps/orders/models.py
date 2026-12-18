@@ -21,6 +21,11 @@ class Order(models.Model):
     class Source(models.TextChoices):
         POS = "pos", "POS (Mesero)"
         QR = "qr", "Autogestión (QR Cliente)"
+        LINK = "link", "Link de pedidos (redes)"
+
+    class Fulfillment(models.TextChoices):
+        PICKUP = "pickup", "Recoge en el local"
+        DELIVERY = "delivery", "Domicilio"
 
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
@@ -42,6 +47,18 @@ class Order(models.Model):
     )
     customer_name: models.CharField[str, str] = models.CharField(
         max_length=100, blank=True, default=""
+    )
+    customer_phone: models.CharField[str, str] = models.CharField(
+        max_length=30, blank=True, default=""
+    )
+    fulfillment: models.CharField[str, str] = models.CharField(
+        max_length=10, choices=Fulfillment.choices, blank=True, default=""
+    )
+    delivery_address: models.CharField[str, str] = models.CharField(
+        max_length=250, blank=True, default=""
+    )
+    client_ip: models.GenericIPAddressField[str | None, str | None] = (
+        models.GenericIPAddressField(null=True, blank=True)
     )
     opened_by: models.ForeignKey[Any, Any] = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -506,7 +523,11 @@ class Promotion(models.Model):
         if self.birthday_only:
             out.append("semana de cumpleaños")
         if self.channel:
-            out.append("solo QR" if self.channel == "qr" else "solo en caja")
+            out.append(
+                {"qr": "solo QR", "link": "solo link de redes"}.get(
+                    self.channel, "solo en caja"
+                )
+            )
         if self.min_visits:
             out.append(f"clientes con {self.min_visits}+ visitas")
         return out

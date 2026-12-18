@@ -28,8 +28,8 @@
         {% for order in group.list %}
           <div class="g-panel" style="padding:18px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;{% if order.status == 'closed' %}opacity:.72;{% endif %}">
             <div style="min-width:72px;text-align:center;padding:10px 0;border-right:1px solid var(--g-line-soft);padding-right:20px;">
-              <div style="font-family:var(--font-display);font-size:1.75rem;line-height:1;">{{ order.table.code|default:"—" }}</div>
-              <div class="g-faint" style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-top:4px;">Mesa</div>
+              <div style="font-family:var(--font-display);font-size:1.75rem;line-height:1;">{% if order.source == "link" %}Link{% else %}{{ order.table.code|default:"—" }}{% endif %}</div>
+              <div class="g-faint" style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-top:4px;">{% if order.source == "link" %}{{ order.get_fulfillment_display }}{% else %}Mesa{% endif %}</div>
             </div>
             <div style="flex:1;min-width:220px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">

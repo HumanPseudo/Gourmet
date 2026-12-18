@@ -20,6 +20,15 @@
         {% if order.customer_name %}<span style="color:var(--g-muted);font-size:13px;">Cliente: <strong>{{ order.customer_name }}</strong></span>{% endif %}
         <span style="color:var(--g-faint);font-size:13px;">{{ order.created_at|date:"d/m H:i" }}</span>
       </div>
+      {% if order.source == "link" %}
+        <div class="g-panel" data-testid="link-contact" style="padding:10px 14px;margin-top:10px;font-size:13px;">
+          <span class="g-chip g-chip-info">Link de redes</span>
+          <strong>{{ order.get_fulfillment_display }}</strong>
+          {% if order.delivery_address %} · {{ order.delivery_address }}{% endif %}
+          {% if order.customer_phone %} · <a href="https://wa.me/57{{ order.customer_phone }}" target="_blank" rel="noopener">{{ order.customer_phone }}</a>{% endif %}
+          {% if order.notes %}<div class="g-muted" style="margin-top:4px;">Nota: {{ order.notes }}</div>{% endif %}
+        </div>
+      {% endif %}
     </div>
     <div style="text-align:right;">
       <div style="font-family:var(--font-display);font-size:2.4rem;line-height:1;">{{ order.total|floatformat:2|peso }}</div>

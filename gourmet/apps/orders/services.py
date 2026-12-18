@@ -189,6 +189,12 @@ class OrderService:
                 notes=notes,
                 source=source,
             )
+        OrderService.add_cart_lines(order, lines)
+        return OrderService.checkout(order.pk)
+
+    @staticmethod
+    def add_cart_lines(order: Order, lines: list[dict], tenant=None) -> None:
+        """Add session-cart lines (product + option values) to an open order."""
         for line in lines:
             raw_product_id = line.get("product_id")
             quantity = min(int(line.get("quantity", 1)), 99)
@@ -197,7 +203,10 @@ class OrderService:
                 product_id = UUID(str(raw_product_id))
             except (TypeError, ValueError) as exc:
                 raise ValueError("Producto inválido en el carrito") from exc
-            product = Product.objects.filter(pk=product_id).first()
+            pqs = Product.objects.filter(pk=product_id)
+            if tenant is not None:
+                pqs = pqs.filter(tenant=tenant)
+            product = pqs.first()
             if product is None:
                 raise ValueError("Producto no encontrado")
             selected_options, price_delta = MenuOptionService.validate_selection(
@@ -213,7 +222,44 @@ class OrderService:
                 None,
                 unit_price,
                 selected_options,
+                tenant=tenant,
             )
+
+    @staticmethod
+    @transaction.atomic
+    def create_link_order(
+        tenant,
+        lines: list[dict],
+        *,
+        customer_name: str,
+        customer_phone: str,
+        fulfillment: str,
+        delivery_address: str = "",
+        notes: str = "",
+        client_ip: str | None = None,
+    ) -> Order:
+        """Order placed from the public link shared on social media.
+
+        No table: the kitchen sees it under the customer's name. A known
+        customer (same phone in this tenant) is attached for history/loyalty.
+        """
+        from gourmet.apps.customers.models import normalize_phone
+
+        if not lines:
+            raise ValueError("El carrito está vacío")
+        phone = normalize_phone(customer_phone)
+        order = Order.objects.create(
+            tenant=tenant,
+            source=Order.Source.LINK,
+            customer_name=customer_name,
+            customer_phone=phone,
+            fulfillment=fulfillment,
+            delivery_address=delivery_address,
+            notes=notes,
+            client_ip=client_ip,
+            customer=Customer.objects.filter(tenant=tenant, phone=phone).first(),
+        )
+        OrderService.add_cart_lines(order, lines, tenant=tenant)
         return OrderService.checkout(order.pk)
 
     # Items

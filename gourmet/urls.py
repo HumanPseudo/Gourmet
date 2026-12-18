@@ -48,6 +48,7 @@ from gourmet.apps.inventory.views import (
     recipe_list,
     used_today,
 )
+from gourmet.apps.orders import link_views
 from gourmet.apps.orders import views as order_views
 from gourmet.apps.orders.promotion_views import (
     order_apply_coupon,
@@ -387,6 +388,24 @@ urlpatterns: list[URLPattern | URLResolver] = [
         reservation_remind,
         name="reservation_remind",
     ),
+    path("pedir/<slug:slug>/", link_views.link_menu, name="link_menu"),
+    path("pedir/<slug:slug>/agregar/", link_views.link_add, name="link_add"),
+    path("pedir/<slug:slug>/quitar/", link_views.link_remove, name="link_remove"),
+    path(
+        "pedir/<slug:slug>/producto/<uuid:product_id>/",
+        link_views.link_product_modal,
+        name="link_product_modal",
+    ),
+    path(
+        "pedir/<slug:slug>/confirmar/", link_views.link_checkout, name="link_checkout"
+    ),
+    path(
+        "pedir/<slug:slug>/pedido/<uuid:order_id>/",
+        link_views.link_order_status,
+        name="link_order_status",
+    ),
+    path("pos/link-pedidos/", link_views.link_settings, name="link_settings"),
+    path("pos/link-pedidos/qr.png", link_views.link_qr, name="link_qr"),
     path("reservar/", public_reservation, name="public_reservation"),
     path(
         "reservar/<slug:slug>/",
