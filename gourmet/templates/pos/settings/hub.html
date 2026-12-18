@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block head_title %}Configuración | {{ brand.name }}{% endblock %}
+{% block content %}
+<style>
+  .s-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .s-form .g-input, .s-form select, .s-form input[type=text], .s-form input[type=number], .s-form input[type=time] { box-sizing: border-box; width: 100%; }
+  .s-section { margin-bottom: 28px; scroll-margin-top: 80px; }
+  .s-errors { color: var(--color-danger); font-size: 13px; }
+</style>
+<div style="max-width:900px;">
+  <p class="g-eyebrow">Administración</p>
+  <h1 style="margin-bottom:6px;">Configuración de {{ tenant.name }}</h1>
+  <p class="g-muted" style="margin-bottom:24px;">
+    Ir a: <a href="#negocio">Negocio</a> · <a href="#marca">Marca y pagos</a> · <a href="#operacion">Operación</a> · <a href="#merma">Merma</a> · <a href="#menu">Reglas de menú</a> · <a href="#canales">Canales y más</a>
+  </p>
+
+  <section id="negocio" class="s-section g-panel g-panel-pad" data-testid="settings-fiscal">
+    <h2 style="margin-top:0;">Negocio</h2>
+    <div class="s-grid">
+      <div><div class="g-label">Nombre comercial</div>{{ tenant.business_name|default:tenant.name }}</div>
+      <div><div class="g-label">NIT</div>{{ tenant.business_nit|default:"—" }}</div>
+      <div><div class="g-label">Régimen tributario</div>{{ tenant.get_tax_regime_display }}</div>
+    </div>
+    <p class="g-muted" style="font-size:12px;margin:10px 0 0;">Estos datos tienen efecto ante la DIAN: para cambiarlos, escribe a soporte de la plataforma.</p>
+  </section>
+
+  <section id="marca" class="s-section g-panel g-panel-pad">
+    <h2 style="margin-top:0;">Marca y pagos</h2>
+    <form method="post" enctype="multipart/form-data" class="s-form" style="display:grid;gap:14px;">
+      {% csrf_token %}<input type="hidden" name="section" value="brand">
+      {% if brand_form.non_field_errors %}<div class="s-errors">{{ brand_form.non_field_errors }}</div>{% endif %}
+      <div class="s-grid">
+        <label><span class="g-label">Color de marca</span>{{ brand_form.accent_color }}<span class="s-errors">{{ brand_form.accent_color.errors }}</span></label>
+        <label><span class="g-label">Tipografía</span>{{ brand_form.font_pair }}</label>
+        <label><span class="g-label">WhatsApp del negocio</span>{{ brand_form.whatsapp_phone }}<span class="s-errors">{{ brand_form.whatsapp_phone.errors }}</span></label>
+      </div>
+      <label><span class="g-label">Logo (JPG/PNG/WebP, máx. 2 MB)</span>{{ brand_form.logo }}<span class="s-errors">{{ brand_form.logo.errors }}</span></label>
+      <label><span class="g-label">QR del banco para transferencias</span>{{ brand_form.transfer_qr }}<span class="s-errors">{{ brand_form.transfer_qr.errors }}</span></label>
+      <label><span class="g-label">Datos de la cuenta (banco, tipo, número o llave, titular)</span>{{ brand_form.transfer_info }}</label>
+      <div><button type="submit" class="g-btn g-btn-primary">Guardar marca y pagos</button></div>
+    </form>
+  </section>
+
+  <section id="operacion" class="s-section g-panel g-panel-pad">
+    <h2 style="margin-top:0;">Operación</h2>
+    <form method="post" class="s-form" style="display:grid;gap:14px;">
+      {% csrf_token %}<input type="hidden" name="section" value="operation">
+      <div class="s-grid">
+        <label><span class="g-label">Auto-cierre de mesas pagadas (min)</span>{{ operation_form.auto_close_minutes }}<span class="s-errors">{{ operation_form.auto_close_minutes.errors }}</span></label>
+        <label><span class="g-label">Puntos por cada $1.000 (vacío = estándar)</span>{{ operation_form.loyalty_points_per_1000 }}</label>
+        <label><span class="g-label">Valor de un punto en $ (vacío = estándar)</span>{{ operation_form.loyalty_point_value }}</label>
+      </div>
+      <div><button type="submit" class="g-btn g-btn-primary">Guardar operación</button></div>
+    </form>
+  </section>
+
+  <section id="merma" class="s-section g-panel g-panel-pad">
+    <h2 style="margin-top:0;">Motivos de merma</h2>
+    <p class="g-muted" style="margin-top:0;">Se ofrecen como atajo al cancelar un plato que ya estaba listo; el motivo queda en el inventario.{% if not waste_reasons %} Mientras no agregues los tuyos se usan: {{ default_waste_reasons|join:", " }}.{% endif %}</p>
+    <ul data-testid="waste-reasons" style="padding-left:18px;">
+      {% for reason in waste_reasons %}
+        <li style="margin-bottom:6px;">{{ reason.name }}
+          <form method="post" action="{% url 'waste_reason_delete' reason.pk %}" style="display:inline;margin:0;">{% csrf_token %}<button class="g-btn g-btn-secondary g-btn-sm" data-confirm="¿Quitar «{{ reason.name }}»?">Quitar</button></form>
+        </li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="{% url 'waste_reason_add' %}" style="display:flex;gap:8px;flex-wrap:wrap;">
+      {% csrf_token %}
+      <input name="name" maxlength="80" required class="g-input" placeholder="Ej. Se quemó" style="max-width:280px;">
+      <button class="g-btn g-btn-primary">Agregar motivo</button>
+    </form>
+  </section>
+
+  <section id="menu" class="s-section g-panel g-panel-pad">
+    <h2 style="margin-top:0;">Reglas de menú</h2>
+    <p class="g-muted" style="margin-top:0;">Una categoría con reglas activas solo se ofrece en esos días y horas (desayunos, almuerzo ejecutivo, especial del fin de semana). Sin reglas, siempre está disponible.</p>
+    {% if rules %}
+      <table class="g-table" style="width:100%;margin-bottom:14px;" data-testid="menu-rules">
+        <thead><tr><th>Categoría</th><th>Regla</th><th>Días</th><th>Horario</th><th></th></tr></thead>
+        <tbody>
+        {% for rule in rules %}
+          <tr{% if not rule.is_active %} style="opacity:.55;"{% endif %}>
+            <td>{{ rule.category.name }}</td>
+            <td>{{ rule.name }}{% if rule.badge_text %} <span class="g-chip g-chip-info">{{ rule.badge_text }}</span>{% endif %}</td>
+            <td>{{ rule.days_label }}</td>
+            <td>{% if rule.start_time %}{{ rule.start_time|time:"H:i" }}{% else %}—{% endif %} a {% if rule.end_time %}{{ rule.end_time|time:"H:i" }}{% else %}—{% endif %}</td>
+            <td style="white-space:nowrap;text-align:right;">
+              <form method="post" action="{% url 'menu_rule_toggle' rule.pk %}" style="display:inline;margin:0;">{% csrf_token %}<button class="g-btn g-btn-secondary g-btn-sm">{% if rule.is_active %}Pausar{% else %}Activar{% endif %}</button></form>
+              <form method="post" action="{% url 'menu_rule_delete' rule.pk %}" style="display:inline;margin:0;">{% csrf_token %}<button class="g-btn g-btn-secondary g-btn-sm" data-confirm="¿Borrar la regla «{{ rule.name }}»?">Borrar</button></form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+    <details{% if not rules %} open{% endif %}>
+      <summary style="cursor:pointer;font-weight:600;">Nueva regla</summary>
+      <form method="post" action="{% url 'menu_rule_add' %}" class="s-form" style="display:grid;gap:12px;margin-top:12px;">
+        {% csrf_token %}
+        <div class="s-grid">
+          <label><span class="g-label">Categoría</span>{{ rule_form.category }}</label>
+          <label><span class="g-label">Nombre</span>{{ rule_form.name }}</label>
+          <label><span class="g-label">Desde</span>{{ rule_form.start_time }}</label>
+          <label><span class="g-label">Hasta</span>{{ rule_form.end_time }}</label>
+          <label><span class="g-label">Etiqueta (opcional)</span>{{ rule_form.badge_text }}</label>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <label>{{ rule_form.monday }} Lunes</label><label>{{ rule_form.tuesday }} Martes</label><label>{{ rule_form.wednesday }} Miércoles</label><label>{{ rule_form.thursday }} Jueves</label><label>{{ rule_form.friday }} Viernes</label><label>{{ rule_form.saturday }} Sábado</label><label>{{ rule_form.sunday }} Domingo</label>
+        </div>
+        <div><button class="g-btn g-btn-primary">Crear regla</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section id="canales" class="s-section g-panel g-panel-pad">
+    <h2 style="margin-top:0;">Canales y más</h2>
+    <div class="s-grid">
+      <a class="g-btn g-btn-secondary" href="{% url 'link_settings' %}">Link de pedidos {% if tenant.order_link_enabled %}· activo{% endif %}</a>
+      <a class="g-btn g-btn-secondary" href="{% url 'queue_settings' %}">Pantalla de cola {% if tenant.queue_token %}· activa{% endif %}</a>
+      <a class="g-btn g-btn-secondary" href="{% url 'promotion_list' %}">Promociones</a>
+      <a class="g-btn g-btn-secondary" href="{% url 'print_qr_tables' %}">QR de mesas</a>
+      <a class="g-btn g-btn-secondary" href="{% url 'employee_list' %}">Personal y nómina</a>
+      <a class="g-btn g-btn-secondary" href="{% url 'tenant_admin_dashboard' %}">Usuarios y módulos</a>
+      <a class="g-btn g-btn-secondary" href="{% url 'audit_logs' %}">Auditoría</a>
+    </div>
+  </section>
+</div>
+{% endblock %}
