@@ -31,6 +31,14 @@
         <input class="g-input" name="logo" type="file" accept=".jpg,.jpeg,.png,.webp">
         {% if tenant.logo %}<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;"><input type="checkbox" name="remove_logo"> Quitar logo</label>{% endif %}
       </div>
+      <div><label class="g-label">Tipografía</label><select class="g-select" name="font_pair">{% for key, label in font_pairs %}<option value="{{ key }}" {% if tenant.font_pair == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div>
+        <label class="g-label">QR de transferencia (JPG/PNG/WebP, máx. 2 MB)</label>
+        {% if tenant.transfer_qr %}<img src="{{ tenant.transfer_qr.url }}" alt="QR de transferencia" style="height:64px;margin-bottom:6px;display:block;">{% endif %}
+        <input class="g-input" name="transfer_qr" type="file" accept=".jpg,.jpeg,.png,.webp">
+        {% if tenant.transfer_qr %}<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;"><input type="checkbox" name="remove_transfer_qr"> Quitar QR</label>{% endif %}
+      </div>
+      <div><label class="g-label">Datos para transferencia</label><input class="g-input" name="transfer_info" maxlength="200" placeholder="Bancolombia ahorros 123-456789-00 · Casa SAS" value="{{ tenant.transfer_info }}"></div>
       <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="is_active" {% if tenant.is_active %}checked{% endif %}> Activo</label>
       <div><button class="g-btn g-btn-primary" type="submit">Guardar</button></div>
     </form>

@@ -1,0 +1,18 @@
+{% load static %}
+<link rel="icon" href="{% if brand.favicon_url %}{{ brand.favicon_url }}{% else %}{% static 'favicon.svg' %}{% endif %}" />
+<link href="{{ brand.fonts.url }}" rel="stylesheet" />
+{% if brand.fonts.custom %}
+  <style>
+    :root { --font-display: "{{ brand.fonts.display }}", Georgia, serif; --font-body: "{{ brand.fonts.body }}", "Helvetica Neue", Arial, sans-serif; }
+  </style>
+{% endif %}
+{% if brand.accent %}
+  <style>
+    :root[data-theme], :root {
+      --g-accent: {{ brand.accent }} !important;
+      --g-focus: {{ brand.accent }} !important;
+      --g-accent-soft: color-mix(in srgb, {{ brand.accent }} 75%, white) !important;
+      --g-accent-wash: color-mix(in srgb, {{ brand.accent }} 12%, transparent) !important;
+    }
+  </style>
+{% endif %}

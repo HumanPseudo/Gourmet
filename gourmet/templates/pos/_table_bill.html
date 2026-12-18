@@ -555,6 +555,9 @@
           </template>
         </div>
 
+        <div x-show="payMethod === 'transfer'" x-cloak style="background:#fff;color:#111;border-radius:8px;padding:4px;margin-bottom:12px;">
+          {% include 'partials/transfer_qr.html' %}
+        </div>
         <label
           style="display:block;font-size:11px;color:#8b949e;font-weight:700;margin-bottom:5px;"
         >

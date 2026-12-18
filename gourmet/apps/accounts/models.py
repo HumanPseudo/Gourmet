@@ -33,6 +33,23 @@ def tenant_logo_upload_to(instance: Tenant, filename: str) -> str:
     return f"{tenant_media_prefix(instance)}/logo-{uuid.uuid4().hex[:8]}.{ext}"
 
 
+def tenant_transfer_qr_upload_to(instance: Tenant, filename: str) -> str:
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "png"
+    return f"{tenant_media_prefix(instance)}/transfer-qr-{uuid.uuid4().hex[:8]}.{ext}"
+
+
+# Closed list: the chosen pair builds a Google Fonts URL and CSS variables, so
+# no tenant-provided text ever reaches a <link> or <style>.
+FONT_PAIRS: dict[str, tuple[str, str, str]] = {
+    # key: (label, display family, body family)
+    "clasica": ("Clásica", "Cormorant Garamond", "Noto Sans KR"),
+    "moderna": ("Moderna", "Playfair Display", "Inter"),
+    "geometrica": ("Geométrica", "Montserrat", "Montserrat"),
+    "amable": ("Amable", "Poppins", "Nunito"),
+    "neutra": ("Neutra", "Inter", "Inter"),
+}
+
+
 def _validate_logo(value) -> None:
     from gourmet.apps.menu.models import validate_image_extension, validate_image_size
 
@@ -83,6 +100,25 @@ class Tenant(models.Model):
         blank=True,
         default="",
         validators=[RegexValidator(r"^#[0-9a-fA-F]{6}$", "Usa un color hex #RRGGBB")],
+    )
+    font_pair: models.CharField[str, str] = models.CharField(
+        max_length=20,
+        choices=[(k, v[0]) for k, v in FONT_PAIRS.items()],
+        default="clasica",
+    )
+    transfer_qr: models.ImageField = models.ImageField(
+        upload_to=tenant_transfer_qr_upload_to,
+        storage=_brand_storage,
+        validators=[_validate_logo],
+        blank=True,
+        null=True,
+        help_text="QR del banco (Bancolombia, Nequi, Bre-B) para transferencias",
+    )
+    transfer_info: models.CharField[str, str] = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        help_text="Banco, tipo y número de cuenta o llave, titular",
     )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)

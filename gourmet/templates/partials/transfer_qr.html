@@ -1,0 +1,7 @@
+{% if brand.transfer_qr_url or brand.transfer_info %}
+  <div class="transfer-qr" data-testid="transfer-qr" style="text-align:center;margin:10px 0;">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;">Paga por transferencia</div>
+    {% if brand.transfer_qr_url %}<img src="{{ brand.transfer_qr_url }}" alt="QR para transferencia" style="width:{{ qr_size|default:'160px' }};height:auto;margin:6px auto;display:block;">{% endif %}
+    {% if brand.transfer_info %}<div style="font-size:12px;">{{ brand.transfer_info }}</div>{% endif %}
+  </div>
+{% endif %}

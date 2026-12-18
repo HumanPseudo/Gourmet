@@ -953,6 +953,97 @@ def sales_xlsx(request):
     return response
 
 
+def _cop(value: Decimal) -> str:
+    return f"${value:,.0f}".replace(",", ".")
+
+
+@role_required("admin")
+def sales_pdf(request):
+    """Same rows as the CSV/XLSX, as an A4 landscape PDF with totals."""
+    from fpdf import FPDF
+
+    rows = _sales_rows(request)
+    tenant = _tenant(request)
+    brand = (
+        (tenant.business_name or tenant.name)
+        if tenant
+        else (settings.BUSINESS_NAME or "Gourmet")
+    )
+    desde = request.GET.get("desde") or django_tz.localdate().isoformat()
+    hasta = request.GET.get("hasta") or desde
+
+    pdf = FPDF(orientation="L", format="A4")
+    pdf.set_compression(False)  # small files; keeps totals readable in tests
+    pdf.set_title(f"Ventas {desde} a {hasta}")
+    pdf.set_auto_page_break(auto=True, margin=12)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 8, brand, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 6, f"Ventas del {desde} al {hasta}", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+
+    widths = [18, 30, 14, 58, 26, 24, 26, 26, 26, 24]
+    money_cols = {4, 5, 6, 8, 9}
+    pdf.set_font("Helvetica", "", 8)
+    with pdf.table(
+        col_widths=widths,
+        text_align=["LEFT"] * 4 + ["RIGHT"] * 3 + ["LEFT"] + ["RIGHT"] * 2,
+        first_row_as_headings=True,
+    ) as table:
+        table.row(SALES_HEADER)
+        for r in rows:
+            cells = []
+            for i, v in enumerate(r):
+                if i in money_cols:
+                    cells.append(_cop(Decimal(v or 0)))
+                elif isinstance(v, datetime):
+                    cells.append(v.strftime("%Y-%m-%d %H:%M"))
+                else:
+                    cells.append(str(v))
+            table.row(cells)
+
+    totals = _sales_totals(rows)
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(0, 6, f"Órdenes: {totals['orders']}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(
+        0, 6, f"Total ventas: {_cop(totals['total'])}", new_x="LMARGIN", new_y="NEXT"
+    )
+    pdf.cell(
+        0, 6, f"Total pagado: {_cop(totals['paid'])}", new_x="LMARGIN", new_y="NEXT"
+    )
+    pdf.cell(0, 6, f"Propinas: {_cop(totals['tips'])}", new_x="LMARGIN", new_y="NEXT")
+    for method, amount in totals["by_method"].items():
+        pdf.cell(0, 6, f"{method}: {_cop(amount)}", new_x="LMARGIN", new_y="NEXT")
+
+    response = HttpResponse(bytes(pdf.output()), content_type="application/pdf")
+    response["Content-Disposition"] = "attachment; filename=ventas.pdf"
+    return response
+
+
+def _sales_totals(rows: list[list[Any]]) -> dict[str, Any]:
+    """Totals of the export rows; an order with several payments counts once."""
+    seen: set[str] = set()
+    total = paid = tips = Decimal("0")
+    by_method: dict[str, Decimal] = {}
+    for r in rows:
+        if r[0] not in seen:
+            seen.add(r[0])
+            total += Decimal(r[6] or 0)
+        paid += Decimal(r[8] or 0)
+        tips += Decimal(r[9] or 0)
+        if r[7]:
+            by_method[r[7]] = by_method.get(r[7], Decimal("0")) + Decimal(r[8] or 0)
+    return {
+        "orders": len(seen),
+        "total": total,
+        "paid": paid,
+        "tips": tips,
+        "by_method": by_method,
+    }
+
+
 @role_required("admin")
 @require_POST
 def reopen_order(request, order_id):
@@ -1041,6 +1132,8 @@ def print_receipt(request, order_id):
             or settings.BUSINESS_NIT,
             "tax_responsible": settings.TAX_RESPONSIBLE,
             "accepted_invoices": order.invoices.filter(status=Invoice.Status.ACCEPTED),
+            "pending": order.total
+            - sum((p.amount for p in order.payments.all()), Decimal("0")),
         },
     )
 

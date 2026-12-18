@@ -6,10 +6,10 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | Fase | Avance |
 |---|---|
 | 1 — POS completo | 32/32 |
-| 2 — Gestión de negocio | 21/28 |
+| 2 — Gestión de negocio | 22/28 |
 | 3 — Back office | 18/19 |
-| 4 — Integraciones | 3/14 |
-| 5 — Multi-tenant | 16/20 |
+| 4 — Integraciones | 4/14 |
+| 5 — Multi-tenant | 18/20 |
 
 ## MVP piloto (decidido 2026-12-17)
 
@@ -107,7 +107,7 @@ Funcionalidades POS que SIESA tiene y Gourmet necesita para ser competitivo:
 - [x] Exportar ventas a CSV
 - [x] Corte de caja con pagos por medio y cuadre ventas vs. pagos
 - [x] Exportar ventas a Excel (.xlsx)
-- [ ] Exportar a PDF
+- [x] Exportar ventas a PDF (mismos datos y totales que el CSV)
 
 ### 2.2 Multi-sucursal
 
@@ -194,7 +194,7 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 - [ ] Pasarela de pago (Stripe/MercadoPago)
 - [ ] Pago con tarjeta (terminal física)
 - [x] Pago por transferencia registrado como medio de pago
-- [ ] QR para transferencia
+- [x] QR para transferencia (imagen del banco + datos de cuenta en cobro, orden y comprobante)
 
 ### 4.3 Hardware
 
@@ -217,9 +217,9 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 ### 5.2 Identidad y marca por cliente
 
 - [x] Logo por tenant (prefijo `tenants/<slug>/`)
-- [ ] Favicon e imágenes propias
+- [x] Favicon (logo del tenant o uno por defecto)
 - [x] Color de marca por tenant (variables CSS)
-- [ ] Tipografía por tenant
+- [x] Tipografía por tenant (lista cerrada de pares de Google Fonts)
 - [x] Nombre comercial y NIT por tenant
 - [x] Comprobante y QR con nombre/NIT del tenant
 - [ ] Idioma por tenant (i18n) y formatos de moneda/fecha/número
