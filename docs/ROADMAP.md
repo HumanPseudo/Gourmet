@@ -120,8 +120,8 @@ La empresa ya es el tenant (ver Fase 5). Falta el nivel sucursal dentro de una e
 - [x] Vista consolidada: dashboard y exportaciones con "Todas" y ventas por sucursal
 - [x] Permisos por sucursal: usuario de una sede o de todas (selector en la barra)
 - [x] Links públicos por sede: pedidos, pantalla de cola y reservas
-- [ ] Stock de inventario por sucursal
-- [ ] Menú compartido con disponibilidad y precio por sucursal
+- [x] Stock de inventario por sucursal: cocina, compras, ajustes y mínimos por sede; insumos, recetas y costo promedio compartidos; traslados entre sedes
+- [x] Menú compartido con disponibilidad y precio por sucursal (POS, QR, link y API)
 
 ### 2.3 Clientes y Fidelización ✅
 

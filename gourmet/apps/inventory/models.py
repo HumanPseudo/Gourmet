@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Any
 from django.db import models
 from django.utils import timezone
 
+from gourmet.apps.accounts.branches import BranchScopedManager
+
 if TYPE_CHECKING:
     from gourmet.apps.menu.models import Product
 
@@ -28,12 +30,7 @@ class InventoryItem(models.Model):
     unit: models.CharField[str, str] = models.CharField(
         max_length=20, verbose_name="Unit (kg, unit, liter, pack)"
     )
-    stock: models.DecimalField[Decimal, Decimal] = models.DecimalField(
-        max_digits=10, decimal_places=3, default=Decimal("0.000")
-    )
-    min_stock: models.DecimalField[Decimal, Decimal] = models.DecimalField(
-        max_digits=10, decimal_places=3, default=Decimal("0.000")
-    )
+    # Stock lives per branch in BranchStock; catalog, recipes and cost are shared.
     cost_price: models.DecimalField[Decimal | None, Decimal | None] = (
         models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     )
@@ -80,6 +77,43 @@ class InventoryItem(models.Model):
         return (rise * 100).quantize(Decimal("0.1"))
 
 
+class BranchStock(models.Model):
+    """How much of an item a branch has, and its reorder point."""
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    item: models.ForeignKey[InventoryItem, InventoryItem] = models.ForeignKey(
+        InventoryItem, on_delete=models.CASCADE, related_name="levels"
+    )
+    branch: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="stock_levels",
+        help_text="Vacío solo para insumos sin empresa (modo de un restaurante)",
+    )
+    stock: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=3, default=Decimal("0.000")
+    )
+    min_stock: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=3, default=Decimal("0.000")
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["item", "branch"],
+                name="inventory_branchstock_item_branch_uniq",
+                nulls_distinct=False,
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.item} @ {self.branch}: {self.stock}"
+
+
 class ProductRecipe(models.Model):
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
@@ -121,7 +155,16 @@ class InventoryMovement(models.Model):
         max_digits=10, decimal_places=3
     )
     reference: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
+    branch: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="inventory_movements",
+    )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    objects = BranchScopedManager()
 
     class Meta:
         ordering = ["-created_at"]
@@ -183,6 +226,17 @@ class PurchaseOrder(models.Model):
         blank=True,
         related_name="purchase_orders",
     )
+    branch = models.ForeignKey(
+        "accounts.Branch",
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="purchase_orders",
+        help_text="Sucursal que recibe la mercancía",
+    )
+    branch_sources = ()
+
+    objects = BranchScopedManager()
     supplier: models.ForeignKey[Supplier, Supplier] = models.ForeignKey(
         Supplier, on_delete=models.PROTECT, related_name="purchase_orders"
     )

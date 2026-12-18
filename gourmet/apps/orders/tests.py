@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from gourmet.apps.accounts.models import AuthToken, Role, User
+from gourmet.apps.inventory.stock import set_levels
 from gourmet.apps.menu.models import Category, Product
 from gourmet.apps.tables.models import Table, TableLayout, TableLayoutItem
 
@@ -1396,8 +1397,9 @@ class QuickWinReportTests(TestCase):
             category=self.cat, name="Ajiaco", price=Decimal("20000.00")
         )
         self.papa = InventoryItem.objects.create(
-            name="Papa", unit="kg", stock=Decimal("10"), cost_price=Decimal("4000")
+            name="Papa", unit="kg", cost_price=Decimal("4000")
         )
+        set_levels(self.papa, None, stock=Decimal("10"))
         ProductRecipe.objects.create(
             product=self.product, item=self.papa, quantity=Decimal("0.5")
         )

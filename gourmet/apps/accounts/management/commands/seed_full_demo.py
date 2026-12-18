@@ -16,6 +16,7 @@ from gourmet.apps.inventory.models import (
     InventoryMovement,
     ProductRecipe,
 )
+from gourmet.apps.inventory.stock import branch_for, set_levels
 from gourmet.apps.jukebox.models import JukeboxQueueItem
 from gourmet.apps.menu.models import (
     Category,
@@ -281,18 +282,17 @@ class Command(BaseCommand):
             inv, _ = InventoryItem.objects.get_or_create(
                 tenant=tenant,
                 name=name,
-                defaults={
-                    "unit": unit,
-                    "stock": Decimal(stock),
-                    "min_stock": Decimal(min_s),
-                    "cost_price": Decimal(cost),
-                },
+                defaults={"unit": unit, "cost_price": Decimal(cost)},
             )
             inv.tenant = tenant
-            inv.stock = Decimal(stock)
-            inv.min_stock = Decimal(min_s)
             inv.cost_price = Decimal(cost)
             inv.save()
+            set_levels(
+                inv,
+                branch_for(tenant),
+                stock=Decimal(stock),
+                min_stock=Decimal(min_s),
+            )
             inv_items[name] = inv
         ProductRecipe.objects.get_or_create(
             product=first,

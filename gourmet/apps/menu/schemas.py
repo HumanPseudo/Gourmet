@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from ninja import Schema
@@ -35,6 +36,11 @@ class ProductOut(Schema):
     has_options: bool = False
     image_url: str = ""
     model_config = {"from_attributes": True}
+
+    @staticmethod
+    def resolve_price(obj: Any) -> Decimal:
+        # The branch's own price when the list was built for a branch.
+        return getattr(obj, "shown_price", obj.price)
 
 
 class ProductIn(Schema):

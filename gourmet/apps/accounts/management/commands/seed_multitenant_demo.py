@@ -11,6 +11,7 @@ from gourmet.apps.accounts.management.demo_guard import refuse_in_production
 from gourmet.apps.accounts.models import Role, Tenant
 from gourmet.apps.accounts.tenancy import ensure_tenant_modules
 from gourmet.apps.inventory.models import InventoryItem, ProductRecipe
+from gourmet.apps.inventory.stock import branch_for, set_levels
 from gourmet.apps.menu.models import Category, Product
 from gourmet.apps.orders.models import Invoice, Order, OrderItem
 from gourmet.apps.orders.services import OrderService
@@ -201,14 +202,16 @@ class Command(BaseCommand):
             inv, _ = InventoryItem.objects.get_or_create(
                 tenant=tenant,
                 name="Insumo base",
-                defaults={
-                    "unit": "unidad",
-                    "stock": Decimal("100"),
-                    "min_stock": Decimal("10"),
-                },
+                defaults={"unit": "unidad"},
             )
             inv.tenant = tenant
             inv.save()
+            set_levels(
+                inv,
+                branch_for(tenant),
+                stock=Decimal("100"),
+                min_stock=Decimal("10"),
+            )
             first_product = list(products.values())[0]
             ProductRecipe.objects.get_or_create(
                 product=first_product, item=inv, defaults={"quantity": Decimal("1")}

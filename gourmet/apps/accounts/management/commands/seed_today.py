@@ -6,15 +6,18 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.db.models import F
 from django.utils import timezone
 
 from gourmet.apps.accounts.management.demo_guard import refuse_in_production
 from gourmet.apps.accounts.models import Role
 from gourmet.apps.inventory.models import (
+    BranchStock,
     InventoryItem,
     InventoryMovement,
     ProductRecipe,
 )
+from gourmet.apps.inventory.stock import branch_for, set_levels
 from gourmet.apps.menu.models import Category, Product
 from gourmet.apps.orders.models import (
     DailyClose,
@@ -136,15 +139,20 @@ class Command(BaseCommand):
         }
         inv_items = {}
         for name, (stock, min_stock, cost) in inv_data.items():
-            item, _ = InventoryItem.objects.get_or_create(
+            item, created = InventoryItem.objects.get_or_create(
                 name=name,
                 defaults={
                     "unit": name.split("(")[-1].rstrip(")") if "(" in name else "unit",
-                    "stock": Decimal(str(stock)),
-                    "min_stock": Decimal(str(min_stock)),
                     "cost_price": Decimal(str(cost)),
                 },
             )
+            if created:
+                set_levels(
+                    item,
+                    branch_for(item.tenant_id),
+                    stock=Decimal(str(stock)),
+                    min_stock=Decimal(str(min_stock)),
+                )
             inv_items[name] = item
 
         # Recetas
@@ -230,8 +238,10 @@ class Command(BaseCommand):
             reference__in=["order:auto", "cocina:preparado"],
             created_at__gte=today_start,
         ):
-            m.item.stock += m.quantity
-            m.item.save(update_fields=["stock"])
+            BranchStock.objects.filter(
+                item=m.item,
+                **({"branch": m.branch} if m.branch else {"branch__isnull": True}),
+            ).update(stock=F("stock") + m.quantity)
             m.delete()
 
         tables = {t.code: t for t in Table.objects.filter(is_active=True)}

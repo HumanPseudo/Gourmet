@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Menú de {{ branch.name }} | {{ brand.name }}{% endblock %}
+{% block content %}
+<div style="max-width:860px;">
+  <p class="g-eyebrow">Sucursal</p>
+  <h1 style="margin-bottom:6px;">Menú de {{ branch.name }}</h1>
+  <p class="g-muted" style="margin-bottom:20px;">El menú es de toda la empresa. Aquí decides qué vende esta sucursal y si cobra otro precio. Precio vacío = el de la empresa; los adicionales de las opciones se suman igual. Los cambios aplican a los pedidos nuevos.</p>
+  <form method="post" class="g-panel g-panel-pad">
+    {% csrf_token %}
+    <table class="g-table" style="width:100%;" data-testid="branch-menu">
+      <thead><tr><th>Producto</th><th style="text-align:right;">Precio empresa</th><th style="width:170px;">Precio aquí</th><th style="text-align:center;">Se vende</th></tr></thead>
+      <tbody>
+      {% regroup rows by product.category.name as by_category %}
+      {% for group in by_category %}
+        <tr><td colspan="4" class="g-label" style="padding-top:16px;">{{ group.grouper }}</td></tr>
+        {% for row in group.list %}
+          <tr>
+            <td>{{ row.product.name }}{% if not row.product.is_available %} <span class="g-chip g-chip-neutral">agotado en la empresa</span>{% endif %}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;">{{ row.product.price|floatformat:0|peso }}</td>
+            <td><input type="text" inputmode="decimal" name="price_{{ row.product.pk }}" value="{% if row.price is not None %}{{ row.price|floatformat:0 }}{% endif %}" placeholder="—" class="g-input" aria-label="Precio de {{ row.product.name }} en {{ branch.name }}"></td>
+            <td style="text-align:center;"><input type="checkbox" name="available_{{ row.product.pk }}"{% if row.available %} checked{% endif %} aria-label="{{ row.product.name }} se vende en {{ branch.name }}"></td>
+          </tr>
+        {% endfor %}
+      {% empty %}
+        <tr><td colspan="4" class="g-muted">No hay productos en el menú.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div style="margin-top:16px;"><button class="g-btn g-btn-primary">Guardar menú de {{ branch.name }}</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,17 +1,22 @@
 from collections import defaultdict
 from decimal import Decimal
+from typing import Any
+from uuid import UUID
 
 from django.contrib import messages
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
+from gourmet.apps.accounts.models import Branch
 from gourmet.apps.accounts.tenancy import current_tenant
 
-from .models import InventoryItem, InventoryMovement
+from . import stock as levels
+from .models import BranchStock, InventoryItem, InventoryMovement
 from .services import InventoryService
 
 
@@ -47,18 +52,25 @@ def inventory_list(request):
             )
             item.name = request.POST["name"].strip()
             item.unit = request.POST.get("unit", "unit")
-            item.min_stock = Decimal(request.POST.get("min_stock", "0"))
             cp = request.POST.get("cost_price")
             item.set_cost_price(Decimal(cp) if cp else None)
             item.save()
+            levels.set_levels(
+                item,
+                levels.branch_for(tenant),
+                min_stock=Decimal(request.POST.get("min_stock", "0")),
+            )
             messages.success(request, f"Insumo '{item.name}' actualizado")
         return HttpResponseRedirect(request.path)
 
     tenant = current_tenant(request)
-    items = (
-        InventoryItem.objects.filter(tenant=tenant).order_by("name")
-        if tenant
-        else InventoryItem.objects.all().order_by("name")
+    items = levels.with_stock(
+        (
+            InventoryItem.objects.filter(tenant=tenant)
+            if tenant
+            else InventoryItem.objects.all()
+        ).order_by("name"),
+        levels.branch_for(tenant),
     )
     low_stock = InventoryService.low_stock_items(tenant=tenant)
     total_value = sum((i.stock * i.cost_price) for i in items if i.cost_price)
@@ -71,6 +83,7 @@ def inventory_list(request):
         for i in items.prefetch_related("recipes__product")
         if i.cost_increase_pct
     ]
+    stock_branch = levels.branch_for(tenant)
     return render(
         request,
         "pos/inventory/inventory.html",
@@ -79,8 +92,32 @@ def inventory_list(request):
             "low_stock": low_stock,
             "total_value": total_value,
             "cost_rises": cost_rises,
+            "stock_branch": stock_branch,
+            "by_branch": _stock_by_branch(items, stock_branch),
         },
     )
+
+
+def _stock_by_branch(items, stock_branch) -> dict[str, Any]:
+    """Every branch's stock of each item, to see where to move goods from."""
+    if stock_branch is None:
+        return {}
+    branches = list(
+        Branch.objects.filter(tenant_id=stock_branch.tenant_id, is_active=True)
+    )
+    if len(branches) < 2:
+        return {}
+    have = {
+        (row.item_id, row.branch_id): row.stock
+        for row in BranchStock.objects.filter(item__in=items, branch__in=branches)
+    }
+    return {
+        "branches": branches,
+        "rows": [
+            (item, [have.get((item.pk, b.pk), Decimal("0")) for b in branches])
+            for item in items
+        ],
+    }
 
 
 @role_required("admin", module="inventory")
@@ -94,31 +131,13 @@ def inventory_adjust(request, item_id):
     )
     qty = Decimal(request.POST["quantity"])
     ref = request.POST.get("reference", "")
+    branch = levels.branch_for(tenant)
     if qty > 0:
-        item.stock += qty
-        item.save(update_fields=["stock"])
-        from .models import InventoryMovement
-
-        InventoryMovement.objects.create(
-            item=item,
-            type=InventoryMovement.Type.IN,
-            quantity=qty,
-            reference=ref or "manual:in",
-        )
+        levels.add(item, qty, branch, ref or "manual:in")
         log_audit(request, "inventory.adjust", item.name, f"+{qty} {item.unit}")
         messages.success(request, f"+{qty} {item.unit} a '{item.name}'")
     elif qty < 0:
-        removed = min(-qty, item.stock)
-        item.stock -= removed
-        item.save(update_fields=["stock"])
-        from .models import InventoryMovement
-
-        InventoryMovement.objects.create(
-            item=item,
-            type=InventoryMovement.Type.OUT,
-            quantity=removed,
-            reference=ref or "manual:out",
-        )
+        removed = levels.take(item, -qty, branch, ref or "manual:out", partial=True)
         log_audit(request, "inventory.adjust", item.name, f"-{removed} {item.unit}")
         messages.success(request, f"{removed} {item.unit} de '{item.name}'")
     else:
@@ -226,3 +245,34 @@ def used_today(request):
             "total_cost": total_cost,
         },
     )
+
+
+@role_required("admin", module="inventory")
+@require_POST
+def inventory_transfer(request):
+    tenant = current_tenant(request)
+    source = levels.branch_for(tenant)
+    try:
+        item = InventoryItem.objects.filter(
+            pk=UUID(request.POST.get("item", "")), tenant=tenant
+        ).first()
+        target = Branch.objects.filter(
+            pk=UUID(request.POST.get("to", "")), tenant=tenant, is_active=True
+        ).first()
+        qty = Decimal(request.POST.get("quantity", "0"))
+        if item is None or target is None or tenant is None:
+            raise ValueError("Elige insumo y sucursal de destino")
+        levels.transfer(item, qty, source, target)
+    except (ValueError, ArithmeticError) as exc:
+        messages.error(request, str(exc) or "Cantidad inválida")
+    else:
+        log_audit(
+            request,
+            "inventory.transfer",
+            item.name,
+            f"{qty} {item.unit} {source.name} -> {target.name}",
+        )
+        messages.success(
+            request, f"{qty:g} {item.unit} de {item.name} enviados a {target.name}"
+        )
+    return HttpResponseRedirect(reverse("inventory_list") + "#stock-by-branch")

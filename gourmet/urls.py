@@ -45,10 +45,12 @@ from gourmet.apps.inventory.views import (
     inventory_adjust,
     inventory_delete,
     inventory_list,
+    inventory_transfer,
     movement_list,
     recipe_list,
     used_today,
 )
+from gourmet.apps.menu import branch_views as menu_branch_views
 from gourmet.apps.orders import link_views, queue_views
 from gourmet.apps.orders import views as order_views
 from gourmet.apps.orders.promotion_views import (
@@ -215,6 +217,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="print_kitchen",
     ),
     path("pos/inventory/", inventory_list, name="inventory_list"),
+    path("pos/inventory/traslado/", inventory_transfer, name="inventory_transfer"),
     path("pos/inventory/suppliers/", supplier_list, name="supplier_list"),
     path("pos/accounts/", accounts_overview, name="accounts_overview"),
     path("pos/clock/", payroll_views.clock, name="clock"),
@@ -411,6 +414,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("pos/cola/", queue_views.queue_settings, name="queue_settings"),
     path("pos/configuracion/", settings_views.settings_hub, name="settings_hub"),
     path("pos/sucursal/", branch_views.switch_branch, name="switch_branch"),
+    path(
+        "pos/sucursal/menu/",
+        menu_branch_views.branch_menu_settings,
+        name="branch_menu_settings",
+    ),
     path(
         "pos/configuracion/sucursales/<uuid:branch_id>/",
         settings_views.branch_update,

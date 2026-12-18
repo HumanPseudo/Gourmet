@@ -5,7 +5,7 @@ from .models import InventoryItem, InventoryMovement, ProductRecipe
 
 @admin.register(InventoryItem)
 class InventoryItemAdmin(admin.ModelAdmin[InventoryItem]):
-    list_display = ("name", "unit", "stock", "min_stock", "cost_price")
+    list_display = ("name", "unit", "cost_price")
     list_filter = ("unit",)
     search_fields = ("name",)
     ordering = ("name",)

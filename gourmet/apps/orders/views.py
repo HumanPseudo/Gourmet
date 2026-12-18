@@ -23,6 +23,7 @@ from gourmet.apps.accounts.auth import role_required
 from gourmet.apps.accounts.branch_views import branch_report
 from gourmet.apps.accounts.models import User
 from gourmet.apps.accounts.tenancy import current_tenant as _tenant
+from gourmet.apps.menu import branch_menu
 from gourmet.apps.menu.models import Category, Product
 from gourmet.apps.menu.services import (
     MenuAvailabilityService,
@@ -81,12 +82,26 @@ def pos(request):
         is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})
     ).order_by("code")
     tax_choices = Product.TaxChoices.choices
+    from gourmet.apps.inventory.models import BranchStock
+    from gourmet.apps.inventory.stock import branch_for
+
+    tenant = _tenant(request) or getattr(request, "tenant", None)
+    branch = branch_for(tenant)
+    have = dict(
+        BranchStock.objects.filter(
+            **({"branch": branch} if branch else {"branch__isnull": True})
+        ).values_list("item_id", "stock")
+    )
     out_of_stock = set()
     low_stock = set()
-    for r in ProductRecipe.objects.select_related("item").iterator():
-        if r.item.stock < r.quantity:
+    recipes = ProductRecipe.objects.all()
+    if tenant is not None:
+        recipes = recipes.filter(product__tenant=tenant)
+    for r in recipes.iterator():
+        stock = have.get(r.item_id, Decimal("0"))
+        if stock < r.quantity:
             out_of_stock.add(str(r.product_id))
-        elif r.item.stock < r.quantity * 5:
+        elif stock < r.quantity * 5:
             low_stock.add(str(r.product_id))
     out_of_stock.update(
         str(pk)
@@ -116,7 +131,8 @@ def _add_pos_item(order: Order, item: dict) -> OrderItem:
         selected_options, delta = MenuOptionService.validate_selection(
             product, option_value_ids
         )
-        unit_price = (product.price + delta).quantize(Decimal("0.01"))
+        base = branch_menu.price_for(product, order.branch)
+        unit_price = (base + delta).quantize(Decimal("0.01"))
     return OrderService.add_item(
         order.pk,
         product.pk,
@@ -511,13 +527,14 @@ def create_order(request):
     tables = Table.objects.filter(
         is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})
     ).order_by("code")
-    products = (
+    products = branch_menu.for_branch(
         Product.objects.filter(
             is_available=True,
             **({"tenant": _tenant(request)} if _tenant(request) else {}),
         )
         .select_related("category")
-        .order_by("category__sort_order", "sort_order", "name")
+        .order_by("category__sort_order", "sort_order", "name"),
+        getattr(request, "branch", None),
     )
 
     if request.method == "POST":
@@ -1486,9 +1503,33 @@ def _save_cart_lines(
     request.session.modified = True
 
 
+def _cart_branch(request: HttpRequest, key: str) -> Any:
+    """Branch a public cart orders from: the table's, or the link's chosen one.
+
+    ``key`` is a table code, or ``@<slug>`` for the social-media order link.
+    """
+    from gourmet.apps.accounts.models import Branch
+
+    tenant = _tenant(request) or getattr(request, "tenant", None)
+    if key.startswith("@"):
+        if tenant is None:
+            return None
+        branches = Branch.objects.filter(tenant=tenant, is_active=True)
+        chosen = request.session.get(f"link_branch:{key[1:]}")
+        if chosen:
+            return branches.filter(slug=chosen).first()
+        return branches.first() if branches.count() == 1 else None
+    tables = Table._base_manager.filter(code=key).select_related("branch")
+    if tenant is not None:
+        tables = tables.filter(tenant=tenant)
+    table = tables.first()
+    return table.branch if table is not None else None
+
+
 def _cart_context(request: HttpRequest, table_code: str) -> dict[str, Any]:
     lines = _get_cart_lines(request, table_code)
     now = django_tz.localtime()
+    branch = _cart_branch(request, table_code)
 
     cart_lines: list[dict[str, Any]] = []
     cart_total = Decimal("0.00")
@@ -1519,7 +1560,9 @@ def _cart_context(request: HttpRequest, table_code: str) -> dict[str, Any]:
         if product is None:
             valid = False
         else:
-            if not MenuAvailabilityService.is_product_orderable(product, now):
+            if not MenuAvailabilityService.is_product_orderable(
+                product, now
+            ) or not branch_menu.sold_in(product, branch):
                 valid = False
 
             try:
@@ -1527,7 +1570,8 @@ def _cart_context(request: HttpRequest, table_code: str) -> dict[str, Any]:
                     product,
                     option_value_ids,
                 )
-                computed_price = (product.price + price_delta).quantize(Decimal("0.01"))
+                base = branch_menu.price_for(product, branch)
+                computed_price = (base + price_delta).quantize(Decimal("0.01"))
 
                 if valid:
                     unit_price = computed_price
@@ -1605,10 +1649,11 @@ def menu_public(request: HttpRequest, table_code: str) -> HttpResponse:
     tenant = _tenant(request)
     if tenant:
         pq = pq.filter(tenant=tenant)
-    products = (
+    products = branch_menu.for_branch(
         pq.select_related("category")
         .prefetch_related("tags")
-        .order_by("category__sort_order", "sort_order", "name")
+        .order_by("category__sort_order", "sort_order", "name"),
+        table.branch,
     )
 
     return render(
@@ -1661,7 +1706,7 @@ def product_modal_public(
     table_code: str,
     product_id: UUID,
 ) -> HttpResponse:
-    get_object_or_404(
+    table = get_object_or_404(
         Table.objects.filter(
             code=table_code,
             is_active=True,
@@ -1672,8 +1717,13 @@ def product_modal_public(
     if _tenant(request):
         pq = pq.filter(tenant=_tenant(request))
     product = get_object_or_404(pq, pk=product_id)
+    product.branch_price = branch_menu.price_for(  # type: ignore[attr-defined]
+        product, table.branch
+    )
     now = django_tz.localtime()
-    orderable = MenuAvailabilityService.is_product_orderable(product, now)
+    orderable = MenuAvailabilityService.is_product_orderable(
+        product, now
+    ) and branch_menu.sold_in(product, table.branch)
     attachments = MenuOptionService.get_product_attachments(product)
 
     edit_item: OrderItem | None = None
@@ -1737,7 +1787,7 @@ def product_modal_public(
         "product_id": str(product.pk),
         "submit_url": submit_url,
         "item_id": item_id,
-        "base_price": str(product.price),
+        "base_price": str(product.shown_price),
         "orderable": orderable,
         "groups": groups,
         "conditions": conditions,
@@ -1767,7 +1817,10 @@ def cart_add_line(
     option_values: list[str],
 ) -> bool:
     """Validate a product + options and merge it into the session cart."""
-    if not MenuAvailabilityService.is_product_orderable(product):
+    branch = _cart_branch(request, table_code)
+    if not MenuAvailabilityService.is_product_orderable(
+        product
+    ) or not branch_menu.sold_in(product, branch):
         return False
 
     try:
@@ -1778,7 +1831,8 @@ def cart_add_line(
     except ValueError:
         return False
 
-    unit_price = (product.price + price_delta).quantize(Decimal("0.01"))
+    base = branch_menu.price_for(product, branch)
+    unit_price = (base + price_delta).quantize(Decimal("0.01"))
     selected_ids = [str(option["value_id"]) for option in selected_options]
     line_key = _line_id(product.pk, selected_ids)
 

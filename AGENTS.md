@@ -50,9 +50,16 @@
 - The company is the tenant; `accounts.Branch` is a location inside it. Every tenant gets
   a "Principal" branch on creation (signal + data migration `accounts/0017`).
 - Branch-owned: Order, DailyClose, Table, TableLayout, Reservation, JukeboxQueueItem,
-  Employee (FK `branch`, `on_delete=RESTRICT`). Shared by the company: menu, customers
-  (credit, loyalty, history), promotions, suppliers, roles, inventory (stock per branch
-  is the next PR).
+  Employee, PurchaseOrder, InventoryMovement (FK `branch`, `on_delete=RESTRICT`).
+  Shared by the company: menu, customers (credit, loyalty, history), promotions,
+  suppliers, roles, the inventory catalog, recipes and average cost.
+- Stock is `inventory.BranchStock` (item × branch; `branch` NULL only for tenantless
+  items). Read and write it only through `inventory/stock.py` (`with_stock`, `add`,
+  `take`, `transfer`, `branch_for`): the kitchen takes from `order.branch`, purchases
+  land in `po.branch`.
+- Menu per branch: `menu.BranchProduct` (hide / own price). `menu/branch_menu.py`:
+  `for_branch(qs, branch)` for lists (templates show `product.shown_price`),
+  `price_for` / `sold_in` when charging; `OrderService.add_item` enforces both.
 - `accounts/branches.py`: their default manager (`BranchScopedManager`) filters by the
   request's active branch, set by `BranchMiddleware` (session users) or `TokenAuth`
   (API; `X-Branch: <slug>` for company-wide users). New rows get it in `pre_save`.
