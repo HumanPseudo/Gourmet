@@ -47,6 +47,26 @@ Cuando staging esté estable:
 gh pr create --base master --title "release: v1.x.x" --body "Deploy staging → master"
 ```
 
+### Deploy en Dokploy
+
+El stack de Dokploy usa `compose.yaml` y su `.env`. Para producción, el `.env` debe
+definir `DJANGO_ENV=production`, `SECRET_KEY`, `ALLOWED_HOSTS` y
+`CSRF_TRUSTED_ORIGINS` como listas JSON con el dominio real:
+
+```dotenv
+DJANGO_ENV=production
+ALLOWED_HOSTS=["gourmet.chomelo.org"]
+CSRF_TRUSTED_ORIGINS=["https://gourmet.chomelo.org"]
+CORS_ALLOWED_ORIGINS=["https://gourmet.chomelo.org"]
+```
+
+`compose.yaml` reenvía esas variables al contenedor; si falta `ALLOWED_HOSTS`, el
+`check --deploy` del entrypoint falla con `gourmet.E001` y el contenedor no arranca.
+
+El dominio `gourmet.chomelo.org` se expone mediante el Cloudflare Tunnel del host,
+con `ingress` hacia `http://localhost:8000`. El servicio `app` debe seguir
+publicando el puerto `8000`; no hace falta una ruta adicional en Traefik.
+
 ## Commits
 
 Formato convencional (requerido):

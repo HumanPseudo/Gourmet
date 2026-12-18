@@ -31,6 +31,7 @@ sea responsable de INC/IVA.
 - [x] Revisión de seguridad NIST/ISO: ver `docs/SECURITY_REVIEW.md`
 - [x] Dependencias sin vulnerabilidades conocidas (pip-audit, npm audit)
 - [x] Hash de tokens API, límite al checkout QR, IDOR en división de cuenta
+- [x] Filas sin tenant: 404 para el personal, prohibidas en producción y verificadas al arrancar
 - [ ] Pendiente: Redis en producción, MFA superadmin
 
 ---

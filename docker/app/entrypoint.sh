@@ -11,4 +11,9 @@ python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 python manage.py ensure_superuser
 
+# Refuse to start production with tenantless rows or unsafe settings.
+if [ "${DJANGO_ENV:-production}" = "production" ]; then
+    python manage.py check --deploy --database default --fail-level ERROR
+fi
+
 exec "$@"

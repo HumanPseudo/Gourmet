@@ -86,5 +86,9 @@
 - `/app/.venv` is an anonymous volume: after dependency changes, `docker compose build app`
   is not enough for the running server. Use `docker compose up -d --force-recreate -V app`
   (`restart` keeps the old container and its old `.venv`).
+- Production entrypoint runs `check --deploy --database default --fail-level ERROR`:
+  the container refuses to start with `ALLOWED_HOSTS=["*"]` (E001) or with business rows
+  without tenant (E002). `TENANT_REQUIRED` (on in production) refuses saving them.
+  Tenantless rows are fine in dev/tests; tenant staff get 404 on them.
 - Pre-commit runs: ruff-check (with --fix), ruff-format, mypy (inside Docker), yamllint,
   cog (generates README sections), prettier (inside Docker with profile), hadolint.

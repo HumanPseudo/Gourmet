@@ -321,3 +321,50 @@ class TenantLeakSweepTests(TestCase):
             - exempt
         )
         assert not missing, f"Seed an object for: {missing}"
+
+
+class TenantlessRowTests(TestCase):
+    """Rows without a tenant: hidden from tenant staff, refused in production."""
+
+    def setUp(self) -> None:
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        self.staff = User.objects.create_user(
+            email="staff@casa.test",
+            password="x",
+            tenant=self.tenant,
+            role=Role.objects.create(tenant=self.tenant, name="admin"),
+            is_staff=True,
+        )
+
+    def test_tenant_staff_gets_404_on_tenantless_order(self) -> None:
+        legacy = OrderService.create(table_id=None)
+        assert legacy.tenant_id is None
+        client = Client(raise_request_exception=False)
+        client.force_login(self.staff)
+        url = f"/pos/orders/{legacy.pk}/"
+        assert client.get(url).status_code == 404
+        token = AuthToken.create_token(self.staff)
+        api = Client(HTTP_AUTHORIZATION=f"Bearer {token.plaintext}")
+        assert api.get(f"/api/orders/{legacy.pk}").status_code == 404
+
+    def test_deploy_check_reports_tenantless_rows(self) -> None:
+        from gourmet.apps.accounts.checks import tenantless_rows
+
+        User.objects.create_superuser(email="root@test.com", password="x")
+        assert tenantless_rows(None, databases=["default"]) == []
+        assert tenantless_rows(None) == []  # without --database it is skipped
+        Category.objects.create(name="Legacy")
+        errors = tenantless_rows(None, databases=["default"])
+        assert [e.id for e in errors] == ["gourmet.E002"]
+        assert "menu.Category" in errors[0].msg
+
+    def test_saving_without_tenant_is_refused_when_required(self) -> None:
+        from django.core.exceptions import ValidationError
+        from django.test import override_settings
+
+        with override_settings(TENANT_REQUIRED=True):
+            with self.assertRaises(ValidationError):
+                Category.objects.create(name="Huérfana")
+            Category.objects.create(tenant=self.tenant, name="Con dueño")
+            User.objects.create_superuser(email="root@test.com", password="x")
+        Category.objects.create(name="Dev sin tenant")  # allowed outside production
