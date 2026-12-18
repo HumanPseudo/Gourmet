@@ -128,3 +128,121 @@ class InventoryMovement(models.Model):
 
     def __str__(self) -> str:
         return f"{self.type} {self.item.name} x{self.quantity}"
+
+
+class Supplier(models.Model):
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="suppliers",
+    )
+    name: models.CharField[str, str] = models.CharField(max_length=150)
+    nit: models.CharField[str, str] = models.CharField(
+        max_length=30, blank=True, default=""
+    )
+    contact_name: models.CharField[str, str] = models.CharField(
+        max_length=150, blank=True, default=""
+    )
+    phone: models.CharField[str, str] = models.CharField(
+        max_length=30, blank=True, default=""
+    )
+    email: models.EmailField[str, str] = models.EmailField(blank=True, default="")
+    notes: models.TextField[str, str] = models.TextField(blank=True, default="")
+    is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class PurchaseOrder(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Borrador"
+        ORDERED = "ordered", "Pedida"
+        RECEIVED = "received", "Recibida"
+        CANCELLED = "cancelled", "Cancelada"
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="purchase_orders",
+    )
+    supplier: models.ForeignKey[Supplier, Supplier] = models.ForeignKey(
+        Supplier, on_delete=models.PROTECT, related_name="purchase_orders"
+    )
+    status: models.CharField[str, str] = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.DRAFT
+    )
+    notes: models.TextField[str, str] = models.TextField(blank=True, default="")
+    created_by: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+    ordered_at: models.DateTimeField[Any, Any] = models.DateTimeField(
+        null=True, blank=True
+    )
+    received_at: models.DateTimeField[Any, Any] = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"OC {self.short_id} · {self.supplier}"
+
+    @property
+    def short_id(self) -> str:
+        return self.pk.hex[:6].upper()
+
+    @property
+    def total(self) -> Decimal:
+        return sum((line.subtotal for line in self.lines.all()), Decimal("0")).quantize(
+            Decimal("0.01")
+        )
+
+
+class PurchaseOrderLine(models.Model):
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    purchase_order: models.ForeignKey[PurchaseOrder, PurchaseOrder] = models.ForeignKey(
+        PurchaseOrder, on_delete=models.CASCADE, related_name="lines"
+    )
+    item: models.ForeignKey[InventoryItem, InventoryItem] = models.ForeignKey(
+        InventoryItem, on_delete=models.PROTECT, related_name="purchase_lines"
+    )
+    quantity: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=3
+    )
+    unit_cost: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=2
+    )
+    received_quantity: models.DecimalField[Decimal | None, Decimal | None] = (
+        models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    )
+
+    def __str__(self) -> str:
+        return f"{self.item} x {self.quantity}"
+
+    @property
+    def subtotal(self) -> Decimal:
+        qty = (
+            self.received_quantity
+            if self.received_quantity is not None
+            else (self.quantity)
+        )
+        return qty * self.unit_cost

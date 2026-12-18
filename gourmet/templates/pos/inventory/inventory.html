@@ -6,32 +6,20 @@
   <div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
     <div><p class="g-eyebrow">Gestión</p><h1>Inventario</h1></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{% url 'purchase_list' %}" class="g-btn g-btn-primary g-btn-sm">Compras</a>
+      <a href="{% url 'supplier_list' %}" class="g-btn g-btn-secondary g-btn-sm">Proveedores</a>
       <a href="{% url 'used_today' %}" class="g-btn g-btn-secondary g-btn-sm">Usados hoy</a>
       <a href="{% url 'movement_list' %}" class="g-btn g-btn-secondary g-btn-sm">Movimientos</a>
       <a href="{% url 'recipe_list' %}" class="g-btn g-btn-secondary g-btn-sm">Recetas</a>
     </div>
   </div>
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-    <h1 style="margin: 0;">Inventario</h1>
-    <div style="display: flex; gap: 8px;">
-      <a href="{% url 'used_today' %}" style="background:var(--color-success); color: #fff; padding: 8px 16px; border-radius: 4px; text-decoration: none; font-size: 14px;">Usados hoy</a>
-      <a href="{% url 'movement_list' %}" style="background:#766f68; color: #fff; padding: 8px 16px; border-radius: 4px; text-decoration: none; font-size: 14px;">Movimientos</a>
-      <a href="{% url 'recipe_list' %}" style="background:#766f68; color: #fff; padding: 8px 16px; border-radius: 4px; text-decoration: none; font-size: 14px;">Recetas</a>
-    </div>
-  </div>
-
-  {% if messages %}
-    {% for msg in messages %}
-      <div style="padding:12px 14px;border-radius:2px;margin-bottom:12px;font-size:14px;border:1px solid var(--g-line);background:{% if msg.tags == 'success' %}var(--color-success-wash);color:var(--color-success){% else %}var(--color-warning-wash);color:var(--color-warning){% endif %};">{{ msg }}</div>
-    {% endfor %}
-  {% endif %}
 
   <div style="display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap;">
     <div class="g-panel g-panel-pad" style="flex:1;min-width:220px;">
       <div class="g-label">Valor total inventario</div>
       <div class="g-stat-value g-stat-value-sm">{{ total_value|floatformat:2|peso }}</div>
     </div>
-    <div style="background:var(--g-surface-alt)3cd; padding: 16px; border-radius: 8px; flex: 1; min-width: 200px;">
+    <div style="background:var(--g-accent-wash); padding: 16px; border-radius: 8px; flex: 1; min-width: 200px;">
       <div class="g-label">Stock bajo</div>
       <div class="g-stat-value g-stat-value-sm">{{ low_stock|length }}</div>
     </div>
@@ -87,7 +75,7 @@
     </thead>
     <tbody>
       {% for item in items %}
-        <tr style="border-bottom:1px solid var(--g-line-soft);{% if item.stock <= item.min_stock %} background:var(--g-surface-alt)3cd;{% endif %}">
+        <tr style="border-bottom:1px solid var(--g-line-soft);{% if item.stock <= item.min_stock %} background:var(--g-accent-wash);{% endif %}">
           <td >
             <details style="font-size: 13px;">
               <summary style="cursor: pointer;">{{ item.name }}</summary>

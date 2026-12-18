@@ -26,6 +26,14 @@ from gourmet.apps.customers.views import (
     customer_detail,
     customer_list,
 )
+from gourmet.apps.inventory.purchase_views import (
+    purchase_action,
+    purchase_detail,
+    purchase_list,
+    purchase_whatsapp,
+    supplier_detail,
+    supplier_list,
+)
 from gourmet.apps.inventory.views import (
     inventory_adjust,
     inventory_delete,
@@ -177,6 +185,28 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="print_kitchen",
     ),
     path("pos/inventory/", inventory_list, name="inventory_list"),
+    path("pos/inventory/suppliers/", supplier_list, name="supplier_list"),
+    path(
+        "pos/inventory/suppliers/<uuid:supplier_id>/",
+        supplier_detail,
+        name="supplier_detail",
+    ),
+    path("pos/inventory/purchases/", purchase_list, name="purchase_list"),
+    path(
+        "pos/inventory/purchases/<uuid:po_id>/",
+        purchase_detail,
+        name="purchase_detail",
+    ),
+    path(
+        "pos/inventory/purchases/<uuid:po_id>/whatsapp/",
+        purchase_whatsapp,
+        name="purchase_whatsapp",
+    ),
+    path(
+        "pos/inventory/purchases/<uuid:po_id>/<str:action>/",
+        purchase_action,
+        name="purchase_action",
+    ),
     path(
         "pos/inventory/<uuid:item_id>/adjust/",
         inventory_adjust,

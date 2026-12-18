@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}{{ supplier.name }} | Proveedores{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Inventario</p><h1>{{ supplier.name }}</h1><p class="g-muted" style="margin-top:6px;">Total comprado (recibido): <strong>{{ received_total|floatformat:0|peso }}</strong></p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'purchase_list' %}" class="g-btn g-btn-secondary g-btn-sm">Compras</a>
+    <a href="{% url 'supplier_list' %}" class="g-btn g-btn-secondary g-btn-sm">Proveedores</a>
+    <a href="{% url 'inventory_list' %}" class="g-btn g-btn-secondary g-btn-sm">Inventario</a>
+  </div>
+</div>
+
+<form method="post" class="g-panel g-panel-pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:24px;">
+  {% csrf_token %}
+  <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input name="name" value="{{ supplier.name }}" required maxlength="150" class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">NIT</span><input name="nit" value="{{ supplier.nit }}" maxlength="30" class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">Contacto</span><input name="contact_name" value="{{ supplier.contact_name }}" maxlength="150" class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">Teléfono</span><input name="phone" value="{{ supplier.phone }}" maxlength="30" class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">Email</span><input name="email" type="email" value="{{ supplier.email }}" class="g-input"></label>
+  <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="is_active" {% if supplier.is_active %}checked{% endif %}> Activo</label>
+  <label class="g-field" style="margin:0;grid-column:1/-1;"><span class="g-label">Notas</span><textarea name="notes" rows="2" class="g-input">{{ supplier.notes }}</textarea></label>
+  <div><button type="submit" class="g-btn g-btn-primary">Guardar</button></div>
+</form>
+<div class="g-table-wrap"><table class="g-table">
+  <thead><tr><th>Orden</th><th>Fecha</th><th>Estado</th><th style="text-align:right;">Total</th></tr></thead>
+  <tbody>
+  {% for po in orders %}
+    <tr><td><a href="{% url 'purchase_detail' po.pk %}">{{ po.short_id }}</a></td><td>{{ po.created_at|date:"d/m/Y" }}</td><td>{{ po.get_status_display }}</td><td style="text-align:right;">{{ po.total|floatformat:0|peso }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="g-muted">Sin órdenes de compra.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

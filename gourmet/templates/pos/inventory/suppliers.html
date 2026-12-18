@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block head_title %}Proveedores | Gourmet{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Inventario</p><h1>Proveedores</h1></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'purchase_list' %}" class="g-btn g-btn-secondary g-btn-sm">Compras</a>
+    <a href="{% url 'supplier_list' %}" class="g-btn g-btn-secondary g-btn-sm">Proveedores</a>
+    <a href="{% url 'inventory_list' %}" class="g-btn g-btn-secondary g-btn-sm">Inventario</a>
+  </div>
+</div>
+
+<details class="g-panel g-panel-pad" style="margin-bottom:24px;">
+  <summary style="cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--g-muted);">Nuevo proveedor</summary>
+  <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px;align-items:end;">
+    {% csrf_token %}
+    <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input name="name" required maxlength="150" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">NIT</span><input name="nit" maxlength="30" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Contacto</span><input name="contact_name" maxlength="150" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Teléfono</span><input name="phone" type="tel" maxlength="30" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Email</span><input name="email" type="email" class="g-input"></label>
+    <div><button type="submit" class="g-btn g-btn-primary">Crear</button></div>
+  </form>
+</details>
+<div class="g-table-wrap"><table class="g-table" data-testid="suppliers">
+  <thead><tr><th>Proveedor</th><th>NIT</th><th>Contacto</th><th>Compras recibidas</th></tr></thead>
+  <tbody>
+  {% for s in suppliers %}
+    <tr>
+      <td><a href="{% url 'supplier_detail' s.pk %}"><strong>{{ s.name }}</strong></a>{% if not s.is_active %} <span class="g-muted">(inactivo)</span>{% endif %}</td>
+      <td>{{ s.nit|default:"—" }}</td>
+      <td>{{ s.contact_name }}{% if s.phone %} <span class="g-muted">· {{ s.phone }}</span>{% endif %}</td>
+      <td>{{ s.orders }}</td>
+    </tr>
+  {% empty %}<tr><td colspan="4" class="g-muted">Aún no hay proveedores.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

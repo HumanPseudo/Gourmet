@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Orden {{ po.short_id }} | Compras{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Inventario</p><h1>Orden {{ po.short_id }}</h1><p class="g-muted" style="margin-top:6px;"><a href="{% url 'supplier_detail' po.supplier.pk %}">{{ po.supplier.name }}</a> · {{ po.created_at|date:"d/m/Y H:i" }} · <strong data-testid="po-status">{{ po.get_status_display }}</strong></p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'purchase_list' %}" class="g-btn g-btn-secondary g-btn-sm">Compras</a>
+    <a href="{% url 'supplier_list' %}" class="g-btn g-btn-secondary g-btn-sm">Proveedores</a>
+    <a href="{% url 'inventory_list' %}" class="g-btn g-btn-secondary g-btn-sm">Inventario</a>
+  </div>
+</div>
+
+{% if po.notes %}<p class="g-muted" style="margin-bottom:16px;">{{ po.notes }}</p>{% endif %}
+{% if po.status == "draft" or po.status == "ordered" %}
+<form method="post" action="{% url 'purchase_action' po.pk 'receive' %}" class="g-panel g-panel-pad" style="margin-bottom:20px;">
+  {% csrf_token %}
+  <p class="g-muted" style="margin:0 0 10px;">Al recibir, ajusta lo que realmente llegó y a qué precio. El stock y el costo promedio se actualizan.</p>
+  <table class="g-table" style="border:none;">
+    <thead><tr><th style="padding-left:0;">Insumo</th><th>Pedido</th><th>Recibido</th><th>Costo unitario</th></tr></thead>
+    {% for line in lines %}
+    <tr>
+      <td style="padding-left:0;">{{ line.item.name }} <span class="g-muted">({{ line.item.unit }})</span></td>
+      <td>{{ line.quantity|floatformat:"-3" }}</td>
+      <td><input name="qty_{{ line.pk }}" type="number" step="0.001" min="0" value="{{ line.quantity|stringformat:'s' }}" class="g-input" style="width:110px;"></td>
+      <td><input name="cost_{{ line.pk }}" type="number" step="0.01" min="0" value="{{ line.unit_cost|stringformat:'s' }}" class="g-input" style="width:130px;"></td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+    <button type="submit" class="g-btn g-btn-primary">Recibir mercancía</button>
+  </div>
+</form>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px;">
+  {% if po.status == "draft" %}
+  <form method="post" action="{% url 'purchase_action' po.pk 'order' %}" style="margin:0;">{% csrf_token %}<button type="submit" class="g-btn g-btn-secondary g-btn-sm">Marcar como pedida</button></form>
+  {% endif %}
+  {% if po.supplier.phone %}
+  <form method="post" action="{% url 'purchase_whatsapp' po.pk %}" target="_blank" style="margin:0;">{% csrf_token %}<button type="submit" class="g-btn g-btn-secondary g-btn-sm">Enviar por WhatsApp</button></form>
+  {% endif %}
+  <form method="post" action="{% url 'purchase_action' po.pk 'cancel' %}" data-confirm="¿Cancelar la orden {{ po.short_id }}?" style="margin:0;">{% csrf_token %}<button type="submit" class="g-btn g-btn-ghost g-btn-sm" style="color:var(--color-danger);">Cancelar orden</button></form>
+</div>
+{% else %}
+<div class="g-table-wrap"><table class="g-table">
+  <thead><tr><th>Insumo</th><th>Pedido</th><th>Recibido</th><th>Costo unitario</th><th style="text-align:right;">Subtotal</th></tr></thead>
+  {% for line in lines %}
+  <tr><td>{{ line.item.name }}</td><td>{{ line.quantity|floatformat:"-3" }}</td><td>{{ line.received_quantity|floatformat:"-3"|default:"—" }}</td><td>{{ line.unit_cost|floatformat:0|peso }}</td><td style="text-align:right;">{{ line.subtotal|floatformat:0|peso }}</td></tr>
+  {% endfor %}
+</table></div>
+{% if po.received_at %}<p class="g-muted" style="margin-top:12px;">Recibida el {{ po.received_at|date:"d/m/Y H:i" }}.</p>{% endif %}
+{% endif %}
+<p style="margin-top:16px;font-size:1.2rem;">Total: <strong>{{ po.total|floatformat:0|peso }}</strong></p>
+{% endblock %}

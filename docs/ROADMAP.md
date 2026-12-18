@@ -7,7 +7,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 |---|---|
 | 1 — POS completo | 32/32 |
 | 2 — Gestión de negocio | 20/28 |
-| 3 — Back office | 4/19 |
+| 3 — Back office | 9/19 |
 | 4 — Integraciones | 3/14 |
 | 5 — Multi-tenant | 14/20 |
 
@@ -141,13 +141,13 @@ La empresa ya es el tenant (ver Fase 5). Falta el nivel sucursal dentro de una e
 
 ## Fase 3 — Back Office
 
-### 3.1 Compras y Proveedores
+### 3.1 Compras y Proveedores ✅
 
-- [ ] Modelo Proveedor (nombre, contacto, NIT)
-- [ ] Órdenes de compra
-- [ ] Recepción de mercancía
-- [ ] Historial de compras por proveedor
-- [ ] Costo promedio de ingredientes
+- [x] Modelo Proveedor (nombre, contacto, NIT, teléfono)
+- [x] Órdenes de compra (borrador → pedida → recibida/cancelada), envío por WhatsApp, sugerencia desde stock bajo
+- [x] Recepción de mercancía (cantidad y costo reales; suma stock y registra movimiento)
+- [x] Historial de compras por proveedor
+- [x] Costo promedio ponderado de ingredientes (dispara la alerta de alza)
 
 ### 3.2 Costos y Recetas mejorado
 
