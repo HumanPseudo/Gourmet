@@ -66,13 +66,9 @@ class Table(models.Model):
         verbose_name="Assigned waiter",
     )
 
-    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(
-        auto_now_add=True
-    )
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
-    updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(
-        auto_now=True
-    )
+    updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "Table"
@@ -130,13 +126,9 @@ class TableLayout(models.Model):
         db_index=True,
     )
 
-    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(
-        auto_now_add=True
-    )
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
-    updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(
-        auto_now=True
-    )
+    updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = "Table layout"

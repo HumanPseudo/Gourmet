@@ -8,6 +8,7 @@ from ninja import Router
 from ninja.pagination import paginate
 
 from gourmet.apps.accounts.auth import AdminTokenAuth
+from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.schemas import MessageOut
 
 from .models import Product
@@ -17,17 +18,13 @@ from .services import CategoryService, ProductService
 router = Router(auth=None)
 
 
-# ── Category endpoints ─────────────────────────────────────────────────
+# Category endpoints
 
 
-@router.get(
-    "/categories", response=list[CategoryOut], summary="List all categories"
-)
+@router.get("/categories", response=list[CategoryOut], summary="List all categories")
 @paginate
 def list_categories(request: HttpRequest) -> Any:
-    tenant = getattr(getattr(request, "auth", None), "tenant", None) or getattr(request, "tenant", None)
-    if getattr(request, "auth", None) and getattr(request.auth, "is_superuser", False):
-        tenant = None
+    tenant = current_tenant(request)
     return CategoryService.list(tenant=tenant)
 
 
@@ -40,7 +37,7 @@ def list_categories(request: HttpRequest) -> Any:
 def create_category(
     request: HttpRequest, payload: CategoryIn
 ) -> tuple[int, CategoryOut] | tuple[int, dict[str, str]]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     try:
         cat = CategoryService.create(payload, tenant=tenant)
     except ValueError as e:
@@ -54,7 +51,7 @@ def create_category(
     summary="Get category by ID",
 )
 def get_category(request: HttpRequest, category_id: UUID) -> CategoryOut:
-    tenant = None if getattr(request.auth, "is_superuser", False) else getattr(request.auth, "tenant", None)
+    tenant = current_tenant(request)
     return CategoryOut.model_validate(CategoryService.get(category_id, tenant=tenant))
 
 
@@ -67,7 +64,7 @@ def get_category(request: HttpRequest, category_id: UUID) -> CategoryOut:
 def update_category(
     request: HttpRequest, category_id: UUID, payload: CategoryIn
 ) -> tuple[int, CategoryOut | dict[str, str]]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     cat = CategoryService.get(category_id, tenant=tenant)
     try:
         updated = CategoryService.update(cat, payload)
@@ -83,21 +80,19 @@ def update_category(
     summary="Delete a category",
 )
 def delete_category(request: HttpRequest, category_id: UUID) -> dict[str, str]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     cat = CategoryService.get(category_id, tenant=tenant)
     CategoryService.delete(cat)
     return {"detail": "Category deleted"}
 
 
-# ── Product endpoints ──────────────────────────────────────────────────
+# Product endpoints
 
 
 @router.get("/products", response=list[ProductOut], summary="List all products")
 @paginate
 def list_products(request: HttpRequest) -> Any:
-    tenant = getattr(getattr(request, "auth", None), "tenant", None) or getattr(request, "tenant", None)
-    if getattr(request, "auth", None) and getattr(request.auth, "is_superuser", False):
-        tenant = None
+    tenant = current_tenant(request)
     return ProductService.list(tenant=tenant)
 
 
@@ -110,7 +105,7 @@ def list_products(request: HttpRequest) -> Any:
 def create_product(
     request: HttpRequest, payload: ProductIn
 ) -> tuple[int, ProductOut] | tuple[int, dict[str, str]]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     try:
         product = ProductService.create(payload, tenant=tenant)
     except ValueError as e:
@@ -124,7 +119,7 @@ def create_product(
     summary="Get product by ID",
 )
 def get_product(request: HttpRequest, product_id: UUID) -> Product:
-    tenant = None if getattr(request.auth, "is_superuser", False) else getattr(request.auth, "tenant", None)
+    tenant = current_tenant(request)
     return ProductService.get(product_id, tenant=tenant)
 
 
@@ -137,7 +132,7 @@ def get_product(request: HttpRequest, product_id: UUID) -> Product:
 def update_product(
     request: HttpRequest, product_id: UUID, payload: ProductIn
 ) -> Product:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+    tenant = current_tenant(request)
     product = ProductService.get(product_id, tenant=tenant)
     return ProductService.update(product, payload)
 
@@ -148,10 +143,8 @@ def update_product(
     response=MessageOut,
     summary="Delete a product",
 )
-def delete_product(
-    request: HttpRequest, product_id: UUID
-) -> dict[str, str]:
-    tenant = None if request.auth.is_superuser else request.auth.tenant
+def delete_product(request: HttpRequest, product_id: UUID) -> dict[str, str]:
+    tenant = current_tenant(request)
     product = ProductService.get(product_id, tenant=tenant)
     ProductService.delete(product)
     return {"detail": "Product deleted"}

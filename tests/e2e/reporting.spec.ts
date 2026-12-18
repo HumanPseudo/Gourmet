@@ -11,8 +11,8 @@ test.describe('Dashboard & reporting', () => {
 
   test('dashboard shows sales data', async ({ page }) => {
     await page.goto('/pos/dashboard/');
-    await page.waitForSelector('text=Dashboard', { timeout: 10000 });
-    await expect(page.locator('.label:has-text("Órdenes")')).toBeVisible();
+    await expect(page.locator('h1', { hasText: 'Dashboard' })).toBeVisible();
+    await expect(page.locator('.g-stat-label', { hasText: 'Órdenes' })).toBeVisible();
   });
 
   test('dashboard date filter works', async ({ page }) => {
@@ -39,20 +39,20 @@ test.describe('Dashboard & reporting', () => {
 
   test('close report shows daily summary', async ({ page }) => {
     await page.goto('/pos/close-report/');
-    await page.waitForSelector('text=Corte de Caja', { timeout: 10000 });
+    await page.waitForSelector('text=Corte de caja', { timeout: 10000 });
 
-    await expect(page.locator('.label:has-text("Ventas")')).toBeVisible();
-    await expect(page.locator('.label:has-text("Efectivo")')).toBeVisible();
-    await expect(page.locator('text=Guardar Corte')).toBeVisible();
+    await expect(page.locator('.g-stat-label', { hasText: 'Ventas' })).toBeVisible();
+    await expect(page.locator('.g-stat-label', { hasText: 'Efectivo' }).first()).toBeVisible();
+    await expect(page.locator('text=Guardar corte')).toBeVisible();
   });
 
   test('close report arqueo form works', async ({ page }) => {
     await page.goto('/pos/close-report/');
-    await page.waitForSelector('text=Corte de Caja', { timeout: 10000 });
+    await page.waitForSelector('text=Corte de caja', { timeout: 10000 });
 
     await page.fill('input[name="cash_opening"]', '50000');
     await page.fill('input[name="cash_counted"]', '100000');
-    await page.click('button:has-text("Guardar Corte")');
+    await page.click('button:has-text("Guardar corte")');
 
     await page.waitForSelector('text=Corte guardado', { timeout: 10000 });
     await expect(page.locator('text=Corte guardado')).toBeVisible();

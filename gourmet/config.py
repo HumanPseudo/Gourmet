@@ -106,6 +106,17 @@ class Config(GoodConf):
         default="http://localhost:9863/api/v1",
         description="URL for the Pear (Music Player Desktop) API",
     )
+    TIME_ZONE: str = Field(
+        default="America/Bogota",
+        description="Local time zone for daily close, reports and reservations",
+    )
+    TRUSTED_PROXY_HOPS: int = Field(
+        default=0,
+        description=(
+            "Reverse proxies in front of the app that append X-Forwarded-For. "
+            "0 uses REMOTE_ADDR as the client IP."
+        ),
+    )
     BUSINESS_NAME: str = Field(
         default="Gourmet",
         description="Business name shown on receipts",
@@ -113,6 +124,10 @@ class Config(GoodConf):
     BUSINESS_NIT: str = Field(
         default="123.456.789-0",
         description="Business NIT shown on receipts",
+    )
+    API_TOKEN_TTL_HOURS: int = Field(
+        default=720,
+        description="API bearer tokens expire this many hours after login.",
     )
     TAX_RESPONSIBLE: bool = Field(
         default=True,
@@ -123,7 +138,7 @@ class Config(GoodConf):
         ),
     )
 
-    # === Menu Images Storage (Supabase S3-compatible) ===
+    # Menu Images Storage (Supabase S3-compatible)
     MENU_IMAGE_BASE_URL: str = Field(
         default="/media/menu/",
         description=(
@@ -162,7 +177,7 @@ class Config(GoodConf):
         ),
     )
 
-    # === POS Settings ===
+    # POS Settings
     AUTO_CLOSE_MINUTES: int = Field(
         default=30,
         description=(

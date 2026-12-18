@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 
+from gourmet.apps.accounts.management.demo_guard import refuse_in_production
 from gourmet.apps.menu.models import (
     Category,
     CategoryAvailabilityRule,
@@ -18,6 +19,7 @@ class Command(BaseCommand):
     help = "Seed demo menu for Commit 2: options, variants, and specials"
 
     def handle(self, *args, **options) -> None:
+        refuse_in_production()
         self._create_categories()
         self._create_hamburguesas()
         self._create_almuerzo_ejecutivo()

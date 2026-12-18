@@ -14,7 +14,7 @@
 <div class="g-panel" style="margin-bottom:24px;">
   <div class="g-panel-header"><h3 style="font-size:1.35rem;">Configuración tenant</h3></div>
   <div style="padding:16px 24px 24px;">
-    <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;">{% csrf_token %}
+    <form method="post" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;">{% csrf_token %}
       <input type="hidden" name="action" value="update_tenant">
       <div><label class="g-label">Nombre</label><input class="g-input" name="name" value="{{ tenant.name }}"></div>
       <div><label class="g-label">Slug</label><input class="g-input" name="slug" value="{{ tenant.slug }}"></div>
@@ -22,6 +22,13 @@
       <div><label class="g-label">Nombre negocio</label><input class="g-input" name="business_name" value="{{ tenant.business_name }}"></div>
       <div><label class="g-label">NIT</label><input class="g-input" name="business_nit" value="{{ tenant.business_nit }}"></div>
       <div><label class="g-label">Auto-cierre (min)</label><input class="g-input" name="auto_close_minutes" type="number" value="{{ tenant.auto_close_minutes }}"></div>
+      <div><label class="g-label">Color de marca</label><input class="g-input" name="accent_color" type="color" value="{{ tenant.accent_color|default:'#8a6a43' }}" style="height:42px;padding:4px;"></div>
+      <div>
+        <label class="g-label">Logo (JPG/PNG/WebP, máx. 2 MB)</label>
+        {% if tenant.logo %}<img src="{{ tenant.logo.url }}" alt="Logo" style="height:32px;margin-bottom:6px;display:block;">{% endif %}
+        <input class="g-input" name="logo" type="file" accept=".jpg,.jpeg,.png,.webp">
+        {% if tenant.logo %}<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;"><input type="checkbox" name="remove_logo"> Quitar logo</label>{% endif %}
+      </div>
       <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" name="is_active" {% if tenant.is_active %}checked{% endif %}> Activo</label>
       <div><button class="g-btn g-btn-primary" type="submit">Guardar</button></div>
     </form>

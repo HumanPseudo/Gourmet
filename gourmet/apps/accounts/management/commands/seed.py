@@ -8,6 +8,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandParser
 from django.utils import timezone
 
+from gourmet.apps.accounts.management.demo_guard import refuse_in_production
 from gourmet.apps.accounts.models import Role
 from gourmet.apps.menu.models import Category, Product, ProductTag
 from gourmet.apps.orders.models import Invoice, Order, OrderItem, Payment
@@ -29,6 +30,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options) -> None:
+        refuse_in_production()
         roles = {}
         for name in ("waiter", "kitchen", "admin"):
             role, created = Role.objects.get_or_create(name=name)

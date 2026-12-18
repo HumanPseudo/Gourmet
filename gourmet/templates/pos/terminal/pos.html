@@ -1,7 +1,8 @@
 {% load static %}
 <!doctype html>
-<html lang="es"><script>(function(){try{var t=localStorage.getItem("gourmet-theme")||"dark";document.documentElement.setAttribute("data-theme",t);document.documentElement.classList.toggle("g-dark",t==="dark");document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute("data-theme","dark");document.documentElement.classList.add("g-dark");}})();</script>
+<html lang="es">
   <head>
+    <script nonce="{{ csp_nonce }}">(function(){try{var t=localStorage.getItem("gourmet-theme")||"dark";document.documentElement.setAttribute("data-theme",t);document.documentElement.classList.toggle("g-dark",t==="dark");document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute("data-theme","dark");document.documentElement.classList.add("g-dark");}})();</script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token }}" />

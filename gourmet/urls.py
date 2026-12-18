@@ -20,11 +20,6 @@ from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
 from django.views.generic import TemplateView
 
-# Django admin: solo superadmin de plataforma
-admin.site.has_permission = lambda request: bool(
-    request.user.is_active and request.user.is_superuser
-)
-
 from gourmet.apps.accounts.api import api
 from gourmet.apps.inventory.views import (
     inventory_adjust,
@@ -62,9 +57,11 @@ from gourmet.apps.orders.views import (
     print_receipt,
     reopen_order,
     sales_csv,
+    sales_xlsx,
     split_order,
 )
 from gourmet.apps.reservations.views import (
+    public_reservation,
     reservation_calendar,
     reservation_cancel,
     reservation_list,
@@ -75,6 +72,11 @@ from gourmet.apps.tables.views import (
     table_layout_edit,
     table_layout_list,
     table_layout_save_positions,
+)
+
+# Django admin: solo superadmin de plataforma
+admin.site.has_permission = lambda request: bool(  # type: ignore[method-assign]
+    request.user.is_active and request.user.is_superuser
 )
 
 handler400 = "gourmet.views.bad_request"
@@ -144,6 +146,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("pos/inventory/recipes/", recipe_list, name="recipe_list"),
     path("pos/close-report/", close_report, name="close_report"),
     path("pos/reports/sales.csv", sales_csv, name="sales_csv"),
+    path("pos/reports/sales.xlsx", sales_xlsx, name="sales_xlsx"),
     path("pos/priority/<uuid:item_id>/", pos_set_priority, name="pos_set_priority"),
     path(
         "pos/orders/<uuid:order_id>/items/<uuid:item_id>/status/",
@@ -241,6 +244,12 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="pos_modify_item",
     ),
     path("pos/reservations/", reservation_list, name="reservation_list"),
+    path("reservar/", public_reservation, name="public_reservation"),
+    path(
+        "reservar/<slug:slug>/",
+        public_reservation,
+        name="public_reservation_tenant",
+    ),
     path(
         "pos/reservations/calendar/",
         reservation_calendar,

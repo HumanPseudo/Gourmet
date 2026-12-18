@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from django.db import models
+from django.utils import timezone
 
 if TYPE_CHECKING:
     from gourmet.apps.menu.models import Product
@@ -35,6 +37,12 @@ class InventoryItem(models.Model):
     cost_price: models.DecimalField[Decimal | None, Decimal | None] = (
         models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     )
+    previous_cost_price: models.DecimalField[Decimal | None, Decimal | None] = (
+        models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    )
+    cost_changed_at: models.DateTimeField[Any, Any] = models.DateTimeField(
+        null=True, blank=True
+    )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 
@@ -49,6 +57,27 @@ class InventoryItem(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    COST_ALERT_DAYS = 30
+
+    def set_cost_price(self, value: Decimal | None) -> None:
+        """Update the unit cost, remembering the old one for the rise alert."""
+        if value != self.cost_price and self.cost_price is not None:
+            self.previous_cost_price = self.cost_price
+            self.cost_changed_at = timezone.now()
+        self.cost_price = value
+
+    @property
+    def cost_increase_pct(self) -> Decimal | None:
+        """Percent rise of the last cost change, if recent and upward."""
+        if not (self.cost_price and self.previous_cost_price and self.cost_changed_at):
+            return None
+        if self.cost_price <= self.previous_cost_price:
+            return None
+        if timezone.now() - self.cost_changed_at > timedelta(days=self.COST_ALERT_DAYS):
+            return None
+        rise = (self.cost_price - self.previous_cost_price) / self.previous_cost_price
+        return (rise * 100).quantize(Decimal("0.1"))
 
 
 class ProductRecipe(models.Model):
@@ -77,6 +106,7 @@ class InventoryMovement(models.Model):
     class Type(models.TextChoices):
         IN = "in", "In"
         OUT = "out", "Out"
+        WASTE = "waste", "Merma"
 
     id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False
@@ -90,9 +120,7 @@ class InventoryMovement(models.Model):
     quantity: models.DecimalField[Decimal, Decimal] = models.DecimalField(
         max_digits=10, decimal_places=3
     )
-    reference: models.CharField[str, str] = models.CharField(
-        max_length=100, blank=True
-    )
+    reference: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
     class Meta:

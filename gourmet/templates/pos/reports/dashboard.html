@@ -24,7 +24,8 @@
     <input type="date" id="hasta" name="hasta" value="{{ hasta }}" class="g-input" style="width:auto;">
   </div>
   <button type="submit" class="g-btn g-btn-primary">Filtrar</button>
-  <a href="{% url 'sales_csv' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar CSV</a>
+  <a href="{% url 'sales_xlsx' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar Excel</a>
+  <a href="{% url 'sales_csv' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">CSV</a>
 </form>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:24px;margin-bottom:36px;border-top:1px solid var(--g-line);">
@@ -63,6 +64,70 @@
           </tr>
         {% empty %}
           <tr><td colspan="2" style="padding-left:0;color:var(--g-faint);">Sin ventas en el período</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+  <section class="g-panel" data-testid="by-category">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Ventas por categoría</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <table class="g-table" style="border:none;">
+        {% for name, amount in by_category %}
+          <tr>
+            <td style="padding-left:0;color:var(--g-text-soft);">{{ name }}</td>
+            <td style="padding-right:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">{{ amount|floatformat:2|peso }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="2" style="padding-left:0;color:var(--g-faint);">Sin ventas en el período</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+  <section class="g-panel" data-testid="by-waiter">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Ventas por mesero</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <table class="g-table" style="border:none;">
+        {% for name, amount in by_waiter %}
+          <tr>
+            <td style="padding-left:0;color:var(--g-text-soft);">{{ name }}</td>
+            <td style="padding-right:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">{{ amount|floatformat:2|peso }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="2" style="padding-left:0;color:var(--g-faint);">Sin ventas en el período</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+  <section class="g-panel" data-testid="by-hour">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Horas pico (órdenes)</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <table class="g-table" style="border:none;">
+        {% for hour, count, pct in by_hour %}
+          <tr>
+            <td style="padding-left:0;color:var(--g-text-soft);width:4rem;">{{ hour|stringformat:"02d" }}:00</td>
+            <td><div style="height:10px;border-radius:5px;background:var(--color-accent, #6a8a60);width:{{ pct }}%;"></div></td>
+            <td style="padding-right:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;">{{ count }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3" style="padding-left:0;color:var(--g-faint);">Sin órdenes en el período</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+  <section class="g-panel" data-testid="margins">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Margen por plato</h3></div>
+    <div style="padding:8px 24px 20px;">
+      <table class="g-table" style="border:none;">
+        {% for m in margins %}
+          <tr>
+            <td style="padding-left:0;color:var(--g-text-soft);">
+              {{ m.name }}
+              <div style="font-size:12px;color:var(--g-faint);font-variant-numeric:tabular-nums;">venta {{ m.revenue|floatformat:0|peso }} · costo {{ m.cost|floatformat:0|peso }} · precio sugerido {{ m.suggested|peso }}</div>
+            </td>
+            <td style="padding-right:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;">{{ m.margin_pct }}%</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="2" style="padding-left:0;color:var(--g-faint);">Sin recetas con costo para los platos vendidos</td></tr>
         {% endfor %}
       </table>
     </div>

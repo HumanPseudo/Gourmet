@@ -78,7 +78,7 @@
   <div style="margin-bottom:20px;">
     <form method="post" action="{% url 'reopen_order' order.pk %}" style="display:inline;">
       {% csrf_token %}
-      <button type="submit" style="background:transparent;color:var(--color-warning);border:1px solid rgba(138,106,47,.3);padding:8px 16px;border-radius:2px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;" onclick="return confirm('¿Reabrir esta orden?')">Reabrir orden</button>
+      <button type="submit" style="background:transparent;color:var(--color-warning);border:1px solid rgba(138,106,47,.3);padding:8px 16px;border-radius:2px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;" data-confirm="¿Reabrir esta orden?">Reabrir orden</button>
     </form>
   </div>
   {% endif %}
