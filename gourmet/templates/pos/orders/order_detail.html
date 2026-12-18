@@ -65,6 +65,9 @@
       </div>
       <button type="submit" class="g-btn g-btn-primary">Cobrar</button>
     </form>
+    {% if brand.transfer_qr_url or brand.transfer_info %}
+      <details style="margin-top:8px;"><summary style="cursor:pointer;font-size:13px;">QR para transferencia</summary>{% include 'partials/transfer_qr.html' %}</details>
+    {% endif %}
 
     <div style="display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap;" data-testid="order-customer">
       {% if order.customer %}

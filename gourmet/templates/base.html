@@ -9,22 +9,9 @@
     <title>{% block head_title %}Gourmet{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
     <link rel="stylesheet" href="{% static 'bundles/main.css' %}" />
     <link rel="stylesheet" href="{% static 'theme.css' %}?v=20261130" />
-    {% if brand.accent %}
-      <style>
-        :root[data-theme], :root {
-          --g-accent: {{ brand.accent }} !important;
-          --g-focus: {{ brand.accent }} !important;
-          --g-accent-soft: color-mix(in srgb, {{ brand.accent }} 75%, white) !important;
-          --g-accent-wash: color-mix(in srgb, {{ brand.accent }} 12%, transparent) !important;
-        }
-      </style>
-    {% endif %}
+    {% include 'partials/brand_head.html' %}
     <script src="{% static 'theme.js' %}?v=20261130"></script>
     {% block extra_head %}{% endblock %}
   </head>

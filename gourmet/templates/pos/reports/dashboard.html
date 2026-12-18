@@ -26,6 +26,7 @@
   </div>
   <button type="submit" class="g-btn g-btn-primary">Filtrar</button>
   <a href="{% url 'sales_xlsx' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar Excel</a>
+  <a href="{% url 'sales_pdf' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">Exportar PDF</a>
   <a href="{% url 'sales_csv' %}?desde={{ desde }}&hasta={{ hasta }}" class="g-btn g-btn-secondary">CSV</a>
 </form>
 

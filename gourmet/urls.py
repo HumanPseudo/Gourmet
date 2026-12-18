@@ -84,6 +84,7 @@ from gourmet.apps.orders.views import (
     print_receipt,
     reopen_order,
     sales_csv,
+    sales_pdf,
     sales_xlsx,
     split_order,
 )
@@ -266,6 +267,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("pos/close-report/", close_report, name="close_report"),
     path("pos/reports/sales.csv", sales_csv, name="sales_csv"),
     path("pos/reports/sales.xlsx", sales_xlsx, name="sales_xlsx"),
+    path("pos/reports/sales.pdf", sales_pdf, name="sales_pdf"),
     path("pos/priority/<uuid:item_id>/", pos_set_priority, name="pos_set_priority"),
     path(
         "pos/orders/<uuid:order_id>/items/<uuid:item_id>/status/",

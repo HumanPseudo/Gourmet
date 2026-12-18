@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .auth import role_required
-from .models import Role, Tenant, TenantModule, User
+from .models import FONT_PAIRS, Role, Tenant, TenantModule, User
 from .tenancy import MODULE_REGISTRY, ensure_tenant_modules, tenant_module_map
 
 
@@ -94,6 +94,12 @@ def superadmin_tenant_detail(request, tenant_id):
                 tenant.logo = None
             if request.FILES.get("logo"):
                 tenant.logo = request.FILES["logo"]
+            tenant.font_pair = request.POST.get("font_pair") or tenant.font_pair
+            tenant.transfer_info = (request.POST.get("transfer_info") or "").strip()
+            if request.POST.get("remove_transfer_qr") == "on":
+                tenant.transfer_qr = None
+            if request.FILES.get("transfer_qr"):
+                tenant.transfer_qr = request.FILES["transfer_qr"]
             try:
                 tenant.full_clean()
             except ValidationError as exc:
@@ -133,6 +139,7 @@ def superadmin_tenant_detail(request, tenant_id):
         "admin/superadmin_tenant_detail.html",
         {
             "tenant": tenant,
+            "font_pairs": [(k, v[0]) for k, v in FONT_PAIRS.items()],
             "modules": modules,
             "users": users,
             "roles": roles,
