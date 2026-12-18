@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block head_title %}Recordatorios | Reservas{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Reservas</p><h1>Por recordar</h1><p class="g-muted" style="margin-top:6px;">Reservas de hoy y mañana sin recordatorio. Al tocar el botón se abre WhatsApp con el mensaje listo y la reserva sale de la lista.</p></div>
+  <a href="{% url 'reservation_list' %}" class="g-btn g-btn-secondary g-btn-sm">Volver a reservas</a>
+</div>
+<div class="g-table-wrap"><table class="g-table" data-testid="pending-reminders">
+  <thead><tr><th>Cuándo</th><th>Cliente</th><th>Personas</th><th></th></tr></thead>
+  <tbody>
+    {% for r in reservations %}
+      <tr>
+        <td style="white-space:nowrap;">{{ r.reserved_for|date:"d/m" }} · {{ r.reserved_for|time:"H:i" }}</td>
+        <td>{{ r.customer_name }} <span class="g-muted">· {{ r.customer_phone }}</span>{% if r.source == "online" %} <span class="g-badge" style="font-size:11px;">Online</span>{% endif %}</td>
+        <td>{{ r.party_size }}</td>
+        <td style="text-align:right;">
+          <form method="post" action="{% url 'reservation_remind' r.id %}" target="_blank" rel="noopener" style="margin:0;">
+            {% csrf_token %}
+            <button type="submit" class="g-btn g-btn-primary g-btn-sm">Recordar por WhatsApp</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4" class="g-muted">No hay reservas pendientes de recordar.</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

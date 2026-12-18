@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import calendar
 from datetime import date, datetime, timedelta
+from urllib.parse import quote
 
+from django.conf import settings
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -150,6 +152,9 @@ def reservation_list(request):
         "pos/reservations/reservation_list.html",
         {
             "public_url": public_url,
+            "pending_reminders": ReservationService.pending_reminders(
+                tenant=tenant
+            ).count(),
             "reservations": reservations,
             "tables": tables,
             "selected_date": selected_date,
@@ -157,6 +162,58 @@ def reservation_list(request):
             "next_date": selected_date + timedelta(days=1),
         },
     )
+
+
+def whatsapp_number(phone: str) -> str:
+    """Digits for wa.me; Colombian mobiles (10 digits, start with 3) get +57."""
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    if len(digits) == 10 and digits.startswith("3"):
+        return "57" + digits
+    return digits
+
+
+def reminder_message(reservation: Reservation, business: str) -> str:
+    when = timezone.localtime(reservation.reserved_for)
+    day = (
+        "hoy"
+        if when.date() == timezone.localdate()
+        else "mañana"
+        if when.date() == timezone.localdate() + timedelta(days=1)
+        else when.strftime("%d/%m")
+    )
+    people = reservation.party_size
+    return (
+        f"Hola {reservation.customer_name}, te recordamos tu reserva en {business} "
+        f"{day} a las {when:%H:%M} para {people} persona{'s' if people != 1 else ''}. "
+        "¿Nos confirmas tu asistencia? Gracias."
+    )
+
+
+@role_required("waiter", "admin")
+def reservation_reminders(request):
+    reservations = ReservationService.pending_reminders(tenant=_tenant(request))
+    return render(
+        request,
+        "pos/reservations/reminders.html",
+        {"reservations": reservations},
+    )
+
+
+@role_required("waiter", "admin")
+@require_POST
+def reservation_remind(request, reservation_id):
+    """Mark as reminded and open WhatsApp with the message already written."""
+    reservation = ReservationService.get(reservation_id, tenant=_tenant(request))
+    reservation.reminded_at = timezone.now()
+    reservation.save(update_fields=["reminded_at", "updated_at"])
+    business = (
+        getattr(reservation.tenant, "business_name", "")
+        or getattr(reservation.tenant, "name", "")
+        or settings.BUSINESS_NAME
+    )
+    text = quote(reminder_message(reservation, business))
+    number = whatsapp_number(reservation.customer_phone)
+    return redirect(f"https://wa.me/{number}?text={text}")
 
 
 @role_required("waiter", "admin")

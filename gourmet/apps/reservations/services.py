@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from uuid import UUID
 
 from django.db.models import QuerySet
@@ -24,6 +24,20 @@ class ReservationService:
         if tenant is not None:
             qs = qs.filter(tenant=tenant)
         return qs.select_related("table").order_by("reserved_for")
+
+    @staticmethod
+    def pending_reminders(tenant=None) -> QuerySet[Reservation]:
+        """Confirmed bookings from now to the end of tomorrow not yet reminded."""
+        now = timezone.now()
+        _, end = _day_bounds(timezone.localdate() + timedelta(days=1))
+        qs = Reservation.objects.filter(
+            status=Reservation.Status.CONFIRMED,
+            reminded_at__isnull=True,
+            reserved_for__range=(now, end),
+        ).exclude(customer_phone="")
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        return qs.order_by("reserved_for")
 
     @staticmethod
     def counts_by_day(start: date, end: date, tenant=None) -> dict[date, int]:
