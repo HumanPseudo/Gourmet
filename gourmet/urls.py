@@ -21,6 +21,11 @@ from django.urls import URLPattern, URLResolver, include, path
 from django.views.generic import TemplateView
 
 from gourmet.apps.accounts.api import api
+from gourmet.apps.customers.views import (
+    customer_delete,
+    customer_detail,
+    customer_list,
+)
 from gourmet.apps.inventory.views import (
     inventory_adjust,
     inventory_delete,
@@ -32,6 +37,7 @@ from gourmet.apps.inventory.views import (
 from gourmet.apps.orders import views as order_views
 from gourmet.apps.orders.promotion_views import (
     order_apply_coupon,
+    order_set_customer,
     promotion_delete,
     promotion_list,
     promotion_toggle,
@@ -134,6 +140,22 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="order_apply_coupon",
     ),
     path("pos/promotions/", promotion_list, name="promotion_list"),
+    path(
+        "pos/orders/<uuid:order_id>/customer/",
+        order_set_customer,
+        name="order_set_customer",
+    ),
+    path("pos/customers/", customer_list, name="customer_list"),
+    path(
+        "pos/customers/<uuid:customer_id>/",
+        customer_detail,
+        name="customer_detail",
+    ),
+    path(
+        "pos/customers/<uuid:customer_id>/delete/",
+        customer_delete,
+        name="customer_delete",
+    ),
     path(
         "pos/promotions/<uuid:promotion_id>/toggle/",
         promotion_toggle,

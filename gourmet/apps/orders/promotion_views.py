@@ -58,6 +58,8 @@ def _parse(request: HttpRequest) -> tuple[dict, list[str]]:
             errors.append(f"Fecha u hora inválida: {raw}")
     if bool(data.get("start_time")) != bool(data.get("end_time")):
         errors.append("Para un horario pon hora de inicio y de fin.")
+    raw_visits = post.get("min_visits", "")
+    data["min_visits"] = int(raw_visits) if raw_visits.isdigit() else 0
     raw_max = post.get("max_uses", "")
     data["max_uses"] = int(raw_max) if raw_max.isdigit() and int(raw_max) > 0 else None
     return data, errors
@@ -115,6 +117,32 @@ def promotion_delete(request, promotion_id):
     promo.delete()
     messages.success(request, "Promoción eliminada")
     return redirect("promotion_list")
+
+
+@role_required("waiter", "admin")
+@require_POST
+def order_set_customer(request, order_id):
+    """Link an open order to a customer by phone (created if new)."""
+    from gourmet.apps.customers.services import find_or_create
+
+    tenant = current_tenant(request)
+    order = get_object_or_404(
+        Order.objects.filter(**({"tenant": tenant} if tenant else {})),
+        pk=order_id,
+        status=Order.Status.OPEN,
+    )
+    customer = find_or_create(
+        order.tenant, request.POST.get("phone", ""), request.POST.get("name", "")
+    )
+    if customer is None:
+        messages.error(request, "Escribe un teléfono válido (mínimo 7 dígitos).")
+    else:
+        order.customer = customer
+        order.customer_name = order.customer_name or customer.name
+        order.save(update_fields=["customer", "customer_name"])
+        OrderService.checkout(order.pk, tenant=tenant)  # frequent-customer promos
+        messages.success(request, f"Cliente: {customer.name}")
+    return redirect("order_detail", order_id=order_id)
 
 
 @role_required("waiter", "admin")

@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "gourmet.apps.orders",
     "gourmet.apps.inventory",
     "gourmet.apps.reservations",
+    "gourmet.apps.customers",
 ]
 
 MIDDLEWARE = [

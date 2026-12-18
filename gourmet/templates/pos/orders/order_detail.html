@@ -16,7 +16,7 @@
       <div><p class="g-eyebrow">Orden</p><h1 style="margin-bottom:8px;">#{{ order.pk|stringformat:".8s" }}</h1>
       <div style="display:flex;gap:12px;margin-top:6px;flex-wrap:wrap;">
         <span style="background:{% if order.status == 'open' %}var(--color-success-wash){% elif order.status == 'closed' %}#f0ede8{% else %}var(--color-danger-wash){% endif %};color:{% if order.status == 'open' %}var(--color-success){% elif order.status == 'closed' %}var(--g-muted){% else %}var(--color-danger){% endif %};padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;">{{ order.status }}</span>
-        <span style="color:var(--g-muted);font-size:13px;">Mesa: <strong>{{ order.table.code|default:"—" }}</strong></span>
+        <span style="color:var(--g-muted);font-size:13px;">Mesa: <strong>{% if order.table %}{{ order.table.code }}{% else %}—{% endif %}</strong></span>
         {% if order.customer_name %}<span style="color:var(--g-muted);font-size:13px;">Cliente: <strong>{{ order.customer_name }}</strong></span>{% endif %}
         <span style="color:var(--g-faint);font-size:13px;">{{ order.created_at|date:"d/m H:i" }}</span>
       </div>
@@ -64,6 +64,19 @@
       </div>
       <button type="submit" class="g-btn g-btn-primary">Cobrar</button>
     </form>
+
+    <div style="display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap;" data-testid="order-customer">
+      {% if order.customer %}
+        <a href="{% url 'customer_detail' order.customer.pk %}" class="g-badge">Cliente: {{ order.customer.name }} · {{ order.customer.phone }}</a>
+        {% if order.customer.allergies %}<span class="g-badge" style="background:var(--color-danger);color:#fff;">Alergias: {{ order.customer.allergies }}</span>{% endif %}
+      {% else %}
+        <form method="post" action="{% url 'order_set_customer' order.pk %}" style="margin:0;display:flex;gap:6px;flex-wrap:wrap;">{% csrf_token %}
+          <input name="phone" type="tel" maxlength="20" placeholder="Teléfono del cliente" class="g-input" style="width:170px;" required>
+          <input name="name" maxlength="150" placeholder="Nombre" value="{{ order.customer_name }}" class="g-input" style="width:170px;">
+          <button type="submit" class="g-btn g-btn-secondary g-btn-sm">Asignar cliente</button>
+        </form>
+      {% endif %}
+    </div>
 
     <div style="display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap;" data-testid="coupon">
       {% if order.promotion %}

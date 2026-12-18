@@ -16,6 +16,7 @@
     <h1>COCINA</h1>
     <p><strong>Orden #{{ order.pk|stringformat:"s"|slice:":8" }}</strong></p>
     {% if order.table %}<p><strong>Mesa:</strong> {{ order.table.code }}</p>{% endif %}
+    {% if order.customer.allergies %}<p style="border:2px solid #000;padding:4px;font-weight:700;">ALERGIAS: {{ order.customer.allergies|upper }}</p>{% endif %}
     <p>{{ now|date:"d/m/Y H:i" }}</p>
   </div>
   {% for item in order.items.all %}

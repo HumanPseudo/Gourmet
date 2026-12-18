@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}{{ customer.name }} | Clientes{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Cliente</p><h1>{{ customer.name }}</h1><p class="g-muted" style="margin-top:6px;">{{ customer.phone }}{% if customer.email %} · {{ customer.email }}{% endif %}</p></div>
+  <a href="{% url 'customer_list' %}" class="g-btn g-btn-secondary g-btn-sm">Todos los clientes</a>
+</div>
+
+<div class="g-stat-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:24px;">
+  <div class="g-stat"><div class="g-stat-label">Visitas</div><div class="g-stat-value">{{ customer.visits }}</div></div>
+  <div class="g-stat"><div class="g-stat-label">Gasto total</div><div class="g-stat-value g-stat-value-sm">{{ customer.total_spent|floatformat:0|peso }}</div></div>
+  <div class="g-stat"><div class="g-stat-label">Última visita</div><div class="g-stat-value g-stat-value-sm">{{ customer.last_visit|date:"d/m/Y"|default:"—" }}</div></div>
+</div>
+
+<form method="post" class="g-panel g-panel-pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:24px;">
+  {% csrf_token %}
+  <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input name="name" value="{{ customer.name }}" maxlength="150" required class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">Email</span><input name="email" type="email" value="{{ customer.email }}" class="g-input"></label>
+  <label class="g-field" style="margin:0;grid-column:1/-1;"><span class="g-label">Alergias (salen en la comanda de cocina)</span><input name="allergies" value="{{ customer.allergies }}" maxlength="255" class="g-input" placeholder="Maní, mariscos…"></label>
+  <label class="g-field" style="margin:0;grid-column:1/-1;"><span class="g-label">Notas y preferencias</span><textarea name="notes" rows="3" class="g-input">{{ customer.notes }}</textarea></label>
+  <div><button type="submit" class="g-btn g-btn-primary">Guardar</button></div>
+</form>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;">
+  <section class="g-panel" data-testid="customer-orders">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Pedidos</h3></div>
+    <div style="padding:8px 24px 20px;"><table class="g-table" style="border:none;">
+      {% for o in orders %}
+        <tr><td style="padding-left:0;"><a href="{% url 'order_detail' o.pk %}">{{ o.created_at|date:"d/m/Y H:i" }}</a>{% if o.table %} · Mesa {{ o.table.code }}{% endif %}</td>
+          <td class="g-muted">{{ o.get_status_display }}</td>
+          <td style="padding-right:0;text-align:right;font-weight:600;">{{ o.total|floatformat:0|peso }}</td></tr>
+      {% empty %}<tr><td class="g-muted" style="padding-left:0;">Sin pedidos.</td></tr>{% endfor %}
+    </table></div>
+  </section>
+  <section class="g-panel">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Reservas</h3></div>
+    <div style="padding:8px 24px 20px;"><table class="g-table" style="border:none;">
+      {% for r in reservations %}
+        <tr><td style="padding-left:0;">{{ r.reserved_for|date:"d/m/Y H:i" }}</td><td>{{ r.party_size }} pers.</td><td class="g-muted" style="padding-right:0;text-align:right;">{{ r.get_status_display }}</td></tr>
+      {% empty %}<tr><td class="g-muted" style="padding-left:0;">Sin reservas.</td></tr>{% endfor %}
+    </table></div>
+  </section>
+</div>
+
+{% if user.is_admin or user.is_superuser %}
+<form method="post" action="{% url 'customer_delete' customer.pk %}" data-confirm="¿Eliminar los datos personales de {{ customer.name }}? Sus pedidos quedan sin nombre." style="margin-top:32px;">
+  {% csrf_token %}
+  <button type="submit" class="g-btn g-btn-ghost g-btn-sm" style="color:var(--color-danger);">Eliminar datos del cliente (Ley 1581)</button>
+</form>
+{% endif %}
+{% endblock %}

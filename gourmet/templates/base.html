@@ -48,6 +48,7 @@
               {% if user.is_admin or user.is_waiter %}
                 <a class="g-nav-link" href="{% url 'floor_view' %}">Piso</a>
                 <a class="g-nav-link" href="{% url 'reservation_calendar' %}">Reservas</a>
+                <a class="g-nav-link" href="{% url 'customer_list' %}">Clientes</a>
                 <a class="g-nav-link" href="{% url 'print_qr_tables' %}">QR</a>
               {% endif %}
               {% if user.is_superuser or user.role.name == 'admin' %}
