@@ -69,6 +69,12 @@
       {% if order.customer %}
         <a href="{% url 'customer_detail' order.customer.pk %}" class="g-badge">Cliente: {{ order.customer.name }} · {{ order.customer.phone }}</a>
         {% if order.customer.allergies %}<span class="g-badge" style="background:var(--color-danger);color:#fff;">Alergias: {{ order.customer.allergies }}</span>{% endif %}
+        <form method="post" action="{% url 'order_redeem_points' order.pk %}" style="margin:0;display:flex;gap:6px;align-items:center;" data-testid="redeem-points">{% csrf_token %}
+          <span class="g-muted" style="font-size:13px;">{{ order.customer.points }} puntos</span>
+          <input name="points" type="number" min="0" max="{{ order.customer.points }}" value="{{ order.points_redeemed|default:'' }}" placeholder="Canjear" class="g-input" style="width:100px;">
+          <button type="submit" class="g-btn g-btn-secondary g-btn-sm">{% if order.points_redeemed %}Actualizar{% else %}Canjear{% endif %}</button>
+          {% if order.points_discount %}<span class="g-badge">−{{ order.points_discount|floatformat:0|peso }}</span>{% endif %}
+        </form>
       {% else %}
         <form method="post" action="{% url 'order_set_customer' order.pk %}" style="margin:0;display:flex;gap:6px;flex-wrap:wrap;">{% csrf_token %}
           <input name="phone" type="tel" maxlength="20" placeholder="Teléfono del cliente" class="g-input" style="width:170px;" required>

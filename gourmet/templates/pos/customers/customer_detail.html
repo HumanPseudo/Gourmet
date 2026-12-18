@@ -11,6 +11,7 @@
   <div class="g-stat"><div class="g-stat-label">Visitas</div><div class="g-stat-value">{{ customer.visits }}</div></div>
   <div class="g-stat"><div class="g-stat-label">Gasto total</div><div class="g-stat-value g-stat-value-sm">{{ customer.total_spent|floatformat:0|peso }}</div></div>
   <div class="g-stat"><div class="g-stat-label">Última visita</div><div class="g-stat-value g-stat-value-sm">{{ customer.last_visit|date:"d/m/Y"|default:"—" }}</div></div>
+  <div class="g-stat" data-testid="customer-points"><div class="g-stat-label">Puntos</div><div class="g-stat-value">{{ customer.points }}</div><div class="g-muted" style="font-size:12px;">equivalen a {{ points_value|floatformat:0|peso }}</div></div>
 </div>
 
 <form method="post" class="g-panel g-panel-pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:24px;">
@@ -31,6 +32,14 @@
           <td class="g-muted">{{ o.get_status_display }}</td>
           <td style="padding-right:0;text-align:right;font-weight:600;">{{ o.total|floatformat:0|peso }}</td></tr>
       {% empty %}<tr><td class="g-muted" style="padding-left:0;">Sin pedidos.</td></tr>{% endfor %}
+    </table></div>
+  </section>
+  <section class="g-panel">
+    <div class="g-panel-header"><h3 style="font-size:1.35rem;">Puntos</h3></div>
+    <div style="padding:8px 24px 20px;"><table class="g-table" style="border:none;">
+      {% for e in loyalty %}
+        <tr><td style="padding-left:0;">{{ e.created_at|date:"d/m/Y" }}</td><td class="g-muted">{{ e.get_kind_display }}</td><td style="padding-right:0;text-align:right;font-weight:600;">{% if e.points > 0 %}+{% endif %}{{ e.points }}</td></tr>
+      {% empty %}<tr><td class="g-muted" style="padding-left:0;">Sin movimientos de puntos.</td></tr>{% endfor %}
     </table></div>
   </section>
   <section class="g-panel">

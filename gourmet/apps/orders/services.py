@@ -13,6 +13,8 @@ from django.db.models import Prefetch, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from gourmet.apps.customers.loyalty import points_value
+from gourmet.apps.customers.loyalty import settle as settle_loyalty
 from gourmet.apps.inventory.models import InventoryMovement, ProductRecipe
 from gourmet.apps.menu.models import Product
 from gourmet.apps.menu.services import MenuOptionService
@@ -419,6 +421,13 @@ class OrderService:
 
         promotion, promo_amount = best_promotion(order, lines)
         net_before = sum((total for _, total in lines), Decimal("0"))
+        points_amount = Decimal("0")
+        if order.points_redeemed and order.customer_id:
+            points_amount = min(
+                points_value(order.tenant, order.points_redeemed),
+                net_before - promo_amount,
+            )
+        promo_amount += points_amount
         # Spread the promotion over the lines so each keeps its own tax rate.
         factor = (
             (net_before - promo_amount) / net_before if net_before else Decimal("1")
@@ -428,12 +437,21 @@ class OrderService:
             (total * factor * item.tax_rate for item, total in lines), Decimal("0")
         )
         order.promotion = promotion
+        order.points_discount = points_amount.quantize(Decimal("0.01"))
         order.discount_amount = (discount_total + promo_amount).quantize(
             Decimal("0.01")
         )
         order.subtotal = subtotal.quantize(Decimal("0.01"))
         order.total = (subtotal + tax_total).quantize(Decimal("0.01"))
-        order.save(update_fields=["promotion", "discount_amount", "subtotal", "total"])
+        order.save(
+            update_fields=[
+                "promotion",
+                "points_discount",
+                "discount_amount",
+                "subtotal",
+                "total",
+            ]
+        )
         return OrderService.get(order.pk, tenant=tenant)
 
     @staticmethod
@@ -480,6 +498,20 @@ class OrderService:
             raise ValueError("Cupón inválido, vencido o agotado")
         order.coupon_code = code
         order.save(update_fields=["coupon_code"])
+        return OrderService.checkout(order.pk, tenant=tenant)
+
+    @staticmethod
+    def redeem_points(order_id: UUID, points: int, tenant=None) -> Order:
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs.select_related("customer"))
+        if order.customer is None:
+            raise ValueError("Asigna un cliente a la orden para canjear puntos")
+        if points < 0 or points > order.customer.points:
+            raise ValueError(f"El cliente tiene {order.customer.points} puntos")
+        order.points_redeemed = points
+        order.save(update_fields=["points_redeemed"])
         return OrderService.checkout(order.pk, tenant=tenant)
 
     @staticmethod
@@ -620,6 +652,7 @@ class OrderService:
             Promotion.objects.filter(pk=order.promotion_id).update(
                 uses=models.F("uses") + 1
             )
+        settle_loyalty(order)
         OrderService._release_table_if_free(order.table_id)
         OrderService._create_invoice(order)
         return OrderService.get(order.pk, tenant=tenant)

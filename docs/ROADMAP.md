@@ -6,7 +6,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | Fase | Avance |
 |---|---|
 | 1 — POS completo | 32/32 |
-| 2 — Gestión de negocio | 20/28 |
+| 2 — Gestión de negocio | 21/28 |
 | 3 — Back office | 9/19 |
 | 4 — Integraciones | 3/14 |
 | 5 — Multi-tenant | 14/20 |
@@ -119,11 +119,11 @@ La empresa ya es el tenant (ver Fase 5). Falta el nivel sucursal dentro de una e
 - [ ] Permisos por sucursal
 - [ ] Menú compartido o por sucursal
 
-### 2.3 Clientes y Fidelización
+### 2.3 Clientes y Fidelización ✅
 
 - [x] Modelo Cliente (nombre, teléfono único por tenant, email); se crea solo desde reservas o al asignarlo en la orden
 - [x] Historial de pedidos y reservas por cliente
-- [ ] Puntos de fidelidad (configurable)
+- [x] Puntos de fidelidad: se ganan al cerrar la orden y se canjean como descuento (tasas globales o por tenant)
 - [x] Clientes frecuentes (por visitas y por gasto)
 - [x] Notas y alergias (las alergias salen en la comanda de cocina)
 - [x] Borrado de datos personales del cliente (Ley 1581)

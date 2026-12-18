@@ -84,6 +84,9 @@ def superadmin_tenant_detail(request, tenant_id):
                 request.POST.get("auto_close_minutes") or tenant.auto_close_minutes
             )
             tenant.is_active = request.POST.get("is_active") == "on"
+            for field in ("loyalty_points_per_1000", "loyalty_point_value"):
+                raw = (request.POST.get(field) or "").strip()
+                setattr(tenant, field, int(raw) if raw.isdigit() else None)
             accent = (request.POST.get("accent_color") or "").strip().lower()
             # The colour picker always submits a value; the default means "none".
             tenant.accent_color = "" if accent == DEFAULT_ACCENT else accent

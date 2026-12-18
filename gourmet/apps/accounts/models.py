@@ -58,6 +58,16 @@ class Tenant(models.Model):
         blank=True,
         null=True,
     )
+    loyalty_points_per_1000: models.PositiveIntegerField[int | None, int | None] = (
+        models.PositiveIntegerField(
+            null=True, blank=True, help_text="Vacío = valor global"
+        )
+    )
+    loyalty_point_value: models.PositiveIntegerField[int | None, int | None] = (
+        models.PositiveIntegerField(
+            null=True, blank=True, help_text="Vacío = valor global"
+        )
+    )
     accent_color: models.CharField[str, str] = models.CharField(
         max_length=7,
         blank=True,

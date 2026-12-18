@@ -89,6 +89,12 @@ class Order(models.Model):
         blank=True,
         related_name="orders",
     )
+    points_redeemed: models.PositiveIntegerField[int, int] = (
+        models.PositiveIntegerField(default=0)
+    )
+    points_discount: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
+    )
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)

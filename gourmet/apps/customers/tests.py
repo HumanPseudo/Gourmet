@@ -150,3 +150,101 @@ class CustomerTests(TestCase):
             404,
         )
         assert Customer.objects.filter(pk=ana.pk).exists()
+
+
+class LoyaltyTests(TestCase):
+    def setUp(self) -> None:
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        self.customer = Customer.objects.create(
+            tenant=self.tenant, name="Ana", phone="3001112233"
+        )
+        self.product = Product.objects.create(
+            tenant=self.tenant,
+            category=Category.objects.create(tenant=self.tenant, name="C"),
+            name="Plato",
+            price=Decimal("25000"),
+        )
+
+    def _order(self, qty: int = 2) -> Order:
+        order = OrderService.create(table_id=None, tenant=self.tenant)
+        order.customer = self.customer
+        order.save(update_fields=["customer"])
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            quantity=qty,
+            product_price=self.product.price,
+            status=OrderItem.Status.SERVED,
+        )
+        return OrderService.checkout(order.pk, tenant=self.tenant)
+
+    def test_closing_an_order_earns_points_once(self) -> None:
+        order = self._order()  # 50.000 -> 50 points at 1 per $1.000
+        OrderService.close(order.pk, tenant=self.tenant)
+        self.customer.refresh_from_db()
+        assert self.customer.points == 50
+        from .loyalty import settle
+
+        settle(Order.objects.get(pk=order.pk))  # e.g. reopened and closed again
+        self.customer.refresh_from_db()
+        assert self.customer.points == 50
+
+    def test_redeem_discounts_total_and_spends_points(self) -> None:
+        self.customer.points = 300
+        self.customer.save()
+        order = self._order()
+        order = OrderService.redeem_points(order.pk, 200, tenant=self.tenant)
+        # 200 points x $10 = $2.000 off
+        assert order.points_discount == Decimal("2000.00")
+        assert order.total == Decimal("48000.00")
+        OrderService.close(order.pk, tenant=self.tenant)
+        self.customer.refresh_from_db()
+        # 300 - 200 + 48 earned on the paid total
+        assert self.customer.points == 148
+        kinds = set(self.customer.loyalty_entries.values_list("kind", flat=True))
+        assert kinds == {"earn", "redeem"}
+
+    def test_cannot_redeem_more_than_balance_or_without_customer(self) -> None:
+        self.customer.points = 10
+        self.customer.save()
+        order = self._order()
+        try:
+            OrderService.redeem_points(order.pk, 11, tenant=self.tenant)
+            raise AssertionError("over-redeem allowed")
+        except ValueError:
+            pass
+        order.customer = None
+        order.save(update_fields=["customer"])
+        try:
+            OrderService.redeem_points(order.pk, 5, tenant=self.tenant)
+            raise AssertionError("redeem without customer allowed")
+        except ValueError:
+            pass
+
+    def test_discount_never_exceeds_total_and_tenant_rates_apply(self) -> None:
+        self.tenant.loyalty_point_value = 1000
+        self.tenant.loyalty_points_per_1000 = 0
+        self.tenant.save()
+        self.customer.points = 500
+        self.customer.save()
+        order = self._order(qty=1)  # 25.000
+        order = OrderService.redeem_points(order.pk, 100, tenant=self.tenant)
+        assert order.total == Decimal("0.00")
+        OrderService.close(order.pk, tenant=self.tenant)
+        self.customer.refresh_from_db()
+        assert self.customer.points == 400  # nothing earned at 0 per $1.000
+
+    def test_redeem_view_and_customer_page(self) -> None:
+        admin = User.objects.create_superuser(email="l@test.com", password="x")
+        self.client.force_login(admin)
+        self.customer.points = 50
+        self.customer.save()
+        order = self._order()
+        self.client.post(
+            reverse("order_redeem_points", args=[order.pk]), {"points": "20"}
+        )
+        order.refresh_from_db()
+        assert order.points_redeemed == 20
+        page = self.client.get(reverse("customer_detail", args=[self.customer.pk]))
+        assert page.status_code == 200
+        assert b"customer-points" in page.content
