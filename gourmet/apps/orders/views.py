@@ -668,22 +668,30 @@ def dashboard(request):
                 entry[2] += line_total
 
     top_sorted = sorted(top_products.items(), key=lambda x: -x[1])[:10]
-    unit_costs = _unit_costs(list(product_sales))
+    from gourmet.apps.inventory.costing import dish_costs
+    from gourmet.apps.menu.models import Product
+
+    costs = dish_costs(
+        list(Product.objects.filter(pk__in=list(product_sales))), _tenant(request)
+    )
     margins = []
     for pid, (name, qty, revenue) in product_sales.items():
-        if pid not in unit_costs:
+        dish = costs.get(pid)
+        if dish is None or dish.total is None:
             continue
-        cost = unit_costs[pid] * qty
+        cost = dish.total * qty
         margin_pct = ((revenue - cost) / revenue * 100) if revenue else Decimal("0")
         margins.append(
             {
                 "name": name,
                 "revenue": revenue.quantize(Decimal("0.01")),
                 "cost": cost.quantize(Decimal("0.01")),
-                "margin_pct": margin_pct.quantize(Decimal("0.1")),
-                "suggested": (unit_costs[pid] / FOOD_COST_TARGET).quantize(
-                    Decimal("1")
+                "ingredients": ((dish.ingredients or 0) * qty).quantize(
+                    Decimal("0.01")
                 ),
+                "labor": (dish.labor * qty).quantize(Decimal("0.01")),
+                "margin_pct": margin_pct.quantize(Decimal("0.1")),
+                "suggested": dish.suggested_price,
             }
         )
     margins.sort(key=lambda m: m["margin_pct"])
@@ -713,28 +721,6 @@ def dashboard(request):
             "margins": margins,
         },
     )
-
-
-# Common restaurant rule of thumb: ingredients ~30 % of the menu price.
-FOOD_COST_TARGET = Decimal("0.30")
-
-
-def _unit_costs(product_ids: list) -> dict:
-    """Recipe cost per unit for products whose ingredients all have a cost."""
-    from gourmet.apps.inventory.models import ProductRecipe
-
-    costs: dict = {}
-    incomplete = set()
-    for r in ProductRecipe.objects.filter(product_id__in=product_ids).select_related(
-        "item"
-    ):
-        if r.item.cost_price is None:
-            incomplete.add(r.product_id)
-            continue
-        costs[r.product_id] = costs.get(r.product_id, Decimal("0")) + (
-            r.quantity * r.item.cost_price
-        )
-    return {pid: c for pid, c in costs.items() if pid not in incomplete}
 
 
 def _close_summary(day: Any, tenant: Any = None) -> dict[str, Any]:

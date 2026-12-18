@@ -7,7 +7,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 |---|---|
 | 1 — POS completo | 32/32 |
 | 2 — Gestión de negocio | 23/28 |
-| 3 — Back office | 18/19 |
+| 3 — Back office | 19/19 |
 | 4 — Integraciones | 4/14 |
 | 5 — Multi-tenant | 18/20 |
 
@@ -157,7 +157,7 @@ La empresa ya es el tenant (ver Fase 5). Falta el nivel sucursal dentro de una e
 Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por producto.
 
 
-- [ ] Costo real por plato (ingredientes + mano de obra)
+- [x] Costo real por plato (ingredientes + mano de obra): minutos de preparación por producto × hora de cocina (promedio de cocineros × carga prestacional `PAYROLL_LABOR_LOAD`, 1,52)
 - [x] Margen de ganancia por plato
 - [x] Alerta cuando el costo de un insumo sube (30 días, con platos afectados)
 - [x] Sugerencia de precio de venta (costo de receta / 30 %)

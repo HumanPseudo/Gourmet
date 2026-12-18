@@ -124,12 +124,12 @@
           <tr>
             <td style="padding-left:0;color:var(--g-text-soft);">
               {{ m.name }}
-              <div style="font-size:12px;color:var(--g-faint);font-variant-numeric:tabular-nums;">venta {{ m.revenue|floatformat:0|peso }} · costo {{ m.cost|floatformat:0|peso }} · precio sugerido {{ m.suggested|peso }}</div>
+              <div style="font-size:12px;color:var(--g-faint);font-variant-numeric:tabular-nums;">venta {{ m.revenue|floatformat:0|peso }} · costo real {{ m.cost|floatformat:0|peso }} (insumos {{ m.ingredients|floatformat:0|peso }} + mano de obra {{ m.labor|floatformat:0|peso }}){% if m.suggested %} · precio sugerido {{ m.suggested|peso }}{% endif %}</div>
             </td>
             <td style="padding-right:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;">{{ m.margin_pct }}%</td>
           </tr>
         {% empty %}
-          <tr><td colspan="2" style="padding-left:0;color:var(--g-faint);">Sin recetas con costo para los platos vendidos</td></tr>
+          <tr><td colspan="2" style="padding-left:0;color:var(--g-faint);">Sin recetas con costo ni tiempos de preparación para los platos vendidos</td></tr>
         {% endfor %}
       </table>
     </div>

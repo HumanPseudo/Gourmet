@@ -1,9 +1,40 @@
 {% extends "base.html" %}
+{% load currency %}
 {% block head_title %}Recetas | Gourmet{% endblock %}
 {% block content %}
 <div style="padding: 20px;">
   <a href="{% url 'inventory_list' %}" style="color:var(--g-accent); text-decoration: none;">&larr; Inventario</a>
-  <h1 style="margin: 16px 0;">Recetas de productos</h1>
+  <h1 style="margin: 16px 0;">Costo real por plato</h1>
+  <p class="g-muted" style="margin:0 0 12px;" data-testid="labor-rate">
+    Hora de cocina: <strong>{{ labor_rate|floatformat:0|peso }}</strong>
+    (promedio de cocineros activos en nómina, con carga prestacional).
+    {% if not labor_rate %}Registra empleados en Personal para sumar la mano de obra.{% endif %}
+  </p>
+  <table class="g-table" style="width:100%;margin-bottom:28px;" data-testid="dish-costs">
+    <thead><tr><th>Plato</th><th style="text-align:right;">Precio</th><th style="text-align:right;">Insumos</th><th>Minutos</th><th style="text-align:right;">Mano de obra</th><th style="text-align:right;">Costo real</th><th style="text-align:right;">Margen</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.product.name }}{% if r.cost.suggested_price %}<div class="g-muted" style="font-size:12px;">sugerido {{ r.cost.suggested_price|peso }}</div>{% endif %}</td>
+          <td style="text-align:right;">{{ r.product.price|floatformat:0|peso }}</td>
+          <td style="text-align:right;">{% if r.cost %}{% if r.cost.ingredients is None %}<span class="g-muted" title="Algún insumo no tiene costo">incompleto</span>{% else %}{{ r.cost.ingredients|floatformat:0|peso }}{% endif %}{% else %}—{% endif %}</td>
+          <td>
+            <form method="post" style="margin:0;display:flex;gap:4px;">{% csrf_token %}
+              <input type="hidden" name="product" value="{{ r.product.pk }}">
+              <input name="prep_minutes" type="number" min="0" max="600" value="{{ r.product.prep_minutes }}" class="g-input" style="width:70px;" aria-label="Minutos de {{ r.product.name }}">
+              <button type="submit" class="g-btn g-btn-ghost g-btn-sm">OK</button>
+            </form>
+          </td>
+          <td style="text-align:right;">{% if r.cost %}{{ r.cost.labor|floatformat:0|peso }}{% else %}—{% endif %}</td>
+          <td style="text-align:right;font-weight:600;">{% if r.cost.total is not None and r.cost %}{{ r.cost.total|floatformat:0|peso }}{% else %}—{% endif %}</td>
+          <td style="text-align:right;">{% if r.margin is not None %}{{ r.margin }}%{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="g-muted">Sin productos</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <h2 style="margin: 16px 0;">Recetas de productos</h2>
   <table style="width: 100%; border-collapse: collapse;">
     <thead>
       <tr style="background:var(--g-surface); text-align: left;">

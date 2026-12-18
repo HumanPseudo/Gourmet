@@ -125,6 +125,11 @@ class Config(GoodConf):
         default=1.25,
         description="Overtime pay multiplier (daytime overtime is +25%)",
     )
+    PAYROLL_LABOR_LOAD: float = Field(
+        default=1.52,
+        description="Employer cost over base pay for dish labor cost "
+        "(health, pension, ARL, parafiscales, prestaciones ~52% in Colombia)",
+    )
     LOYALTY_POINTS_PER_1000: int = Field(
         default=1,
         description="Loyalty points earned per $1.000 spent (0 disables earning)",
