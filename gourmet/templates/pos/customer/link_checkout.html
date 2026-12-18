@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Confirmar pedido | {{ brand.name }}{% endblock %}
+{% block content %}
+<div style="max-width:520px;margin:0 auto;">
+  <p class="g-eyebrow">Tu pedido</p>
+  <h1 style="margin-bottom:16px;">Confirma tu pedido en {{ brand.name }}</h1>
+  {% for error in errors %}
+    <div class="g-alert g-alert-error" role="alert">{{ error }}</div>
+  {% endfor %}
+  <div class="g-panel g-panel-pad" style="margin-bottom:16px;" data-testid="link-cart">
+    {% for line in cart_lines %}
+      <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--g-line-soft);">
+        <span>{{ line.quantity }} × {{ line.product_name }}{% if line.options_label %}<span class="g-muted" style="display:block;font-size:12px;">{{ line.options_label }}</span>{% endif %}{% if line.invalid %}<span style="color:var(--color-danger);display:block;font-size:12px;">No disponible</span>{% endif %}</span>
+        <span>{{ line.total|peso }}</span>
+      </div>
+    {% endfor %}
+    {% if tax %}
+      <div style="display:flex;justify-content:space-between;padding-top:10px;" class="g-muted"><span>Impuestos</span><span>{{ tax|peso }}</span></div>
+    {% endif %}
+    <div style="display:flex;justify-content:space-between;padding-top:10px;font-weight:700;">
+      <span>Total</span><span>{{ grand_total|peso }}</span>
+    </div>
+    <p class="g-muted" style="font-size:12px;margin:6px 0 0;">Si aplica una promoción, se descuenta al confirmar.</p>
+    <a href="{% url 'link_menu' link_slug %}" class="g-muted" style="font-size:13px;">← Seguir pidiendo</a>
+  </div>
+  <style>.g-public-form .g-input { box-sizing: border-box; width: 100%; min-width: 0; } .g-public-form label { min-width: 0; }</style>
+  <form method="post" class="g-panel g-panel-pad g-public-form" style="display:grid;gap:14px;" x-data="{ fulfillment: '{{ form.fulfillment|default:'pickup'|escapejs }}' }">
+    {% csrf_token %}
+    <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input type="text" name="customer_name" value="{{ form.customer_name }}" maxlength="100" required class="g-input" autocomplete="name"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Teléfono (WhatsApp)</span><input type="tel" name="customer_phone" value="{{ form.customer_phone }}" maxlength="30" required class="g-input" autocomplete="tel"></label>
+    <fieldset style="border:0;padding:0;margin:0;display:flex;gap:16px;flex-wrap:wrap;">
+      <legend class="g-label" style="margin-bottom:6px;">¿Cómo lo recibes?</legend>
+      <label><input type="radio" name="fulfillment" value="pickup" x-model="fulfillment"> Recojo en el local</label>
+      {% if delivery_enabled %}<label><input type="radio" name="fulfillment" value="delivery" x-model="fulfillment"> Domicilio</label>{% endif %}
+    </fieldset>
+    {% if delivery_enabled %}
+      <label class="g-field" style="margin:0;" x-show="fulfillment === 'delivery'"><span class="g-label">Dirección de entrega</span><input type="text" name="delivery_address" value="{{ form.delivery_address }}" maxlength="250" class="g-input" autocomplete="street-address" placeholder="Calle, número, barrio, indicaciones"></label>
+      <p class="g-muted" style="font-size:12px;margin:0;" x-show="fulfillment === 'delivery'">El valor del domicilio se confirma por WhatsApp.</p>
+    {% endif %}
+    <label class="g-field" style="margin:0;"><span class="g-label">Notas (opcional)</span><input type="text" name="notes" value="{{ form.notes }}" maxlength="300" class="g-input" placeholder="Sin cebolla, hora de recogida, alergias…"></label>
+    <label style="font-size:13px;display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" name="consent" value="1" required {% if form.consent %}checked{% endif %}> <span>Autorizo usar mi nombre, teléfono y dirección solo para gestionar este pedido (Ley 1581 de 2012).</span></label>
+    <p class="g-muted" style="font-size:12px;margin:0;">Pagas al recibir: efectivo o transferencia.</p>
+    <button type="submit" class="g-btn g-btn-primary" {% if has_invalid %}disabled{% endif %}>Enviar pedido · {{ grand_total|peso }}</button>
+  </form>
+</div>
+{% endblock %}

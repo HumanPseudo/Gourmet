@@ -436,7 +436,10 @@ def kitchen(request):
         i.preparing = (
             int((now - i.started_at).total_seconds() / 60) if i.started_at else None
         )
-        i.table_code = i.order.table.code if i.order.table else ""
+        if i.order.source == Order.Source.LINK:
+            i.table_code = f"Link · {i.order.customer_name}"[:28]
+        else:
+            i.table_code = i.order.table.code if i.order.table else ""
         if i.status == "pending":
             pending += 1
         elif i.status == "preparing":
@@ -1606,6 +1609,39 @@ def menu_public(request: HttpRequest, table_code: str) -> HttpResponse:
     )
 
 
+def option_groups(attachments: Any) -> tuple[list[dict], list[dict]]:
+    """Option groups and conditional rules for the product modal's JS."""
+    groups = []
+    conditions = []
+    for attachment in attachments:
+        group = attachment.option_group
+        min_selections = group.min_selections
+        if attachment.is_required and min_selections < 1:
+            min_selections = 1
+        groups.append(
+            {
+                "id": str(group.pk),
+                "name": group.name,
+                "required": attachment.is_required or min_selections > 0,
+                "min": min_selections,
+                "max": group.max_selections,
+                "multiple": group.selection_type == "multiple",
+            }
+        )
+        if attachment.condition_parent is not None:
+            conditions.append(
+                {
+                    "group": str(group.pk),
+                    "parent": str(attachment.condition_parent.option_group_id),
+                    "values": [
+                        str(condition_value.pk)
+                        for condition_value in attachment.condition_values.all()
+                    ],
+                }
+            )
+    return groups, conditions
+
+
 def product_modal_public(
     request: HttpRequest,
     table_code: str,
@@ -1650,34 +1686,7 @@ def product_modal_public(
     if edit_item is not None:
         orderable = True
 
-    groups = []
-    conditions = []
-    for attachment in attachments:
-        group = attachment.option_group
-        min_selections = group.min_selections
-        if attachment.is_required and min_selections < 1:
-            min_selections = 1
-        groups.append(
-            {
-                "id": str(group.pk),
-                "name": group.name,
-                "required": attachment.is_required or min_selections > 0,
-                "min": min_selections,
-                "max": group.max_selections,
-                "multiple": group.selection_type == "multiple",
-            }
-        )
-        if attachment.condition_parent is not None:
-            conditions.append(
-                {
-                    "group": str(group.pk),
-                    "parent": str(attachment.condition_parent.option_group_id),
-                    "values": [
-                        str(condition_value.pk)
-                        for condition_value in attachment.condition_values.all()
-                    ],
-                }
-            )
+    groups, conditions = option_groups(attachments)
 
     if edit_item is not None:
         if staff:
@@ -1736,6 +1745,58 @@ def product_modal_public(
     )
 
 
+def cart_add_line(
+    request: HttpRequest,
+    table_code: str,
+    product: Product,
+    quantity: int,
+    option_values: list[str],
+) -> bool:
+    """Validate a product + options and merge it into the session cart."""
+    if not MenuAvailabilityService.is_product_orderable(product):
+        return False
+
+    try:
+        selected_options, price_delta = MenuOptionService.validate_selection(
+            product,
+            option_values,
+        )
+    except ValueError:
+        return False
+
+    unit_price = (product.price + price_delta).quantize(Decimal("0.01"))
+    selected_ids = [str(option["value_id"]) for option in selected_options]
+    line_key = _line_id(product.pk, selected_ids)
+
+    lines = _get_cart_lines(request, table_code)
+    existing_line = next(
+        (line for line in lines if line.get("line_id") == line_key),
+        None,
+    )
+
+    if existing_line:
+        existing_line["quantity"] = min(
+            existing_line.get("quantity", 0) + quantity,
+            MAX_CART_QTY,
+        )
+        existing_line["unit_price"] = str(unit_price)
+        existing_line["selected_options"] = selected_options
+    else:
+        lines.append(
+            {
+                "line_id": line_key,
+                "product_id": str(product.pk),
+                "quantity": quantity,
+                "option_value_ids": selected_ids,
+                "unit_price": str(unit_price),
+                "selected_options": selected_options,
+            }
+        )
+
+    _save_cart_lines(request, table_code, lines)
+    return True
+
+
 @require_POST
 def add_to_cart(request: HttpRequest, table_code: str) -> HttpResponse:
     """Agrega producto al carrito (sesión) vía HTMX/fetch."""
@@ -1765,47 +1826,8 @@ def add_to_cart(request: HttpRequest, table_code: str) -> HttpResponse:
     if product is None:
         return HttpResponse(status=400)
 
-    if not MenuAvailabilityService.is_product_orderable(product):
+    if not cart_add_line(request, table_code, product, quantity, option_values):
         return HttpResponse(status=400)
-
-    try:
-        selected_options, price_delta = MenuOptionService.validate_selection(
-            product,
-            option_values,
-        )
-    except ValueError:
-        return HttpResponse(status=400)
-
-    unit_price = (product.price + price_delta).quantize(Decimal("0.01"))
-    selected_ids = [str(option["value_id"]) for option in selected_options]
-    line_key = _line_id(product_id, selected_ids)
-
-    lines = _get_cart_lines(request, table_code)
-    existing_line = next(
-        (line for line in lines if line.get("line_id") == line_key),
-        None,
-    )
-
-    if existing_line:
-        existing_line["quantity"] = min(
-            existing_line.get("quantity", 0) + quantity,
-            MAX_CART_QTY,
-        )
-        existing_line["unit_price"] = str(unit_price)
-        existing_line["selected_options"] = selected_options
-    else:
-        lines.append(
-            {
-                "line_id": line_key,
-                "product_id": str(product_id),
-                "quantity": quantity,
-                "option_value_ids": selected_ids,
-                "unit_price": str(unit_price),
-                "selected_options": selected_options,
-            }
-        )
-
-    _save_cart_lines(request, table_code, lines)
     return _render_cart(request, table_code)
 
 

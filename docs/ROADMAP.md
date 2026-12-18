@@ -8,7 +8,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | 1 — POS completo | 32/32 |
 | 2 — Gestión de negocio | 23/28 |
 | 3 — Back office | 19/19 |
-| 4 — Integraciones | 4/14 |
+| 4 — Integraciones | 5/14 |
 | 5 — Multi-tenant | 18/20 |
 
 ## MVP piloto (decidido 2026-12-17)
@@ -188,7 +188,7 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 - [ ] Recordatorios de reserva enviados automáticamente (API de WhatsApp/SMS)
 - [ ] Pedidos por Instagram DM
 - [ ] Integración con Rappi/DiDi (API)
-- [ ] Link de pedidos para redes sociales
+- [x] Link de pedidos para redes sociales (`/pedir/<slug>/`: recoger o domicilio, llega a cocina a nombre del cliente, límite por IP, aviso Ley 1581, QR descargable, botón de WhatsApp)
 
 ### 4.2 Pagos
 

@@ -120,6 +120,18 @@ class Tenant(models.Model):
         default="",
         help_text="Banco, tipo y número de cuenta o llave, titular",
     )
+    order_link_enabled: models.BooleanField[bool, bool] = models.BooleanField(
+        default=False, help_text="Recibir pedidos por el link público /pedir/<slug>/"
+    )
+    order_link_delivery: models.BooleanField[bool, bool] = models.BooleanField(
+        default=False, help_text="El link ofrece domicilio además de recoger"
+    )
+    whatsapp_phone: models.CharField[str, str] = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        help_text="WhatsApp del negocio, con indicativo (573001234567)",
+    )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 

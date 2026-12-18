@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Pedido #{{ number }} | {{ brand.name }}{% endblock %}
+{% block extra_head %}{% if order.status == "open" %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
+{% block content %}
+<div style="max-width:520px;margin:0 auto;">
+  <p class="g-eyebrow">Pedido #{{ number }}</p>
+  <h1 style="margin-bottom:8px;">¡Gracias, {{ order.customer_name }}!</h1>
+  <p style="font-size:18px;margin:0 0 16px;" data-testid="link-order-status">
+    {% if order.status == "cancelled" %}Pedido cancelado{% elif order.status == "closed" %}Entregado{% else %}{{ label }}{% endif %}
+  </p>
+  <div class="g-panel g-panel-pad" style="margin-bottom:16px;">
+    {% for item in items %}
+      <div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--g-line-soft);">
+        <span>{{ item.quantity }} × {{ item.product_name }}</span><span>{{ item.product_price|multiply:item.quantity|peso }}</span>
+      </div>
+    {% endfor %}
+    {% if order.discount_amount %}<div style="display:flex;justify-content:space-between;padding-top:10px;color:var(--color-success);"><span>{% if order.promotion %}{{ order.promotion.name }}{% else %}Descuento{% endif %}</span><span>−{{ order.discount_amount|peso }}</span></div>{% endif %}
+    {% if tax %}<div style="display:flex;justify-content:space-between;padding-top:10px;" class="g-muted"><span>Impuestos</span><span>{{ tax|peso }}</span></div>{% endif %}
+    <div style="display:flex;justify-content:space-between;padding-top:10px;font-weight:700;"><span>Total</span><span>{{ order.total|peso }}</span></div>
+    <p class="g-muted" style="font-size:13px;margin:10px 0 0;">
+      {{ order.get_fulfillment_display }}{% if order.delivery_address %}: {{ order.delivery_address }}{% endif %}
+    </p>
+  </div>
+  {% include "partials/transfer_qr.html" %}
+  {% if whatsapp %}
+    <a href="{{ whatsapp }}" target="_blank" rel="noopener" class="g-btn g-btn-primary" style="display:block;text-align:center;margin-top:12px;">Escribir por WhatsApp</a>
+  {% endif %}
+  <p style="margin-top:16px;"><a href="{% url 'link_menu' link_slug %}">Hacer otro pedido</a></p>
+</div>
+{% endblock %}
