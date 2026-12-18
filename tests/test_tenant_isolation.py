@@ -27,8 +27,9 @@ from gourmet.apps.inventory.models import (
     ProductRecipe,
     PurchaseOrder,
     Supplier,
+    WasteReason,
 )
-from gourmet.apps.menu.models import Category, Product
+from gourmet.apps.menu.models import Category, CategoryAvailabilityRule, Product
 from gourmet.apps.orders.models import BillSplit, Promotion
 from gourmet.apps.orders.services import OrderService
 from gourmet.apps.payroll.models import Employee, TimeEntry
@@ -64,6 +65,8 @@ OBJECT_KWARGS = {
     "split_id": "split",
     "recipe_id": "recipe",
     "tenant_id": "tenant",
+    "reason_id": "waste_reason",
+    "rule_id": "menu_rule",
 }
 # kwargs with fixed values (not object ids)
 LITERAL_KWARGS = {"action": "cancel", "module": "orders", "table_code": "M1"}
@@ -114,6 +117,8 @@ class TenantLeakSweepTests(TestCase):
     role: Any
     user: Any
     intruder: Any
+    waste_reason: Any
+    menu_rule: Any
     category: Any
     product: Any
     table: Any
@@ -182,6 +187,10 @@ class TenantLeakSweepTests(TestCase):
             product=cls.product, item=cls.inventory_item, quantity=Decimal("0.2")
         )
         cls.supplier = Supplier.objects.create(tenant=a, name=f"{MARK} proveedor")
+        cls.waste_reason = WasteReason.objects.create(tenant=a, name=f"{MARK} merma")
+        cls.menu_rule = CategoryAvailabilityRule.objects.create(
+            category=cls.category, name=f"{MARK} regla", monday=True
+        )
         cls.purchase = PurchaseOrder.objects.create(
             tenant=a, supplier=cls.supplier, notes=MARK
         )

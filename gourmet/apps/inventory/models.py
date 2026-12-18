@@ -276,3 +276,41 @@ class SupplierPayment(models.Model):
 
     def __str__(self) -> str:
         return f"{self.supplier} pago {self.amount}"
+
+
+class WasteReason(models.Model):
+    """Restaurant's catalog of reasons offered when cancelling cooked items."""
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="waste_reasons",
+    )
+    name: models.CharField[str, str] = models.CharField(max_length=80)
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "name"], name="inventory_waste_reason_uniq"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+# Offered while a restaurant has not configured its own catalog.
+DEFAULT_WASTE_REASONS = (
+    "Error de preparación",
+    "Se cayó o se dañó",
+    "Cliente se retiró",
+    "Devolución del cliente",
+    "Pedido duplicado",
+)

@@ -87,6 +87,8 @@ TENANT_OWNED_KWARGS: dict[str, tuple[tuple[str, str], ...]] = {
     "reservation_id": (("reservations.Reservation", "tenant_id"),),
     "role_id": (("accounts.Role", "tenant_id"),),
     "user_id": (("accounts.User", "tenant_id"),),
+    "reason_id": (("inventory.WasteReason", "tenant_id"),),
+    "rule_id": (("menu.CategoryAvailabilityRule", "category__tenant_id"),),
 }
 
 

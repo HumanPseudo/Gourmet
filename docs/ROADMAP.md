@@ -9,7 +9,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 | 2 — Gestión de negocio | 23/28 |
 | 3 — Back office | 19/19 |
 | 4 — Integraciones | 6/14 |
-| 5 — Multi-tenant | 18/20 |
+| 5 — Multi-tenant | 19/20 |
 
 ## MVP piloto (decidido 2026-12-17)
 
@@ -229,7 +229,7 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 ### 5.3 Configuración operativa por cliente
 
 - [x] Auto-cierre configurable por tenant
-- [ ] Hub de configuración (motivos de merma, impuestos, reglas de menú)
+- [x] Hub de configuración (`/pos/configuracion/`: marca y pagos, operación, motivos de merma, reglas de menú por categoría, accesos a canales; régimen tributario por tenant editable solo por el superadmin)
 - [x] Menú, precios y disponibilidad por tenant
 - [x] Roles por tenant
 - [x] Módulos activables por tenant (feature flags) y panel de plataforma

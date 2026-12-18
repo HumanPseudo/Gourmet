@@ -2073,7 +2073,18 @@ def pos_to_serve(request: HttpRequest) -> HttpResponse:
     ctx["tables"] = Table.objects.filter(
         is_active=True, **({"tenant": _tenant(request)} if _tenant(request) else {})
     ).order_by("code")
+    ctx["waste_reasons"] = waste_reason_names(_tenant(request))
     return render(request, "pos/to_serve.html", ctx)
+
+
+def waste_reason_names(tenant: Any) -> list[str]:
+    """The restaurant's waste reasons, or sensible defaults until it has some."""
+    from gourmet.apps.inventory.models import DEFAULT_WASTE_REASONS, WasteReason
+
+    names = list(
+        WasteReason.objects.filter(tenant=tenant).values_list("name", flat=True)
+    )
+    return names or list(DEFAULT_WASTE_REASONS)
 
 
 @role_required("waiter", "admin")

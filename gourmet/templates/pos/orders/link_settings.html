@@ -10,9 +10,9 @@
   <div class="g-panel g-panel-pad" style="margin-bottom:20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;">
     <div style="flex:1;min-width:240px;">
       <div class="g-label">Tu link</div>
-      <input readonly value="{{ url }}" class="g-input g-mono" data-testid="order-link" style="width:100%;box-sizing:border-box;" onclick="this.select()">
+      <input readonly value="{{ url }}" class="g-input g-mono" data-testid="order-link" style="width:100%;box-sizing:border-box;" data-select-on-focus>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-        <button type="button" class="g-btn g-btn-secondary g-btn-sm" onclick="navigator.clipboard.writeText('{{ url|escapejs }}');this.textContent='Copiado'">Copiar</button>
+        <button type="button" class="g-btn g-btn-secondary g-btn-sm" data-copy="{{ url }}">Copiar</button>
         <a href="{% url 'link_qr' %}" class="g-btn g-btn-secondary g-btn-sm">Descargar QR</a>
         {% if tenant.order_link_enabled %}<a href="{{ url }}" target="_blank" rel="noopener" class="g-btn g-btn-secondary g-btn-sm">Abrir</a>{% endif %}
       </div>

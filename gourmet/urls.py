@@ -20,6 +20,7 @@ from django.contrib import admin
 from django.urls import URLPattern, URLResolver, include, path
 from django.views.generic import TemplateView
 
+from gourmet.apps.accounts import settings_views
 from gourmet.apps.accounts.api import api
 from gourmet.apps.customers.account_views import (
     accounts_overview,
@@ -406,6 +407,28 @@ urlpatterns: list[URLPattern | URLResolver] = [
     ),
     path("pos/link-pedidos/", link_views.link_settings, name="link_settings"),
     path("pos/cola/", queue_views.queue_settings, name="queue_settings"),
+    path("pos/configuracion/", settings_views.settings_hub, name="settings_hub"),
+    path(
+        "pos/configuracion/merma/",
+        settings_views.waste_reason_add,
+        name="waste_reason_add",
+    ),
+    path(
+        "pos/configuracion/merma/<uuid:reason_id>/borrar/",
+        settings_views.waste_reason_delete,
+        name="waste_reason_delete",
+    ),
+    path("pos/configuracion/menu/", settings_views.menu_rule_add, name="menu_rule_add"),
+    path(
+        "pos/configuracion/menu/<uuid:rule_id>/pausar/",
+        settings_views.menu_rule_toggle,
+        name="menu_rule_toggle",
+    ),
+    path(
+        "pos/configuracion/menu/<uuid:rule_id>/borrar/",
+        settings_views.menu_rule_delete,
+        name="menu_rule_delete",
+    ),
     path("cola/<str:token>/", queue_views.queue_display, name="queue_display"),
     path("cola/<str:token>/tablero/", queue_views.queue_board, name="queue_board"),
     path("pos/link-pedidos/qr.png", link_views.link_qr, name="link_qr"),
