@@ -235,6 +235,14 @@ class Product(models.Model):
         ),
     )
 
+    prep_minutes: models.PositiveSmallIntegerField[int, int] = (
+        models.PositiveSmallIntegerField(
+            default=0,
+            verbose_name="Prep minutes",
+            help_text="Minutos de mano de obra por unidad (costo real del plato)",
+        )
+    )
+
     image: models.ImageField = models.ImageField(
         upload_to=menu_image_upload_to,
         storage=_menu_image_storage,

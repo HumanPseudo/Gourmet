@@ -156,10 +156,45 @@ def movement_list(request):
 
 @role_required("admin", module="inventory")
 def recipe_list(request):
+    """Recipes plus the real cost per dish (ingredients + kitchen labor)."""
+    from gourmet.apps.menu.models import Product
+
+    from .costing import dish_costs, labor_rate
+
+    tenant = current_tenant(request)
+    products = Product.objects.select_related("category").order_by(
+        "category__sort_order", "name"
+    )
+    if tenant is not None:
+        products = products.filter(tenant=tenant)
+    if request.method == "POST":
+        product = get_object_or_404(products, pk=request.POST.get("product"))
+        raw = request.POST.get("prep_minutes", "")
+        if raw.isdigit() and int(raw) <= 600:
+            product.prep_minutes = int(raw)
+            product.save(update_fields=["prep_minutes"])
+            log_audit(request, "product.prep_minutes", product.name, raw)
+            messages.success(request, f"{product.name}: {raw} min de preparación")
+        else:
+            messages.error(request, "Minutos inválidos (0 a 600)")
+        return HttpResponseRedirect(request.path)
+    product_list = list(products)
+    costs = dish_costs(product_list, tenant)
+    rows = []
+    for p in product_list:
+        dish = costs.get(p.pk)
+        margin = None
+        if dish and dish.total is not None and p.price:
+            margin = ((p.price - dish.total) / p.price * 100).quantize(Decimal("0.1"))
+        rows.append({"product": p, "cost": dish, "margin": margin})
     return render(
         request,
         "pos/inventory/recipes.html",
-        {"recipes": InventoryService.list_recipes(tenant=current_tenant(request))},
+        {
+            "recipes": InventoryService.list_recipes(tenant=tenant),
+            "rows": rows,
+            "labor_rate": labor_rate(tenant),
+        },
     )
 
 
