@@ -155,7 +155,8 @@ class Config(GoodConf):
         description=(
             "Whether the business charges INC/IVA. Set to false for small "
             "restaurants (< 3.500 UVT) that are not responsible for INC or IVA: "
-            "new order items then snapshot a 0% tax rate."
+            "new order items then snapshot a 0% tax rate. Only the default: a "
+            "tenant's tax_regime (set by the superadmin) overrides it."
         ),
     )
 

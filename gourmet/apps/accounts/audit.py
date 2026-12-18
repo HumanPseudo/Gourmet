@@ -2,14 +2,16 @@ from .models import AuditLog
 from .net import client_ip
 
 
-def log_audit(request, action, target="", detail=""):
+def log_audit(request, action, target="", detail="", tenant=None):
     user = (
         request.user
         if getattr(request, "user", None) and request.user.is_authenticated
         else None
     )
-    tenant = getattr(request, "tenant", None) or (
-        getattr(user, "tenant", None) if user else None
+    tenant = (
+        tenant
+        or getattr(request, "tenant", None)
+        or (getattr(user, "tenant", None) if user else None)
     )
     AuditLog.objects.create(
         tenant=tenant,

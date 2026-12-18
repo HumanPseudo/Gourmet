@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from .audit import log_audit
 from .auth import role_required
 from .models import FONT_PAIRS, Role, Tenant, TenantModule, User
 from .tenancy import MODULE_REGISTRY, ensure_tenant_modules, tenant_module_map
@@ -80,6 +81,14 @@ def superadmin_tenant_detail(request, tenant_id):
             tenant.domain = (request.POST.get("domain") or "").strip().lower()
             tenant.business_name = (request.POST.get("business_name") or "").strip()
             tenant.business_nit = (request.POST.get("business_nit") or "").strip()
+            fiscal_before = (old_nit, old_regime) = (
+                Tenant.objects.filter(pk=tenant.pk)
+                .values_list("business_nit", "tax_regime")
+                .get()
+            )
+            regime = request.POST.get("tax_regime", tenant.tax_regime)
+            if regime in Tenant.TaxRegime.values:
+                tenant.tax_regime = regime
             tenant.auto_close_minutes = int(
                 request.POST.get("auto_close_minutes") or tenant.auto_close_minutes
             )
@@ -108,6 +117,16 @@ def superadmin_tenant_detail(request, tenant_id):
                         messages.error(request, error)
                 return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
             tenant.save()
+            if fiscal_before != (tenant.business_nit, tenant.tax_regime):
+                # Fiscal data has DIAN consequences: keep who changed what.
+                log_audit(
+                    request,
+                    "tenant.fiscal",
+                    tenant.name,
+                    f"nit {old_nit!r}->{tenant.business_nit!r} "
+                    f"regimen {old_regime!r}->{tenant.tax_regime!r}",
+                    tenant=tenant,  # visible in the restaurant's own audit log
+                )
             messages.success(request, "Tenant actualizado")
             return redirect("superadmin_tenant_detail", tenant_id=tenant.id)
         if action == "create_user":
@@ -140,6 +159,7 @@ def superadmin_tenant_detail(request, tenant_id):
         {
             "tenant": tenant,
             "font_pairs": [(k, v[0]) for k, v in FONT_PAIRS.items()],
+            "tax_regimes": Tenant.TaxRegime.choices,
             "modules": modules,
             "users": users,
             "roles": roles,
