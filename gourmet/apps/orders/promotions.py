@@ -37,8 +37,88 @@ def is_active_at(promo: Promotion, when: datetime) -> bool:
     return True
 
 
+def _units(lines: list[tuple[Any, Decimal]]) -> list[tuple[Any, Decimal]]:
+    """One (product, unit net price) per unit; an item may span many lines."""
+    out: list[tuple[Any, Decimal]] = []
+    for item, total in lines:
+        qty = int(item.quantity or 0)
+        if qty <= 0 or total <= 0:
+            continue
+        out.extend([(item.product, total / qty)] * qty)
+    return out
+
+
+def _matches(product: Any, product_id: Any, category_id: Any) -> bool:
+    if product is None:
+        return False
+    if product_id:
+        return product.pk == product_id
+    if category_id:
+        return product.category_id == category_id
+    return True
+
+
+def _buy_get_discount(promo: Promotion, lines: list[tuple[Any, Decimal]]) -> Decimal:
+    """Each set takes the priciest buy_qty units and gives the cheapest get_qty.
+
+    Units are consumed once, so with the same scope 2x1 on 5 units frees 2 and
+    the free ones are always the cheapest.
+    """
+    if promo.buy_qty < 1 or promo.get_qty < 1:
+        return Decimal("0")
+    same_scope = not (promo.get_product_id or promo.get_category_id)
+    reward_pid = promo.product_id if same_scope else promo.get_product_id
+    reward_cid = promo.category_id if same_scope else promo.get_category_id
+    units = _units(lines)
+    pool = sorted(range(len(units)), key=lambda i: units[i][1])  # cheapest first
+    buy = [
+        i for i in pool if _matches(units[i][0], promo.product_id, promo.category_id)
+    ]
+    reward = [i for i in pool if _matches(units[i][0], reward_pid, reward_cid)]
+    used: set[int] = set()
+    free = Decimal("0")
+    while True:
+        payers = [i for i in reversed(buy) if i not in used][: promo.buy_qty]
+        if len(payers) < promo.buy_qty:
+            break
+        gifts = [i for i in reward if i not in used and i not in payers][
+            : promo.get_qty
+        ]
+        if len(gifts) < promo.get_qty:
+            break
+        used.update(payers, gifts)
+        free += sum((units[i][1] for i in gifts), Decimal("0"))
+    pct = min(promo.value, Decimal("100")) / Decimal("100")
+    return free * pct
+
+
+def _combo_discount(promo: Promotion, lines: list[tuple[Any, Decimal]]) -> Decimal:
+    """Complete combos × (regular price of the cheapest units − combo price)."""
+    components = [(c.product_id, c.quantity) for c in promo.combo_items.all()]
+    if not components or any(q < 1 for _, q in components):
+        return Decimal("0")
+    by_product: dict[Any, list[Decimal]] = {}
+    for product, price in _units(lines):
+        if product is not None:
+            by_product.setdefault(product.pk, []).append(price)
+    for prices in by_product.values():
+        prices.sort()
+    combos = min(len(by_product.get(pid, [])) // q for pid, q in components)
+    if combos == 0:
+        return Decimal("0")
+    regular = sum(
+        (sum(by_product[pid][: q * combos], Decimal("0")) for pid, q in components),
+        Decimal("0"),
+    )
+    return max(regular - promo.value * combos, Decimal("0"))
+
+
 def discount_for(promo: Promotion, lines: list[tuple[Any, Decimal]]) -> Decimal:
     """Discount on ``lines`` (item, net line total) for one promotion."""
+    if promo.kind == Promotion.Kind.BUY_GET:
+        return _buy_get_discount(promo, lines).quantize(CENT)
+    if promo.kind == Promotion.Kind.COMBO:
+        return _combo_discount(promo, lines).quantize(CENT)
     if promo.category_id:
         base = sum(
             (
@@ -60,7 +140,7 @@ def discount_for(promo: Promotion, lines: list[tuple[Any, Decimal]]) -> Decimal:
 
 
 def _scoped(tenant):
-    qs = Promotion.objects.filter(is_active=True)
+    qs = Promotion.objects.filter(is_active=True).prefetch_related("combo_items")
     return qs.filter(tenant=tenant) if tenant is not None else qs
 
 

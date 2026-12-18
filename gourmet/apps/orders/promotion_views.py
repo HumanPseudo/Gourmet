@@ -4,6 +4,7 @@ from datetime import date, time
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -11,16 +12,44 @@ from django.views.decorators.http import require_POST
 from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
 from gourmet.apps.accounts.tenancy import current_tenant
-from gourmet.apps.menu.models import Category
+from gourmet.apps.menu.models import Category, Product
 
-from .models import Order, Promotion
+from .models import Order, Promotion, PromotionComboItem
 from .services import OrderService
 
 
 def _scoped(request: HttpRequest):
     tenant = current_tenant(request)
-    qs = Promotion.objects.select_related("category")
+    qs = Promotion.objects.select_related(
+        "category", "product", "get_product", "get_category"
+    ).prefetch_related("combo_items__product")
     return qs.filter(tenant=tenant) if tenant is not None else qs
+
+
+COMBO_ROWS = 4
+
+
+def _tenant_qs(model, request: HttpRequest):
+    tenant = current_tenant(request)
+    qs = model.objects.all()
+    return qs.filter(tenant=tenant) if tenant is not None else qs
+
+
+def _pick(model, request: HttpRequest, raw: str | None, errors: list[str]):
+    """Id of a product/category of this tenant, or None; foreign ids are errors."""
+    if not raw:
+        return None
+    try:
+        if _tenant_qs(model, request).filter(pk=raw).exists():
+            return raw
+    except (ValueError, ValidationError):
+        pass
+    errors.append("Producto o categoría inválido.")
+    return None
+
+
+def _small_int(raw: str | None, default: int = 1) -> int:
+    return int(raw) if raw and raw.isdigit() and 0 < int(raw) < 100 else default
 
 
 def _parse(request: HttpRequest) -> tuple[dict, list[str]]:
@@ -31,20 +60,38 @@ def _parse(request: HttpRequest) -> tuple[dict, list[str]]:
         "kind": post.get("kind", Promotion.Kind.PERCENT),
         "code": post.get("code", "").strip().upper()[:30],
         "weekdays": "".join(sorted(set(post.getlist("weekdays")) & set("0123456"))),
-        "category_id": post.get("category") or None,
     }
+    data["category_id"] = _pick(Category, request, post.get("category"), errors)
     if not data["name"]:
         errors.append("Ponle un nombre a la promoción.")
     if data["kind"] not in Promotion.Kind.values:
         errors.append("Tipo de descuento inválido.")
+    percent_like = data["kind"] in (Promotion.Kind.PERCENT, Promotion.Kind.BUY_GET)
     try:
         data["value"] = Decimal(post.get("value", ""))
-        if data["value"] <= 0 or (
-            data["kind"] == Promotion.Kind.PERCENT and data["value"] > 100
-        ):
+        if data["value"] <= 0 or (percent_like and data["value"] > 100):
             raise InvalidOperation
     except InvalidOperation:
         errors.append("El valor debe ser mayor que 0 (y máximo 100 si es %).")
+    combo: list[tuple[str, int]] = []
+    if data["kind"] == Promotion.Kind.BUY_GET:
+        data["product_id"] = _pick(Product, request, post.get("product"), errors)
+        data["get_product_id"] = _pick(
+            Product, request, post.get("get_product"), errors
+        )
+        data["get_category_id"] = _pick(
+            Category, request, post.get("get_category"), errors
+        )
+        data["buy_qty"] = _small_int(post.get("buy_qty"))
+        data["get_qty"] = _small_int(post.get("get_qty"))
+    elif data["kind"] == Promotion.Kind.COMBO:
+        for n in range(1, COMBO_ROWS + 1):
+            pid = _pick(Product, request, post.get(f"combo_product_{n}"), errors)
+            if pid and pid not in {p for p, _ in combo}:
+                combo.append((pid, _small_int(post.get(f"combo_qty_{n}"))))
+        if not combo:
+            errors.append("Un combo necesita al menos un producto.")
+    data["combo"] = combo
     for field, parser in (
         ("start_time", time.fromisoformat),
         ("end_time", time.fromisoformat),
@@ -78,7 +125,12 @@ def promotion_list(request):
             for error in errors:
                 messages.error(request, error)
         else:
+            combo = data.pop("combo")
             promo = Promotion.objects.create(tenant=tenant, **data)
+            PromotionComboItem.objects.bulk_create(
+                PromotionComboItem(promotion=promo, product_id=pid, quantity=qty)
+                for pid, qty in combo
+            )
             log_audit(request, "promotion.created", promo.name)
             messages.success(request, f"Promoción «{promo.name}» creada")
         return redirect("promotion_list")
@@ -91,6 +143,8 @@ def promotion_list(request):
         {
             "promotions": _scoped(request),
             "categories": categories.order_by("name"),
+            "products": _tenant_qs(Product, request).order_by("name"),
+            "combo_rows": range(1, COMBO_ROWS + 1),
             "weekdays": list(enumerate(Promotion.WEEKDAY_LABELS)),
             "kinds": Promotion.Kind.choices,
         },

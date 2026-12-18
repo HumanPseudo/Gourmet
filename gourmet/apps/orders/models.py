@@ -340,6 +340,8 @@ class Promotion(models.Model):
     class Kind(models.TextChoices):
         PERCENT = "percent", "Porcentaje"
         AMOUNT = "amount", "Monto fijo"
+        BUY_GET = "buy_get", "Compra X, lleva Y"
+        COMBO = "combo", "Combo a precio fijo"
 
     WEEKDAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
@@ -373,6 +375,37 @@ class Promotion(models.Model):
         blank=True,
         related_name="promotions",
     )
+    # "Compra X, lleva Y": buy_qty units of the buy scope (product, else
+    # category, else any) give get_qty units of the reward scope (get_product,
+    # else get_category, else the buy scope) at ``value`` % off. 2x1 = 1+1 al
+    # 100 %, 3x2 = 2+1 al 100 %, segunda a mitad = 1+1 al 50 %.
+    product: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "menu.Product",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="promotions",
+    )
+    buy_qty: models.PositiveSmallIntegerField[int, int] = (
+        models.PositiveSmallIntegerField(default=1)
+    )
+    get_qty: models.PositiveSmallIntegerField[int, int] = (
+        models.PositiveSmallIntegerField(default=1)
+    )
+    get_product: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "menu.Product",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="reward_promotions",
+    )
+    get_category: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "menu.Category",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="reward_promotions",
+    )
     weekdays: models.CharField[str, str] = models.CharField(
         max_length=7,
         blank=True,
@@ -401,7 +434,55 @@ class Promotion(models.Model):
         return self.name
 
     @property
+    def summary(self) -> str:
+        """Human description of what the promotion gives."""
+        if self.kind == self.Kind.PERCENT:
+            return f"{self.value:g}%"
+        if self.kind == self.Kind.AMOUNT:
+            return f"${self.value:,.0f}".replace(",", ".")
+        if self.kind == self.Kind.COMBO:
+            parts = ", ".join(
+                f"{c.quantity}× {c.product.name}" for c in self.combo_items.all()
+            )
+            return f"{parts} por ${self.value:,.0f}".replace(",", ".")
+        buy = (
+            self.product.name
+            if self.product
+            else (self.category.name if self.category else "cualquier producto")
+        )
+        reward = (
+            self.get_product.name
+            if self.get_product
+            else (self.get_category.name if self.get_category else "igual")
+        )
+        off = "gratis" if self.value >= 100 else f"al {self.value:g}% menos"
+        return f"Compra {self.buy_qty} {buy}, lleva {self.get_qty} {reward} {off}"
+
+    @property
     def weekday_labels(self) -> str:
         if not self.weekdays:
             return "Todos los días"
         return ", ".join(self.WEEKDAY_LABELS[int(d)] for d in sorted(self.weekdays))
+
+
+class PromotionComboItem(models.Model):
+    """A product and quantity that make up a combo promotion."""
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    promotion: models.ForeignKey[Promotion, Promotion] = models.ForeignKey(
+        Promotion, on_delete=models.CASCADE, related_name="combo_items"
+    )
+    product: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "menu.Product", on_delete=models.CASCADE, related_name="combo_items"
+    )
+    quantity: models.PositiveSmallIntegerField[int, int] = (
+        models.PositiveSmallIntegerField(default=1)
+    )
+
+    class Meta:
+        unique_together = [("promotion", "product")]
+
+    def __str__(self) -> str:
+        return f"{self.quantity}× {self.product}"
