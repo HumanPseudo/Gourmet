@@ -150,6 +150,15 @@ class Config(GoodConf):
         default=720,
         description="API bearer tokens expire this many hours after login.",
     )
+    REDIS_URL: str = Field(
+        default="",
+        description=(
+            "Shared cache for gunicorn workers (login lockout, PIN failures, API "
+            "throttling), e.g. redis://redis:6379/0 or rediss://:pass@host:6380/0. "
+            "Empty = per-process memory cache (fine for one worker or local dev). "
+            "If Redis goes down the app degrades to per-process counting and logs."
+        ),
+    )
     TAX_RESPONSIBLE: bool = Field(
         default=True,
         description=(

@@ -39,6 +39,7 @@ def server(
     port = 8100 + (0 if worker_id == "master" else int(worker_id.replace("gw", "")))
     env = os.environ.copy()
     env["GUNICORN_CMD_ARGS"] = ""
+    env["REDIS_URL"] = ""  # compose's Redis is not reachable with --disable-socket
 
     for marker in request.node.iter_markers("server_env"):
         env.update(marker.args[0])

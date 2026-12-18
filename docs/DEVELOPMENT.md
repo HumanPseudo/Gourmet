@@ -60,6 +60,11 @@ CSRF_TRUSTED_ORIGINS=["https://gourmet.chomelo.org"]
 CORS_ALLOWED_ORIGINS=["https://gourmet.chomelo.org"]
 ```
 
+`compose.yaml` incluye un servicio `redis` (solo caché, sin persistencia, 64 MB con
+`volatile-ttl`) y `REDIS_URL` apunta a él por defecto. Para un Redis gestionado, define
+`REDIS_URL=rediss://:clave@host:puerto/0`; para desactivarlo, `REDIS_URL=` vacío
+(el deploy avisará con `gourmet.W003`). Estado: `GET /-/cache/`.
+
 `compose.yaml` reenvía esas variables al contenedor; si falta `ALLOWED_HOSTS`, el
 `check --deploy` del entrypoint falla con `gourmet.E001` y el contenedor no arranca.
 `SUPERUSER_PASSWORD` debe quedar vacío salvo que se quiera crear o rotar el

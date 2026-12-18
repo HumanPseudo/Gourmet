@@ -570,6 +570,7 @@ dependencies = [
     { name = "psycopg" },
     { name = "python-json-logger" },
     { name = "qrcode", extra = ["pil"] },
+    { name = "redis" },
     { name = "requests" },
     { name = "sentry-sdk" },
     { name = "whitenoise" },
@@ -617,6 +618,7 @@ requires-dist = [
     { name = "psycopg", specifier = "==3.3.3" },
     { name = "python-json-logger", specifier = "==4.1.0" },
     { name = "qrcode", extras = ["pil"], specifier = "==8.2" },
+    { name = "redis", specifier = "==8.2.0" },
     { name = "requests", specifier = "==2.33.1" },
     { name = "sentry-sdk", specifier = "==2.58.0" },
     { name = "whitenoise", specifier = "==6.12.0" },
@@ -1250,6 +1252,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/7e/a6/743bb18aa81b77a24917bc723ac7980c934506658bedbf766bb9d66dc353/readable-log-formatter-0.1.4.tar.gz", hash = "sha256:b9054caa2b3ad4d3e49f7d0dda5f53955396912d46a7b14b2eda814e4a1f4550", size = 2739, upload-time = "2017-11-03T22:19:56.199Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f1/a3/a501b5d1ecd145b7f7aefe9554cb5cf092945c462b618cfda57c81cf03e0/readable_log_formatter-0.1.4-py2.py3-none-any.whl", hash = "sha256:3cbbd4737074e1ffa13d62c68fa5d10019737971ac33656fe328766e18e72a89", size = 4326, upload-time = "2017-11-03T22:19:57.457Z" },
+]
+
+[[package]]
+name = "redis"
+version = "8.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/10/8a/408dd829367bb62972bd5d91bd8cc283c24c8344f80a880d4b3901ce43fd/redis-8.2.0.tar.gz", hash = "sha256:58b1493d83ba8f0e3ffe6bd781194ca5c01c91267ae03d29c1087b0b3c7d79c9", size = 5809579, upload-time = "2026-11-23T08:31:56.692Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ea/8f/98458650cca985032598a59caca0641e7889cf4d536dc12dc032bef7df47/redis-8.2.0-py3-none-any.whl", hash = "sha256:4ff649f10fae5e7e97798fb2a84e84a0a66e98310d75cad2b5a572ce0f9f15a7", size = 732892, upload-time = "2026-11-23T08:31:55.011Z" },
 ]
 
 [[package]]

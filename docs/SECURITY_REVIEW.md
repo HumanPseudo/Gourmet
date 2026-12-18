@@ -51,7 +51,7 @@ Verificación al cierre: `ruff` 0, `mypy` 0, `pytest` 214/214, Playwright 12/12,
 
 | Riesgo | Recomendación | Referencia |
 |---|---|---|
-| La caché `LocMemCache` es por proceso: con varios workers el bloqueo de login se diluye (las reservas públicas ya cuentan en BD) | Usar Redis en producción (AGENTS.md lo prevé) | ISO 8.5 |
+| ~~La caché `LocMemCache` es por proceso~~ **Resuelto:** `REDIS_URL` comparte entre workers el bloqueo de login, el contador de PIN y el throttling (probado con gunicorn de 4 workers: bloquea en el 6.º intento). Riesgo residual aceptado: si Redis cae, se degrada a conteo por proceso durante el corte (log + `/-/cache/` = `degraded`) en vez de bloquear el POS | Monitorear `/-/cache/`; `gourmet.W003` avisa si producción no tiene `REDIS_URL` | ISO 8.5 |
 | Los íconos SVG de badges se sirven desde `/media/`; abiertos directamente ejecutarían scripts | Servir `/media/` con `Content-Security-Policy: sandbox` o sanear el SVG al subirlo (solo los sube el superadmin) | ISO 8.28 |
 | Un usuario no superusuario sin tenant ve datos sin scope (modo de un solo tenant) | En despliegues multitenant, hacer obligatorio `tenant` para el staff | ISO 8.3 |
 | Sin MFA para superadmin | TOTP para cuentas de plataforma | 800-63B AAL2 · ISO 8.5 |

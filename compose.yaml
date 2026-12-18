@@ -9,6 +9,7 @@ x-app-environment: &app-environment
     ${CORS_ALLOWED_ORIGINS:-["http://localhost:5173",
     "https://gourmet.chomelo.org"]}
   DATABASE_URL: ${DATABASE_URL:-postgres://postgres:postgres@db:5432/postgres}
+  REDIS_URL: ${REDIS_URL-redis://redis:6379/0}
   SECRET_KEY: ${SECRET_KEY:-not-secret}
   TEMPLATE_DEBUG: ${TEMPLATE_DEBUG:-1}
   SUPERUSER_EMAIL: ${SUPERUSER_EMAIL:-admin@example.com}
@@ -34,6 +35,14 @@ services:
       - pgdata:/var/lib/postgresql
       - .data/db_dumps:/db_dumps
 
+  redis:
+    image: redis:8.2-alpine
+    # Cache only: no persistence; evict keys that have a TTL first so lockout
+    # counters are never pushed out by keys without one.
+    command: >-
+      redis-server --save "" --appendonly no
+      --maxmemory 64mb --maxmemory-policy volatile-ttl
+
   app:
     build:
       args:
@@ -46,6 +55,7 @@ services:
     restart: on-failure
     depends_on:
       - db
+      - redis
       - tailwind
     command: python manage.py runserver 0.0.0.0:8000
     ports:

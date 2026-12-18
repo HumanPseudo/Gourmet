@@ -23,7 +23,12 @@
 - Uses `goodconf` — reads `gourmet.yml` at startup, env vars override.
 - All available env vars documented in `gourmet/config.py`.
 - `DJANGO_ENV` default is `production` — set to `development` in compose.yaml.
-- `DJANGO_ENV=production` activates HTTPS redirect, HSTS, secure cookies, Redis cache.
+- `DJANGO_ENV=production` activates HTTPS redirect, HSTS, secure cookies.
+- `REDIS_URL` (compose default `redis://redis:6379/0`) switches the cache to
+  `gourmet.cache.FallbackRedisCache`: shared login lockout / PIN / throttle counters across
+  workers; if Redis stops answering it degrades to per-process LocMem for 30 s (logged).
+  `/-/cache/` reports `redis` / `degraded` / `local` and always returns 200. Empty = LocMem;
+  production without it raises deploy warning `gourmet.W003`.
 
 ## Architecture
 
@@ -74,7 +79,9 @@
   on first request is slow.
 - `GUNICORN_CMD_ARGS` from Dockerfile ENV leaks into subprocess env in server tests —
   must override to empty string in test fixture (already done in
-  `tests/server/conftest.py`).
+  `tests/server/conftest.py`). Same for `REDIS_URL` (pytest-env and the fixture set it
+  empty). Real-Redis acceptance test: `REDIS_TEST_URL=redis://redis:6379/15 pytest
+  gourmet/test_cache.py`.
 - `--reuse-db` is default; use `--create-db` to force recreation.
 - `--disable-socket` is default; `--allow-hosts=127.0.0.1,localhost` permits server test
   connections.

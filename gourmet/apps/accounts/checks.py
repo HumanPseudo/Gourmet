@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.conf import settings
-from django.core.checks import Error, Tags, register
+from django.core.checks import Error, Tags, Warning, register
 
 
 @register(deploy=True)
@@ -40,3 +40,17 @@ def tenantless_rows(app_configs, databases=None, **kwargs):
                 )
             )
     return errors
+
+
+@register(Tags.caches, deploy=True)
+def shared_cache(app_configs, **kwargs):
+    if settings.DJANGO_ENV == "production" and not settings.REDIS_URL:
+        return [
+            Warning(
+                "Production runs without REDIS_URL: each gunicorn worker counts "
+                "login failures and API throttling on its own.",
+                hint="Set REDIS_URL (redis:// or rediss://) to share the limits.",
+                id="gourmet.W003",
+            )
+        ]
+    return []
