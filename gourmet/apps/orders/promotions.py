@@ -153,21 +153,63 @@ def find_coupon(code: str, tenant, when: datetime | None = None) -> Promotion | 
     return promo if promo and is_active_at(promo, when) else None
 
 
+def in_birthday_week(birthday, when: datetime, days: int = 3) -> bool:
+    """Within ``days`` of the birthday, across year ends and 29 February."""
+    if birthday is None:
+        return False
+    today = timezone.localtime(when).date()
+    for year in (today.year - 1, today.year, today.year + 1):
+        try:
+            candidate = birthday.replace(year=year)
+        except ValueError:  # 29 Feb in a non-leap year
+            candidate = birthday.replace(year=year, day=28)
+        if abs((candidate - today).days) <= days:
+            return True
+    return False
+
+
+def meets_conditions(
+    promo: Promotion, order, lines: list[tuple[Any, Decimal]], at: datetime
+) -> bool:
+    """Order-level conditions; schedule and visits are checked by the caller."""
+    if promo.min_guests and (order.guests or 0) < promo.min_guests:
+        return False
+    if promo.min_subtotal:
+        net = sum((total for _, total in lines), Decimal("0"))
+        if net < promo.min_subtotal:
+            return False
+    if promo.channel and order.source != promo.channel:
+        return False
+    if promo.birthday_only and not (
+        order.customer and in_birthday_week(order.customer.birthday, at)
+    ):
+        return False
+    return True
+
+
 def best_promotion(
     order, lines: list[tuple[Any, Decimal]], when: datetime | None = None
 ) -> tuple[Promotion | None, Decimal]:
-    """Largest single discount among automatic promos and the order's coupon.
+    """Largest single discount among automatic promos, coupon and confirmed promo.
 
     Automatic promotions (happy hour, weekday) are judged by when the order was
     opened, so the total does not change if it is paid after the window ends.
-    A coupon is judged now, when it is being redeemed.
+    A coupon or a staff-confirmed promotion is judged now, when it is redeemed.
+    Promotions with a customer action (``requirement``) never apply on their
+    own: staff confirms them on the order.
     """
     opened = when or order.created_at or timezone.now()
-    candidates = [(promo, opened) for promo in _scoped(order.tenant).filter(code="")]
+    candidates = [
+        (promo, opened)
+        for promo in _scoped(order.tenant).filter(code="", requirement="")
+    ]
     if order.coupon_code:
         coupon = find_coupon(order.coupon_code, order.tenant)
         if coupon:
             candidates.append((coupon, timezone.now()))
+    confirmed = getattr(order, "confirmed_promotion", None)
+    if confirmed is not None and confirmed.is_active:
+        candidates.append((confirmed, timezone.now()))
     best: tuple[Promotion | None, Decimal] = (None, Decimal("0"))
     visits: int | None = None
     for promo, at in candidates:
@@ -179,6 +221,8 @@ def best_promotion(
         if promo.tenant_id and promo.tenant_id != order.tenant_id:
             continue
         if not is_active_at(promo, at):
+            continue
+        if not meets_conditions(promo, order, lines, at):
             continue
         amount = discount_for(promo, lines)
         if amount > best[1]:

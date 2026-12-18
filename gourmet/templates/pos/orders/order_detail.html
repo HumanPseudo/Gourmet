@@ -104,6 +104,26 @@
         </form>
       {% endif %}
     </div>
+    <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap;" data-testid="order-conditions">
+      <form method="post" action="{% url 'order_set_guests' order.pk %}" style="margin:0;display:flex;gap:6px;align-items:center;">{% csrf_token %}
+        <label for="guests" class="g-muted" style="font-size:13px;">Personas</label>
+        <input id="guests" name="guests" type="number" min="0" max="999" value="{{ order.guests }}" class="g-input" style="width:80px;">
+        <button type="submit" class="g-btn g-btn-ghost g-btn-sm">Guardar</button>
+      </form>
+      {% if order.confirmed_promotion %}
+        <form method="post" action="{% url 'order_confirm_promotion' order.pk %}" style="margin:0;">{% csrf_token %}
+          <input type="hidden" name="remove" value="1">
+          <button type="submit" class="g-btn g-btn-ghost g-btn-sm">Quitar «{{ order.confirmed_promotion.name }}»</button>
+        </form>
+      {% else %}
+        {% for p in action_promotions %}
+          <form method="post" action="{% url 'order_confirm_promotion' order.pk %}" style="margin:0;">{% csrf_token %}
+            <input type="hidden" name="promotion" value="{{ p.pk }}">
+            <button type="submit" class="g-btn g-btn-secondary g-btn-sm" title="Verifica antes de confirmar">✓ {{ p.requirement }} → {{ p.name }}</button>
+          </form>
+        {% endfor %}
+      {% endif %}
+    </div>
 
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
       <a href="{% url 'print_receipt' order.pk %}" target="_blank" class="g-btn g-btn-secondary g-btn-sm">Recibo</a>

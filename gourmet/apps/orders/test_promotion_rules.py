@@ -227,3 +227,138 @@ class PromotionFormTests(TestCase):
             },
         )
         assert not Promotion.objects.exists()
+
+
+class ConditionTests(TestCase):
+    """Customer action, party size, minimum spend, channel and birthday."""
+
+    def setUp(self) -> None:
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        cat = Category.objects.create(tenant=self.tenant, name="C")
+        self.burger = Product.objects.create(
+            tenant=self.tenant,
+            category=cat,
+            name="Burger",
+            price=D("20000"),
+            tax_type="EXENTO",
+        )
+        self.order = OrderService.create(table_id=None, tenant=self.tenant)
+        OrderService.add_item(self.order.pk, self.burger.pk, 4, "")
+
+    def _promo(self, **kw) -> Promotion:
+        data = {
+            "tenant": self.tenant,
+            "name": "10%",
+            "kind": Promotion.Kind.PERCENT,
+            "value": D("10"),
+        }
+        data.update(kw)
+        return Promotion.objects.create(**data)
+
+    def _checkout(self):
+        return OrderService.checkout(self.order.pk)
+
+    def test_customer_action_needs_staff_confirmation(self) -> None:
+        ig = self._promo(name="Síguenos", requirement="Síguenos en Instagram")
+        assert self._checkout().promotion is None
+        order = OrderService.confirm_promotion(self.order.pk, ig.pk)
+        assert order.promotion == ig and order.discount_amount == D("8000.00")
+        order = OrderService.confirm_promotion(self.order.pk, None)
+        assert order.promotion is None
+
+    def test_cannot_confirm_other_tenant_or_plain_promotion(self) -> None:
+        other = Tenant.objects.create(name="Otra", slug="otra")
+        foreign = Promotion.objects.create(
+            tenant=other, name="x", kind="percent", value=D("50"), requirement="y"
+        )
+        plain = self._promo(code="CUPON")
+        for promo in (foreign, plain):
+            with pytest.raises(ValueError):
+                OrderService.confirm_promotion(self.order.pk, promo.pk)
+
+    def test_combo_parche_needs_party_size(self) -> None:
+        parche = self._promo(
+            name="Combo parche",
+            kind=Promotion.Kind.COMBO,
+            value=D("60000"),
+            min_guests=4,
+        )
+        PromotionComboItem.objects.create(
+            promotion=parche, product=self.burger, quantity=4
+        )
+        OrderService.set_guests(self.order.pk, 2)
+        assert self._checkout().promotion is None
+        order = OrderService.set_guests(self.order.pk, 4)
+        assert order.promotion == parche and order.subtotal == D("60000.00")
+
+    def test_minimum_spend(self) -> None:
+        self._promo(min_subtotal=D("100000"))
+        assert self._checkout().promotion is None
+        OrderService.add_item(self.order.pk, self.burger.pk, 1, "")
+        assert self._checkout().promotion is not None
+
+    def test_channel(self) -> None:
+        self._promo(channel="qr")
+        assert self._checkout().promotion is None
+        from .models import Order
+
+        Order.objects.filter(pk=self.order.pk).update(source="qr")
+        assert self._checkout().promotion is not None
+
+    def test_birthday_week(self) -> None:
+        from datetime import date, datetime
+
+        from django.utils import timezone
+
+        from gourmet.apps.customers.models import Customer
+
+        from .promotions import in_birthday_week
+
+        def at(y: int, m: int, d: int) -> datetime:
+            return timezone.make_aware(datetime(y, m, d, 12))
+
+        assert in_birthday_week(date(1990, 12, 30), at(2027, 1, 1))  # year wrap
+        assert in_birthday_week(date(1992, 2, 29), at(2027, 2, 28))  # leap day
+        assert not in_birthday_week(date(1990, 6, 1), at(2027, 6, 10))
+        assert not in_birthday_week(None, at(2027, 6, 10))
+
+        self._promo(birthday_only=True)
+        assert self._checkout().promotion is None
+        customer = Customer.objects.create(
+            tenant=self.tenant,
+            name="Ana",
+            phone="3001112233",
+            birthday=timezone.localdate().replace(year=1990),
+        )
+        from .models import Order
+
+        Order.objects.filter(pk=self.order.pk).update(customer=customer)
+        assert self._checkout().promotion is not None
+
+
+class ConditionFormTests(PromotionFormTests):
+    def test_saves_conditions(self) -> None:
+        self.client.post(
+            reverse("promotion_list"),
+            {
+                "name": "Postre IG",
+                "kind": "percent",
+                "value": "15",
+                "requirement": "Síguenos en Instagram",
+                "min_guests": "4",
+                "min_subtotal": "80000",
+                "channel": "qr",
+                "birthday_only": "on",
+            },
+        )
+        p = Promotion.objects.get(name="Postre IG")
+        assert (p.requirement, p.min_guests, p.min_subtotal, p.channel) == (
+            "Síguenos en Instagram",
+            4,
+            D("80000"),
+            "qr",
+        )
+        assert p.birthday_only
+        page = self.client.get(reverse("promotion_list")).content.decode()
+        assert "si el cliente: Síguenos en Instagram" in page
+        assert "4+ personas" in page

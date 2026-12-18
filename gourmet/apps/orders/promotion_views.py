@@ -92,6 +92,19 @@ def _parse(request: HttpRequest) -> tuple[dict, list[str]]:
         if not combo:
             errors.append("Un combo necesita al menos un producto.")
     data["combo"] = combo
+    data["requirement"] = post.get("requirement", "").strip()[:150]
+    data["min_guests"] = _small_int(post.get("min_guests"), default=0)
+    try:
+        data["min_subtotal"] = max(
+            Decimal(post.get("min_subtotal") or "0"), Decimal("0")
+        )
+    except InvalidOperation:
+        errors.append("Gasto mínimo inválido.")
+        data["min_subtotal"] = Decimal("0")
+    data["birthday_only"] = post.get("birthday_only") == "on"
+    data["channel"] = post.get("channel", "")
+    if data["channel"] not in ("", *Order.Source.values):
+        errors.append("Canal inválido.")
     for field, parser in (
         ("start_time", time.fromisoformat),
         ("end_time", time.fromisoformat),
@@ -149,6 +162,45 @@ def promotion_list(request):
             "kinds": Promotion.Kind.choices,
         },
     )
+
+
+@role_required("waiter", "admin")
+@require_POST
+def order_confirm_promotion(request, order_id):
+    """Staff checked the customer action (followed us, left a review…)."""
+    tenant = current_tenant(request)
+    promotion_id = None if request.POST.get("remove") else request.POST.get("promotion")
+    try:
+        order = OrderService.confirm_promotion(order_id, promotion_id, tenant=tenant)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        if promotion_id and order.confirmed_promotion:
+            log_audit(
+                request,
+                "order.promotion_confirmed",
+                str(order_id)[:8],
+                order.confirmed_promotion.name,
+            )
+            if order.promotion_id == order.confirmed_promotion_id:
+                messages.success(request, f"Promoción aplicada: {order.promotion}")
+            else:
+                messages.info(
+                    request,
+                    "Confirmada, pero no aplica (condiciones) o hay otra mayor.",
+                )
+        else:
+            messages.success(request, "Promoción quitada")
+    return redirect("order_detail", order_id=order_id)
+
+
+@role_required("waiter", "admin")
+@require_POST
+def order_set_guests(request, order_id):
+    raw = request.POST.get("guests", "")
+    if raw.isdigit():
+        OrderService.set_guests(order_id, int(raw), tenant=current_tenant(request))
+    return redirect("order_detail", order_id=order_id)
 
 
 @role_required("admin")

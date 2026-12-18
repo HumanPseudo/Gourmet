@@ -512,6 +512,38 @@ class OrderService:
         return OrderService.checkout(order.pk, tenant=tenant)
 
     @staticmethod
+    def confirm_promotion(order_id: UUID, promotion_id, tenant=None) -> Order:
+        """Staff verified the customer action (e.g. follows us); None removes it."""
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
+        promo = None
+        if promotion_id:
+            promo = (
+                Promotion.objects.filter(
+                    pk=promotion_id, is_active=True, tenant=order.tenant
+                )
+                .exclude(requirement="")
+                .first()
+            )
+            if promo is None:
+                raise ValueError("Promoción no disponible")
+        order.confirmed_promotion = promo
+        order.save(update_fields=["confirmed_promotion"])
+        return OrderService.checkout(order.pk, tenant=tenant)
+
+    @staticmethod
+    def set_guests(order_id: UUID, guests: int, tenant=None) -> Order:
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
+        order.guests = max(0, min(int(guests), 999))
+        order.save(update_fields=["guests"])
+        return OrderService.checkout(order.pk, tenant=tenant)
+
+    @staticmethod
     def redeem_points(order_id: UUID, points: int, tenant=None) -> Order:
         qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
         if tenant is not None:

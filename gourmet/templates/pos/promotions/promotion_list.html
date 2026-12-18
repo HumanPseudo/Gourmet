@@ -26,6 +26,14 @@
     <label class="g-field" style="margin:0;"><span class="g-label">Vigente hasta</span><input name="valid_until" type="date" class="g-input"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Clientes con ≥ visitas</span><input name="min_visits" type="number" min="0" class="g-input" placeholder="0 = todos"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Máx. usos</span><input name="max_uses" type="number" min="1" class="g-input" placeholder="Sin límite"></label>
+    <fieldset data-testid="condition-fields" style="grid-column:1/-1;border:1px solid var(--g-line,#ddd);border-radius:8px;padding:10px;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">
+      <legend class="g-label" style="padding:0 4px;">Condiciones extra (se deben cumplir todas)</legend>
+      <label class="g-field" style="margin:0;grid-column:span 2;"><span class="g-label">Acción del cliente (la confirma el mesero)</span><input name="requirement" maxlength="150" class="g-input" placeholder="Síguenos en Instagram @turestaurante"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Mínimo de personas</span><input name="min_guests" type="number" min="0" max="99" class="g-input" placeholder="0 = sin mínimo"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Gasto mínimo ($)</span><input name="min_subtotal" type="number" min="0" step="100" class="g-input" placeholder="0 = sin mínimo"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Canal</span><select name="channel" class="g-select"><option value="">Todos</option><option value="pos">Solo en caja</option><option value="qr">Solo pedidos por QR</option></select></label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:14px;"><input type="checkbox" name="birthday_only"> Semana de cumpleaños</label>
+    </fieldset>
     <fieldset data-testid="buy-get-fields" style="grid-column:1/-1;border:1px solid var(--g-line,#ddd);border-radius:8px;padding:10px;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">
       <legend class="g-label" style="padding:0 4px;">Compra X, lleva Y — 2x1: compra 1, lleva 1, valor 100 · 3x2: compra 2, lleva 1, valor 100 · segunda a mitad: valor 50</legend>
       <label class="g-field" style="margin:0;"><span class="g-label">Compra (cantidad)</span><input name="buy_qty" type="number" min="1" max="99" value="1" class="g-input"></label>
@@ -54,7 +62,7 @@
   <tbody>
   {% for p in promotions %}
     <tr>
-      <td><strong>{{ p.name }}</strong>{% if p.code %} <span class="g-badge" style="font-size:11px;">{{ p.code }}</span>{% endif %}<div class="g-muted" style="font-size:12px;">{% if p.kind == "buy_get" or p.kind == "combo" %}{{ p.summary }}{% elif p.category %}Solo {{ p.category.name }}{% else %}Toda la orden{% endif %}{% if p.min_visits %} · clientes con {{ p.min_visits }}+ visitas{% endif %}</div></td>
+      <td><strong>{{ p.name }}</strong>{% if p.code %} <span class="g-badge" style="font-size:11px;">{{ p.code }}</span>{% endif %}<div class="g-muted" style="font-size:12px;">{% if p.kind == "buy_get" or p.kind == "combo" %}{{ p.summary }}{% elif p.category %}Solo {{ p.category.name }}{% else %}Toda la orden{% endif %}{% for c in p.conditions %} · {{ c }}{% endfor %}</div></td>
       <td style="white-space:nowrap;">{% if p.kind == "percent" %}{{ p.value|floatformat:"-2" }}%{% elif p.kind == "buy_get" %}{{ p.buy_qty }}+{{ p.get_qty }}{% if p.value < 100 %} ({{ p.value|floatformat:"-2" }}%){% endif %}{% else %}{{ p.value|floatformat:0|peso }}{% endif %}</td>
       <td style="font-size:13px;">{{ p.weekday_labels }}{% if p.start_time %} · {{ p.start_time|time:"H:i" }}–{{ p.end_time|time:"H:i" }}{% endif %}{% if p.valid_from or p.valid_until %}<div class="g-muted">{{ p.valid_from|date:"d/m/Y"|default:"…" }} → {{ p.valid_until|date:"d/m/Y"|default:"…" }}</div>{% endif %}</td>
       <td>{{ p.uses }}{% if p.max_uses %} / {{ p.max_uses }}{% endif %}</td>

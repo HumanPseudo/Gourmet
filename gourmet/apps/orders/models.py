@@ -96,6 +96,17 @@ class Order(models.Model):
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
+    guests: models.PositiveSmallIntegerField[int, int] = (
+        models.PositiveSmallIntegerField(default=0, help_text="Personas en la mesa")
+    )
+    confirmed_promotion: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "orders.Promotion",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="confirmed_orders",
+        help_text="Promoción con acción del cliente verificada por el personal",
+    )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
     closed_at: models.DateTimeField[Any, Any] = models.DateTimeField(
@@ -423,6 +434,30 @@ class Promotion(models.Model):
         default=0,
         help_text="Solo para clientes con al menos estas visitas (0 = todos).",
     )
+    # Extra conditions; all configured conditions must hold.
+    requirement: models.CharField[str, str] = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        help_text="Acción del cliente (ej. «Síguenos en Instagram»). "
+        "No se aplica sola: el personal la confirma en la orden.",
+    )
+    min_guests: models.PositiveSmallIntegerField[int, int] = (
+        models.PositiveSmallIntegerField(default=0, help_text="Mínimo de personas")
+    )
+    min_subtotal: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0"), help_text="Gasto mínimo"
+    )
+    birthday_only: models.BooleanField[bool, bool] = models.BooleanField(
+        default=False, help_text="Solo en la semana de cumpleaños del cliente"
+    )
+    channel: models.CharField[str, str] = models.CharField(
+        max_length=10,
+        blank=True,
+        default="",
+        choices=Order.Source.choices,
+        help_text="Vacío = todos los canales",
+    )
     uses: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(default=0)
     is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
@@ -457,6 +492,24 @@ class Promotion(models.Model):
         )
         off = "gratis" if self.value >= 100 else f"al {self.value:g}% menos"
         return f"Compra {self.buy_qty} {buy}, lleva {self.get_qty} {reward} {off}"
+
+    @property
+    def conditions(self) -> list[str]:
+        """Conditions beyond schedule, for listings."""
+        out = []
+        if self.requirement:
+            out.append(f"si el cliente: {self.requirement}")
+        if self.min_guests:
+            out.append(f"{self.min_guests}+ personas")
+        if self.min_subtotal:
+            out.append(f"desde ${self.min_subtotal:,.0f}".replace(",", "."))
+        if self.birthday_only:
+            out.append("semana de cumpleaños")
+        if self.channel:
+            out.append("solo QR" if self.channel == "qr" else "solo en caja")
+        if self.min_visits:
+            out.append(f"clientes con {self.min_visits}+ visitas")
+        return out
 
     @property
     def weekday_labels(self) -> str:
