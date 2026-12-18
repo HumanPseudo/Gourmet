@@ -87,6 +87,7 @@ from gourmet.apps.orders.views import (
     sales_xlsx,
     split_order,
 )
+from gourmet.apps.payroll import views as payroll_views
 from gourmet.apps.reservations.views import (
     public_reservation,
     reservation_calendar,
@@ -199,6 +200,20 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("pos/inventory/", inventory_list, name="inventory_list"),
     path("pos/inventory/suppliers/", supplier_list, name="supplier_list"),
     path("pos/accounts/", accounts_overview, name="accounts_overview"),
+    path("pos/clock/", payroll_views.clock, name="clock"),
+    path("pos/staff/", payroll_views.employee_list, name="employee_list"),
+    path(
+        "pos/staff/<uuid:employee_id>/",
+        payroll_views.employee_detail,
+        name="employee_detail",
+    ),
+    path(
+        "pos/staff/entries/<uuid:entry_id>/",
+        payroll_views.time_entry_edit,
+        name="time_entry_edit",
+    ),
+    path("pos/staff/schedule/", payroll_views.schedule, name="schedule"),
+    path("pos/staff/payroll/", payroll_views.payroll, name="payroll"),
     path(
         "pos/customers/<uuid:customer_id>/credit/",
         customer_credit,

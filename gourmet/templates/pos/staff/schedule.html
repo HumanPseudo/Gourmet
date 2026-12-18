@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block head_title %}Horarios | Gourmet{% endblock %}
+{% block container_class %}g-container-wide{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Personal</p><h1>Horarios</h1><p class="g-muted" style="margin-top:6px;">Semana del {{ monday|date:"d/m/Y" }} · <a href="?week={{ prev|date:'Y-m-d' }}">← anterior</a> · <a href="?week={{ next|date:'Y-m-d' }}">siguiente →</a></p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'clock' %}" class="g-btn g-btn-secondary g-btn-sm">Marcar</a>
+    <a href="{% url 'employee_list' %}" class="g-btn g-btn-secondary g-btn-sm">Empleados</a>
+    <a href="{% url 'schedule' %}" class="g-btn g-btn-secondary g-btn-sm">Horarios</a>
+    <a href="{% url 'payroll' %}" class="g-btn g-btn-secondary g-btn-sm">Liquidación</a>
+  </div>
+</div>
+
+<form method="post" data-testid="schedule">
+  {% csrf_token %}
+  <input type="hidden" name="week" value="{{ monday|date:'Y-m-d' }}">
+  <p class="g-muted" style="margin-bottom:10px;">Escribe el turno como <code>8-16</code> o <code>08:00-16:30</code>. Vacío = descanso.</p>
+  <div class="g-table-wrap"><table class="g-table">
+    <thead><tr><th>Empleado</th>{% for name, d in days %}<th>{{ name }} {{ d|date:"d/m" }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for emp, cells in rows %}
+      <tr><td><strong>{{ emp.name }}</strong><div class="g-muted" style="font-size:12px;">{{ emp.get_position_display }}</div></td>
+      {% for wd, value in cells %}<td><input name="s_{{ emp.pk }}_{{ wd }}" value="{{ value }}" maxlength="11" class="g-input" style="width:110px;"></td>{% endfor %}</tr>
+    {% empty %}<tr><td colspan="8" class="g-muted">Primero crea empleados.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if rows %}<button type="submit" class="g-btn g-btn-primary" style="margin-top:16px;">Guardar horario</button>{% endif %}
+</form>
+{% endblock %}
