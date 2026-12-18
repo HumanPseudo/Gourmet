@@ -7,7 +7,7 @@ completa**, Fases 2–4 con bases parciales. El plan de cierre está al final.
 |---|---|
 | 1 — POS completo | 32/32 |
 | 2 — Gestión de negocio | 21/28 |
-| 3 — Back office | 13/19 |
+| 3 — Back office | 18/19 |
 | 4 — Integraciones | 3/14 |
 | 5 — Multi-tenant | 14/20 |
 
@@ -160,13 +160,13 @@ Base existente: costo por insumo (`InventoryItem.cost_price`) y recetas por prod
 - [x] Sugerencia de precio de venta (costo de receta / 30 %)
 - [x] Waste tracking (merma): cancelar un ítem listo registra movimiento `waste` con motivo
 
-### 3.3 Nómina básica
+### 3.3 Nómina básica ✅
 
-- [ ] Modelo Empleado (mesero, cocinero, cajero)
-- [ ] Turnos y horarios
-- [ ] Registro de horas trabajadas
-- [ ] Liquidación básica (salario + horas extra)
-- [ ] Propinas separadas por empleado (hoy se registran por pago y se totalizan en el corte)
+- [x] Modelo Empleado (mesero, cocinero, cajero, otro), con o sin usuario del sistema
+- [x] Turnos y horarios semanales
+- [x] Registro de horas con PIN (pantalla Marcar) y corrección auditada
+- [x] Liquidación básica (salario proporcional + horas extra sobre 42 h/semana), exportable a Excel
+- [x] Propinas por empleado (según quién abrió la orden)
 
 ### 3.4 Cuentas por cobrar/pagar ✅
 

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block head_title %}Marcar entrada/salida | Gourmet{% endblock %}
+{% block content %}
+<div style="max-width:420px;margin:0 auto;text-align:center;">
+  <p class="g-eyebrow">Personal</p>
+  <h1 style="margin-bottom:20px;">Marcar entrada / salida</h1>
+  <form method="post" class="g-panel g-panel-pad" style="display:grid;gap:12px;" data-testid="clock-form">
+    {% csrf_token %}
+    <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="off" placeholder="Tu PIN" required autofocus class="g-input" style="font-size:1.6rem;text-align:center;letter-spacing:.4em;">
+    <button type="submit" class="g-btn g-btn-primary">Marcar</button>
+  </form>
+  <h2 style="font-size:1.2rem;margin:28px 0 10px;">Trabajando ahora</h2>
+  <div data-testid="working">
+  {% for t in working %}
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--g-line-soft);"><span>{{ t.employee.name }}</span><span class="g-muted">desde {{ t.clock_in|time:"H:i" }}</span></div>
+  {% empty %}<p class="g-muted">Nadie ha marcado entrada.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -63,7 +63,7 @@
     <div style="display:flex;gap:16px;flex-wrap:wrap;">
       <form method="post" action="{% url 'customer_credit' customer.pk %}" style="display:flex;gap:6px;align-items:end;margin:0;">{% csrf_token %}
         <input type="hidden" name="action" value="limit">
-        <label class="g-field" style="margin:0;"><span class="g-label">Cupo de crédito</span><input name="credit_limit" type="number" min="0" step="1000" value="{{ customer.credit_limit|floatformat:0 }}" class="g-input" style="width:140px;"></label>
+        <label class="g-field" style="margin:0;"><span class="g-label">Cupo de crédito</span><input name="credit_limit" type="number" min="0" step="1" value="{{ customer.credit_limit|floatformat:0 }}" class="g-input" style="width:140px;"></label>
         <button type="submit" class="g-btn g-btn-secondary g-btn-sm">Guardar cupo</button>
       </form>
       {% if credit_balance > 0 %}

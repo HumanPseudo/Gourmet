@@ -117,6 +117,14 @@ class Config(GoodConf):
             "0 uses REMOTE_ADDR as the client IP."
         ),
     )
+    PAYROLL_WEEKLY_HOURS: int = Field(
+        default=42,
+        description="Weekly hours before overtime (Ley 2101: 42 from July 2026)",
+    )
+    PAYROLL_OVERTIME_MULTIPLIER: float = Field(
+        default=1.25,
+        description="Overtime pay multiplier (daytime overtime is +25%)",
+    )
     LOYALTY_POINTS_PER_1000: int = Field(
         default=1,
         description="Loyalty points earned per $1.000 spent (0 disables earning)",

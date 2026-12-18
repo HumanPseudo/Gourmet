@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Empleados | Gourmet{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Personal</p><h1>Empleados</h1></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'clock' %}" class="g-btn g-btn-secondary g-btn-sm">Marcar</a>
+    <a href="{% url 'employee_list' %}" class="g-btn g-btn-secondary g-btn-sm">Empleados</a>
+    <a href="{% url 'schedule' %}" class="g-btn g-btn-secondary g-btn-sm">Horarios</a>
+    <a href="{% url 'payroll' %}" class="g-btn g-btn-secondary g-btn-sm">Liquidación</a>
+  </div>
+</div>
+
+<details class="g-panel g-panel-pad" style="margin-bottom:24px;">
+  <summary style="cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--g-muted);">Nuevo empleado</summary>
+  <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:16px;align-items:end;">
+    {% csrf_token %}
+    <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input name="name" required maxlength="150" value="{{ e.name }}" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Documento</span><input name="document" maxlength="30" value="{{ e.document }}" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Cargo</span><select name="position" class="g-select">{% for v, l in positions %}<option value="{{ v }}" {% if e.position == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Salario mensual</span><input name="monthly_salary" type="number" min="0" step="1" value="{{ e.monthly_salary|floatformat:0 }}" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Valor hora (si es por horas)</span><input name="hourly_rate" type="number" min="0" step="1" value="{{ e.hourly_rate|floatformat:0 }}" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">PIN para marcar{% if e.pin_hash %} (vacío = no cambiar){% endif %}</span><input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="off" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Usuario (propinas)</span><select name="user" class="g-select"><option value="">—</option>{% for u in users %}<option value="{{ u.pk }}" {% if e.user_id == u.pk %}selected{% endif %}>{{ u.email }}</option>{% endfor %}</select></label>
+    <div><button type="submit" class="g-btn g-btn-primary">Crear</button></div>
+  </form>
+</details>
+<div class="g-table-wrap"><table class="g-table" data-testid="employees">
+  <thead><tr><th>Empleado</th><th>Cargo</th><th>Pago</th><th>PIN</th><th>Estado</th></tr></thead>
+  <tbody>
+  {% for emp in employees %}
+    <tr>
+      <td><a href="{% url 'employee_detail' emp.pk %}"><strong>{{ emp.name }}</strong></a>{% if emp.user %} <span class="g-muted">· {{ emp.user.email }}</span>{% endif %}</td>
+      <td>{{ emp.get_position_display }}</td>
+      <td>{% if emp.hourly_rate %}{{ emp.hourly_rate|floatformat:0|peso }}/h{% else %}{{ emp.monthly_salary|floatformat:0|peso }}/mes{% endif %}</td>
+      <td>{% if emp.pin_hash %}Sí{% else %}<span class="g-muted">Sin PIN</span>{% endif %}</td>
+      <td>{% if not emp.is_active %}<span class="g-muted">Inactivo</span>{% elif emp.pk in working %}<span class="g-badge">Trabajando</span>{% else %}—{% endif %}</td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="g-muted">Aún no hay empleados.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

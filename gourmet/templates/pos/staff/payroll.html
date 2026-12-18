@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Liquidación | Gourmet{% endblock %}
+{% block container_class %}g-container-wide{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Personal</p><h1>Liquidación</h1></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'clock' %}" class="g-btn g-btn-secondary g-btn-sm">Marcar</a>
+    <a href="{% url 'employee_list' %}" class="g-btn g-btn-secondary g-btn-sm">Empleados</a>
+    <a href="{% url 'schedule' %}" class="g-btn g-btn-secondary g-btn-sm">Horarios</a>
+    <a href="{% url 'payroll' %}" class="g-btn g-btn-secondary g-btn-sm">Liquidación</a>
+  </div>
+</div>
+
+<form method="get" style="display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:20px;">
+  <label class="g-field" style="margin:0;"><span class="g-label">Desde</span><input type="date" name="start" value="{{ start|date:'Y-m-d' }}" class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">Hasta</span><input type="date" name="end" value="{{ end|date:'Y-m-d' }}" class="g-input"></label>
+  <button type="submit" class="g-btn g-btn-secondary">Calcular</button>
+  <a href="?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}&format=xlsx" class="g-btn g-btn-secondary">Descargar Excel</a>
+</form>
+<div class="g-table-wrap"><table class="g-table" data-testid="payroll">
+  <thead><tr><th>Empleado</th><th>Horas</th><th>Extra</th><th style="text-align:right;">Básico</th><th style="text-align:right;">Extras</th><th style="text-align:right;">Propinas</th><th style="text-align:right;">Total</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a href="{% url 'employee_detail' r.employee.pk %}"><strong>{{ r.employee.name }}</strong></a>{% if r.open_entries %} <span class="g-badge" style="background:var(--color-warning);color:#fff;">{{ r.open_entries }} sin salida</span>{% endif %}</td>
+      <td>{{ r.hours }}</td>
+      <td>{{ r.overtime_hours }}</td>
+      <td style="text-align:right;">{{ r.base|floatformat:0|peso }}</td>
+      <td style="text-align:right;">{{ r.overtime_pay|floatformat:0|peso }}</td>
+      <td style="text-align:right;">{{ r.tips|floatformat:0|peso }}</td>
+      <td style="text-align:right;font-weight:600;">{{ r.total|floatformat:0|peso }}</td>
+    </tr>
+  {% empty %}<tr><td colspan="7" class="g-muted">No hay empleados activos.</td></tr>{% endfor %}
+  </tbody>
+  {% if rows %}<tfoot><tr><td colspan="6" style="text-align:right;">Total</td><td style="text-align:right;font-weight:700;">{{ grand_total|floatformat:0|peso }}</td></tr></tfoot>{% endif %}
+</table></div>
+{% if unassigned_tips %}<p class="g-muted" style="margin-top:12px;">Propinas sin empleado asignado en el periodo (órdenes por QR o de usuarios sin ficha): <strong>{{ unassigned_tips|floatformat:0|peso }}</strong>.</p>{% endif %}
+<p class="g-muted" style="margin-top:12px;font-size:13px;">Estimado operativo: básico proporcional a los días del periodo, horas extra sobre {{ settings_weekly }} h por semana. No incluye prestaciones ni seguridad social; la nómina legal la liquida el contador.</p>
+{% endblock %}

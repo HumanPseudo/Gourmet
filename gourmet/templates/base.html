@@ -37,6 +37,7 @@
         <nav class="g-nav" aria-label="Principal">
           {% if user.is_authenticated %}
             {% if user.is_staff %}
+              <a class="g-nav-link" href="{% url 'clock' %}">Marcar</a>
               {% if user.is_admin or user.is_waiter %}
                 <a class="g-nav-link" href="{% url 'pos' %}">POS</a>
               {% endif %}
@@ -55,6 +56,7 @@
                 <a class="g-nav-link" href="{% url 'dashboard' %}">Dashboard</a>
                 <a class="g-nav-link" href="{% url 'inventory_list' %}">Inventario</a>
                 <a class="g-nav-link" href="{% url 'accounts_overview' %}">Cartera</a>
+                <a class="g-nav-link" href="{% url 'employee_list' %}">Personal</a>
               {% endif %}
               {% if user.is_superuser %}
                 <a class="g-nav-link" href="{% url 'superadmin_dashboard' %}">Plataforma</a>
