@@ -34,6 +34,8 @@ class TableAPITests(TestCase):
         return {"status": response.status_code, "data": response.json()}
 
     def _get(self, path: str) -> dict:
+        # Public reads are scoped by host or session; the superuser is unscoped.
+        self.client.force_login(self.admin)
         response = self.client.get(path)
         return {"status": response.status_code, "data": response.json()}
 

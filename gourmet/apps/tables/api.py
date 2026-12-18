@@ -3,14 +3,15 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
 from ninja import Router
 from ninja.pagination import paginate
 
 from gourmet.apps.accounts.auth import AdminTokenAuth
-from gourmet.apps.accounts.tenancy import current_tenant
+from gourmet.apps.accounts.tenancy import current_tenant, is_anonymous_unscoped
 from gourmet.apps.schemas import MessageOut
 
+from .models import Table
 from .schemas import TableIn, TableOut
 from .services import TableService
 
@@ -23,6 +24,8 @@ router = Router(auth=None)
 @router.get("", response=list[TableOut], summary="List all tables")
 @paginate
 def list_tables(request: HttpRequest) -> Any:
+    if is_anonymous_unscoped(request):
+        return Table.objects.none()
     tenant = current_tenant(request)
     return TableService.list(tenant=tenant)
 
@@ -46,6 +49,8 @@ def create_table(
 
 @router.get("/{table_id}", response=TableOut, summary="Get table by ID")
 def get_table(request: HttpRequest, table_id: UUID) -> TableOut:
+    if is_anonymous_unscoped(request):
+        raise Http404
     tenant = current_tenant(request)
     return TableOut.model_validate(TableService.get(table_id, tenant=tenant))
 

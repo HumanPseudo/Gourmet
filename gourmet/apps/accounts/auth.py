@@ -3,14 +3,14 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from ninja.errors import HttpError
 from ninja.security import HttpBearer, SessionAuth
 
 from .models import AuthToken
-from .tenancy import tenant_has_module
+from .tenancy import guard_tenant_kwargs, tenant_has_module
 
 
 class TokenAuth(HttpBearer):
@@ -31,6 +31,12 @@ class TokenAuth(HttpBearer):
         if not user.is_active:
             return None
         setattr(request, "tenant", getattr(user, "tenant", None))  # noqa: B010
+        match = getattr(request, "resolver_match", None)
+        if match is not None:
+            try:
+                guard_tenant_kwargs(user, match.kwargs)
+            except Http404:
+                raise HttpError(404, "Not found") from None
         return user
 
 

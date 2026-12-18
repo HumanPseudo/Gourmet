@@ -110,6 +110,7 @@ def employee_list(request):
         "pos/staff/employees.html",
         {
             "employees": employees,
+            "e": Employee(),
             "working": working,
             "positions": Employee.Position.choices,
             "users": _users(request),
