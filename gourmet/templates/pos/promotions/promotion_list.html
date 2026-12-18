@@ -16,9 +16,9 @@
     <label class="g-field" style="margin:0;grid-column:span 2;"><span class="g-label">Nombre</span><input name="name" required maxlength="100" class="g-input" placeholder="Happy hour cócteles"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Tipo</span>
       <select name="kind" class="g-select">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
-    <label class="g-field" style="margin:0;"><span class="g-label">Valor (% o $)</span><input name="value" type="number" step="0.01" min="0.01" required class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Valor (%, $ o precio del combo)</span><input name="value" type="number" step="0.01" min="0.01" required class="g-input"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Código (cupón)</span><input name="code" maxlength="30" class="g-input" placeholder="Vacío = automática"></label>
-    <label class="g-field" style="margin:0;"><span class="g-label">Categoría</span>
+    <label class="g-field" style="margin:0;"><span class="g-label">Categoría (compra)</span>
       <select name="category" class="g-select"><option value="">Toda la orden</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Desde (hora)</span><input name="start_time" type="time" class="g-input"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Hasta (hora)</span><input name="end_time" type="time" class="g-input"></label>
@@ -26,6 +26,29 @@
     <label class="g-field" style="margin:0;"><span class="g-label">Vigente hasta</span><input name="valid_until" type="date" class="g-input"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Clientes con ≥ visitas</span><input name="min_visits" type="number" min="0" class="g-input" placeholder="0 = todos"></label>
     <label class="g-field" style="margin:0;"><span class="g-label">Máx. usos</span><input name="max_uses" type="number" min="1" class="g-input" placeholder="Sin límite"></label>
+    <fieldset data-testid="condition-fields" style="grid-column:1/-1;border:1px solid var(--g-line,#ddd);border-radius:8px;padding:10px;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">
+      <legend class="g-label" style="padding:0 4px;">Condiciones extra (se deben cumplir todas)</legend>
+      <label class="g-field" style="margin:0;grid-column:span 2;"><span class="g-label">Acción del cliente (la confirma el mesero)</span><input name="requirement" maxlength="150" class="g-input" placeholder="Síguenos en Instagram @turestaurante"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Mínimo de personas</span><input name="min_guests" type="number" min="0" max="99" class="g-input" placeholder="0 = sin mínimo"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Gasto mínimo ($)</span><input name="min_subtotal" type="number" min="0" step="100" class="g-input" placeholder="0 = sin mínimo"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Canal</span><select name="channel" class="g-select"><option value="">Todos</option><option value="pos">Solo en caja</option><option value="qr">Solo pedidos por QR</option></select></label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:14px;"><input type="checkbox" name="birthday_only"> Semana de cumpleaños</label>
+    </fieldset>
+    <fieldset data-testid="buy-get-fields" style="grid-column:1/-1;border:1px solid var(--g-line,#ddd);border-radius:8px;padding:10px;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">
+      <legend class="g-label" style="padding:0 4px;">Compra X, lleva Y — 2x1: compra 1, lleva 1, valor 100 · 3x2: compra 2, lleva 1, valor 100 · segunda a mitad: valor 50</legend>
+      <label class="g-field" style="margin:0;"><span class="g-label">Compra (cantidad)</span><input name="buy_qty" type="number" min="1" max="99" value="1" class="g-input"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Producto que compra</span><select name="product" class="g-select"><option value="">Según categoría</option>{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Lleva (cantidad)</span><input name="get_qty" type="number" min="1" max="99" value="1" class="g-input"></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">Producto que lleva</span><select name="get_product" class="g-select"><option value="">El mismo</option>{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+      <label class="g-field" style="margin:0;"><span class="g-label">o categoría que lleva</span><select name="get_category" class="g-select"><option value="">—</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+    </fieldset>
+    <fieldset data-testid="combo-fields" style="grid-column:1/-1;border:1px solid var(--g-line,#ddd);border-radius:8px;padding:10px;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;">
+      <legend class="g-label" style="padding:0 4px;">Combo a precio fijo — el valor es el precio del combo</legend>
+      {% for n in combo_rows %}
+        <label class="g-field" style="margin:0;"><span class="g-label">Producto {{ n }}</span><select name="combo_product_{{ n }}" class="g-select"><option value="">—</option>{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+        <label class="g-field" style="margin:0;"><span class="g-label">Cantidad</span><input name="combo_qty_{{ n }}" type="number" min="1" max="99" value="1" class="g-input"></label>
+      {% endfor %}
+    </fieldset>
     <fieldset style="grid-column:1/-1;border:none;padding:0;margin:0;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
       <span class="g-label" style="margin:0;">Días (vacío = todos)</span>
       {% for num, label in weekdays %}<label style="display:flex;gap:4px;align-items:center;font-size:14px;"><input type="checkbox" name="weekdays" value="{{ num }}"> {{ label }}</label>{% endfor %}
@@ -39,8 +62,8 @@
   <tbody>
   {% for p in promotions %}
     <tr>
-      <td><strong>{{ p.name }}</strong>{% if p.code %} <span class="g-badge" style="font-size:11px;">{{ p.code }}</span>{% endif %}<div class="g-muted" style="font-size:12px;">{% if p.category %}Solo {{ p.category.name }}{% else %}Toda la orden{% endif %}{% if p.min_visits %} · clientes con {{ p.min_visits }}+ visitas{% endif %}</div></td>
-      <td style="white-space:nowrap;">{% if p.kind == "percent" %}{{ p.value|floatformat:"-2" }}%{% else %}{{ p.value|floatformat:0|peso }}{% endif %}</td>
+      <td><strong>{{ p.name }}</strong>{% if p.code %} <span class="g-badge" style="font-size:11px;">{{ p.code }}</span>{% endif %}<div class="g-muted" style="font-size:12px;">{% if p.kind == "buy_get" or p.kind == "combo" %}{{ p.summary }}{% elif p.category %}Solo {{ p.category.name }}{% else %}Toda la orden{% endif %}{% for c in p.conditions %} · {{ c }}{% endfor %}</div></td>
+      <td style="white-space:nowrap;">{% if p.kind == "percent" %}{{ p.value|floatformat:"-2" }}%{% elif p.kind == "buy_get" %}{{ p.buy_qty }}+{{ p.get_qty }}{% if p.value < 100 %} ({{ p.value|floatformat:"-2" }}%){% endif %}{% else %}{{ p.value|floatformat:0|peso }}{% endif %}</td>
       <td style="font-size:13px;">{{ p.weekday_labels }}{% if p.start_time %} · {{ p.start_time|time:"H:i" }}–{{ p.end_time|time:"H:i" }}{% endif %}{% if p.valid_from or p.valid_until %}<div class="g-muted">{{ p.valid_from|date:"d/m/Y"|default:"…" }} → {{ p.valid_until|date:"d/m/Y"|default:"…" }}</div>{% endif %}</td>
       <td>{{ p.uses }}{% if p.max_uses %} / {{ p.max_uses }}{% endif %}</td>
       <td>

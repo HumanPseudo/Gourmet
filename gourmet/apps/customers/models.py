@@ -31,6 +31,7 @@ class Customer(models.Model):
     name: models.CharField[str, str] = models.CharField(max_length=150)
     phone: models.CharField[str, str] = models.CharField(max_length=20)
     email: models.EmailField[str, str] = models.EmailField(blank=True, default="")
+    birthday: models.DateField[Any, Any] = models.DateField(null=True, blank=True)
     allergies: models.CharField[str, str] = models.CharField(
         max_length=255, blank=True, default=""
     )

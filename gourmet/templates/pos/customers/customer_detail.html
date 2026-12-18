@@ -18,6 +18,7 @@
   {% csrf_token %}
   <label class="g-field" style="margin:0;"><span class="g-label">Nombre</span><input name="name" value="{{ customer.name }}" maxlength="150" required class="g-input"></label>
   <label class="g-field" style="margin:0;"><span class="g-label">Email</span><input name="email" type="email" value="{{ customer.email }}" class="g-input"></label>
+  <label class="g-field" style="margin:0;"><span class="g-label">Cumpleaños</span><input name="birthday" type="date" value="{{ customer.birthday|date:'Y-m-d' }}" class="g-input"></label>
   <label class="g-field" style="margin:0;grid-column:1/-1;"><span class="g-label">Alergias (salen en la comanda de cocina)</span><input name="allergies" value="{{ customer.allergies }}" maxlength="255" class="g-input" placeholder="Maní, mariscos…"></label>
   <label class="g-field" style="margin:0;grid-column:1/-1;"><span class="g-label">Notas y preferencias</span><textarea name="notes" rows="3" class="g-input">{{ customer.notes }}</textarea></label>
   <div><button type="submit" class="g-btn g-btn-primary">Guardar</button></div>

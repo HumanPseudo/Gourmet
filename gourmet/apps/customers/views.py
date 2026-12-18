@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -56,6 +58,13 @@ def customer_detail(request, customer_id):
         customer.name = request.POST.get("name", customer.name).strip()[:150]
         customer.email = request.POST.get("email", "").strip()[:254]
         customer.allergies = request.POST.get("allergies", "").strip()[:255]
+        try:
+            raw_birthday = request.POST.get("birthday", "")
+            customer.birthday = (
+                date.fromisoformat(raw_birthday) if raw_birthday else None
+            )
+        except ValueError:
+            messages.error(request, "Fecha de cumpleaños inválida")
         customer.notes = request.POST.get("notes", "").strip()
         customer.save()
         log_audit(request, "customer.updated", customer.phone)

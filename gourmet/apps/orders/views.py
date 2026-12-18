@@ -30,7 +30,7 @@ from gourmet.apps.menu.services import (
 from gourmet.apps.tables.models import Table, TableLayout
 from gourmet.apps.tables.services import TableService
 
-from .models import DailyClose, Invoice, Order, OrderItem, Payment
+from .models import DailyClose, Invoice, Order, OrderItem, Payment, Promotion
 from .services import OrderService
 
 # Anonymous QR ordering: cap new orders per table to stop scripted floods.
@@ -495,6 +495,9 @@ def order_detail(request, order_id):
             "order": order,
             "total_paid": total_paid,
             "pending": order.total - total_paid,
+            "action_promotions": Promotion.objects.filter(
+                is_active=True, tenant=order.tenant
+            ).exclude(requirement=""),
         },
     )
 
