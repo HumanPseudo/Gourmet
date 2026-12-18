@@ -248,3 +248,124 @@ class LoyaltyTests(TestCase):
         page = self.client.get(reverse("customer_detail", args=[self.customer.pk]))
         assert page.status_code == 200
         assert b"customer-points" in page.content
+
+
+class CreditTests(TestCase):
+    def setUp(self) -> None:
+        self.tenant = Tenant.objects.create(name="Casa", slug="casa")
+        self.customer = Customer.objects.create(
+            tenant=self.tenant,
+            name="Ana",
+            phone="3001112233",
+            credit_limit=Decimal("100000"),
+        )
+        self.product = Product.objects.create(
+            tenant=self.tenant,
+            category=Category.objects.create(tenant=self.tenant, name="C"),
+            name="Plato",
+            price=Decimal("30000"),
+        )
+        self.admin = User.objects.create_superuser(email="cr@test.com", password="x")
+
+    def _order(self, customer=None) -> Order:
+        order = OrderService.create(table_id=None, tenant=self.tenant)
+        order.customer = customer or self.customer
+        order.save(update_fields=["customer"])
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            quantity=1,
+            product_price=self.product.price,
+            status=OrderItem.Status.SERVED,
+        )
+        return OrderService.checkout(order.pk, tenant=self.tenant)
+
+    def test_credit_sale_and_abono_update_balance_and_statement(self) -> None:
+        from .credit import balance, customer_statement, register_payment
+
+        order = self._order()
+        OrderService.pay(order.pk, "credit", order.total, "", tenant=self.tenant)
+        assert balance(self.customer) == Decimal("30000.00")
+        register_payment(self.customer, Decimal("10000"), "cash", "", self.admin)
+        assert balance(self.customer) == Decimal("20000.00")
+        lines = customer_statement(self.customer)
+        assert [line.balance for line in lines] == [Decimal("30000"), Decimal("20000")]
+        try:
+            register_payment(self.customer, Decimal("25000"), "cash", "", self.admin)
+            raise AssertionError("overpayment accepted")
+        except ValueError:
+            pass
+
+    def test_credit_respects_limit_and_requires_customer(self) -> None:
+        self.customer.credit_limit = Decimal("50000")
+        self.customer.save()
+        first = self._order()
+        OrderService.pay(first.pk, "credit", first.total, "", tenant=self.tenant)
+        second = self._order()
+        try:
+            OrderService.pay(second.pk, "credit", second.total, "", tenant=self.tenant)
+            raise AssertionError("over the limit")
+        except ValueError as exc:
+            assert "Cupo disponible" in str(exc)
+        stranger = Customer.objects.create(tenant=self.tenant, name="B", phone="3009")
+        third = self._order(customer=stranger)
+        try:
+            OrderService.pay(third.pk, "credit", third.total, "", tenant=self.tenant)
+            raise AssertionError("no credit limit")
+        except ValueError:
+            pass
+
+    def test_close_report_counts_cash_abonos_not_credit(self) -> None:
+        from gourmet.apps.orders.views import _close_summary
+
+        from .credit import register_payment
+
+        order = self._order()
+        OrderService.pay(order.pk, "credit", order.total, "", tenant=self.tenant)
+        OrderService.close(order.pk, tenant=self.tenant)
+        register_payment(self.customer, Decimal("5000"), "cash", "", self.admin)
+        summary = _close_summary(timezone.localdate(), self.tenant)
+        assert summary["total_cash"] == Decimal("5000.00")
+        assert summary["collected"] == Decimal("5000.00")
+        assert ("A crédito (por cobrar)", Decimal("30000.00")) in summary["by_method"]
+
+    def test_overview_views_and_reminder(self) -> None:
+        self.client.force_login(self.admin)
+        order = self._order()
+        OrderService.pay(order.pk, "credit", order.total, "", tenant=self.tenant)
+        page = self.client.get(reverse("accounts_overview"))
+        assert page.status_code == 200
+        assert page.context["total_receivable"] == Decimal("30000.00")
+        reminder = self.client.post(
+            reverse("customer_balance_reminder", args=[self.customer.pk])
+        )
+        assert reminder["Location"].startswith("https://wa.me/573001112233?text=")
+        self.client.post(
+            reverse("customer_credit", args=[self.customer.pk]),
+            {"action": "payment", "amount": "30000", "method": "transfer"},
+        )
+        detail = self.client.get(reverse("customer_detail", args=[self.customer.pk]))
+        assert detail.context["credit_balance"] == Decimal("0.00")
+        assert len(detail.context["statement"]) == 2
+        self.client.post(
+            reverse("customer_credit", args=[self.customer.pk]),
+            {"action": "limit", "credit_limit": "0"},
+        )
+        self.customer.refresh_from_db()
+        assert self.customer.credit_limit == Decimal("0")
+
+    def test_waiter_cannot_manage_credit(self) -> None:
+        waiter = User.objects.create_user(
+            email="w@test.com",
+            password="x",
+            tenant=self.tenant,
+            is_staff=True,
+            role=Role.objects.create(tenant=self.tenant, name="waiter"),
+        )
+        self.client.force_login(waiter)
+        self.client.post(
+            reverse("customer_credit", args=[self.customer.pk]),
+            {"action": "limit", "credit_limit": "999999"},
+        )
+        self.customer.refresh_from_db()
+        assert self.customer.credit_limit == Decimal("100000")

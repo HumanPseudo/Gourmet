@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from django.db import models
@@ -35,6 +36,12 @@ class Customer(models.Model):
     )
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
     points: models.IntegerField[int, int] = models.IntegerField(default=0)
+    credit_limit: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        help_text="Cupo para ventas a crédito; 0 = sin crédito",
+    )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
 
@@ -93,3 +100,31 @@ class LoyaltyEntry(models.Model):
 
     def __str__(self) -> str:
         return f"{self.customer} {self.points:+d}"
+
+
+class CustomerPayment(models.Model):
+    """A payment (abono) against the customer's credit balance."""
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    customer: models.ForeignKey[Customer, Customer] = models.ForeignKey(
+        Customer, on_delete=models.CASCADE, related_name="credit_payments"
+    )
+    amount: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=12, decimal_places=2
+    )
+    method: models.CharField[str, str] = models.CharField(max_length=16)
+    reference: models.CharField[str, str] = models.CharField(
+        max_length=100, blank=True, default=""
+    )
+    created_by: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.customer} abono {self.amount}"

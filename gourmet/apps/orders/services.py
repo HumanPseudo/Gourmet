@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from gourmet.apps.customers.loyalty import points_value
 from gourmet.apps.customers.loyalty import settle as settle_loyalty
+from gourmet.apps.customers.models import Customer
 from gourmet.apps.inventory.models import InventoryMovement, ProductRecipe
 from gourmet.apps.menu.models import Product
 from gourmet.apps.menu.services import MenuOptionService
@@ -467,9 +468,19 @@ class OrderService:
         qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
         if tenant is not None:
             qs = qs.filter(tenant=tenant)
-        order = get_object_or_404(qs)
+        order = get_object_or_404(qs.select_related("customer"))
         if amount <= 0:
             raise ValueError("Payment amount must be positive")
+        if method == Payment.Method.CREDIT:
+            from gourmet.apps.customers.credit import can_charge
+
+            if order.customer is not None:
+                Customer.objects.select_for_update().get(pk=order.customer.pk)
+            reason = can_charge(order.customer, amount)
+            if reason:
+                raise ValueError(reason)
+            if tip:
+                raise ValueError("La propina no se puede dejar a crédito")
         return Payment.objects.create(
             order=order,
             method=method,

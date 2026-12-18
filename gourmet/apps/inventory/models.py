@@ -153,6 +153,9 @@ class Supplier(models.Model):
     )
     email: models.EmailField[str, str] = models.EmailField(blank=True, default="")
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
+    payment_terms_days: models.PositiveIntegerField[int, int] = (
+        models.PositiveIntegerField(default=0, help_text="Días de plazo para pagar")
+    )
     is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
 
@@ -197,6 +200,7 @@ class PurchaseOrder(models.Model):
     received_at: models.DateTimeField[Any, Any] = models.DateTimeField(
         null=True, blank=True
     )
+    due_date: models.DateField[Any, Any] = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -246,3 +250,29 @@ class PurchaseOrderLine(models.Model):
             else (self.quantity)
         )
         return qty * self.unit_cost
+
+
+class SupplierPayment(models.Model):
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    supplier: models.ForeignKey[Supplier, Supplier] = models.ForeignKey(
+        Supplier, on_delete=models.CASCADE, related_name="payments"
+    )
+    amount: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=12, decimal_places=2
+    )
+    method: models.CharField[str, str] = models.CharField(max_length=16)
+    reference: models.CharField[str, str] = models.CharField(
+        max_length=100, blank=True, default=""
+    )
+    created_by: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.supplier} pago {self.amount}"

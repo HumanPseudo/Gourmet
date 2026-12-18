@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Cartera | Gourmet{% endblock %}
+{% block content %}
+<div style="margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <p class="g-eyebrow">Gestión</p><h1>Cartera</h1>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:28px;">
+  <div class="g-stat"><div class="g-stat-label">Por cobrar a clientes</div><div class="g-stat-value" data-testid="total-receivable">{{ total_receivable|floatformat:0|peso }}</div></div>
+  <div class="g-stat"><div class="g-stat-label">Por pagar a proveedores</div><div class="g-stat-value" data-testid="total-payable">{{ total_payable|floatformat:0|peso }}</div></div>
+</div>
+
+<h2 style="font-size:1.4rem;margin-bottom:12px;">Por cobrar</h2>
+<div class="g-table-wrap" style="margin-bottom:32px;"><table class="g-table" data-testid="receivables">
+  <thead><tr><th>Cliente</th><th>Teléfono</th><th>Debe desde</th><th style="text-align:right;">Saldo</th><th></th></tr></thead>
+  <tbody>
+  {% for r in receivable %}
+    <tr>
+      <td><a href="{% url 'customer_detail' r.customer.pk %}"><strong>{{ r.customer.name }}</strong></a></td>
+      <td>{{ r.customer.phone }}</td>
+      <td>{{ r.since|date:"d/m/Y" }} <span class="g-muted">({{ r.days }} días)</span></td>
+      <td style="text-align:right;font-weight:600;">{{ r.balance|floatformat:0|peso }}</td>
+      <td style="text-align:right;">
+        <form method="post" action="{% url 'customer_balance_reminder' r.customer.pk %}" target="_blank" style="margin:0;">{% csrf_token %}<button type="submit" class="g-btn g-btn-secondary g-btn-sm">Recordar por WhatsApp</button></form>
+      </td>
+    </tr>
+  {% empty %}<tr><td colspan="5" class="g-muted">Nadie debe. Activa el crédito de un cliente desde su ficha.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+
+<h2 style="font-size:1.4rem;margin-bottom:12px;">Por pagar</h2>
+<div class="g-table-wrap"><table class="g-table" data-testid="payables">
+  <thead><tr><th>Proveedor</th><th>Compra más antigua sin pagar</th><th>Vence</th><th style="text-align:right;">Saldo</th></tr></thead>
+  <tbody>
+  {% for r in payable %}
+    <tr>
+      <td><a href="{% url 'supplier_detail' r.supplier.pk %}"><strong>{{ r.supplier.name }}</strong></a></td>
+      <td>{{ r.since|date:"d/m/Y" }}</td>
+      <td>{% if r.due %}{{ r.due|date:"d/m/Y" }}{% if r.overdue > 0 %} <span class="g-badge" style="background:var(--color-danger);color:#fff;">vencida hace {{ r.overdue }} días</span>{% endif %}{% else %}—{% endif %}</td>
+      <td style="text-align:right;font-weight:600;">{{ r.balance|floatformat:0|peso }}</td>
+    </tr>
+  {% empty %}<tr><td colspan="4" class="g-muted">No hay deudas con proveedores.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

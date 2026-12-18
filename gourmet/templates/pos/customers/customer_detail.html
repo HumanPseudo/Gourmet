@@ -53,6 +53,41 @@
 </div>
 
 {% if user.is_admin or user.is_superuser %}
+<section class="g-panel" style="margin-top:24px;" data-testid="customer-account">
+  <div class="g-panel-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+    <h3 style="font-size:1.35rem;">Cuenta a crédito</h3>
+    <span>Saldo: <strong data-testid="credit-balance">{{ credit_balance|floatformat:0|peso }}</strong> · Cupo {{ customer.credit_limit|floatformat:0|peso }}</span>
+  </div>
+  <div style="padding:8px 24px 20px;display:grid;gap:16px;">
+    {% if user.is_superuser or user.is_admin %}
+    <div style="display:flex;gap:16px;flex-wrap:wrap;">
+      <form method="post" action="{% url 'customer_credit' customer.pk %}" style="display:flex;gap:6px;align-items:end;margin:0;">{% csrf_token %}
+        <input type="hidden" name="action" value="limit">
+        <label class="g-field" style="margin:0;"><span class="g-label">Cupo de crédito</span><input name="credit_limit" type="number" min="0" step="1000" value="{{ customer.credit_limit|floatformat:0 }}" class="g-input" style="width:140px;"></label>
+        <button type="submit" class="g-btn g-btn-secondary g-btn-sm">Guardar cupo</button>
+      </form>
+      {% if credit_balance > 0 %}
+      <form method="post" action="{% url 'customer_credit' customer.pk %}" style="display:flex;gap:6px;align-items:end;margin:0;flex-wrap:wrap;">{% csrf_token %}
+        <input type="hidden" name="action" value="payment">
+        <label class="g-field" style="margin:0;"><span class="g-label">Abono</span><input name="amount" type="number" min="1" step="0.01" max="{{ credit_balance|stringformat:'s' }}" value="{{ credit_balance|stringformat:'s' }}" class="g-input" style="width:140px;" required></label>
+        <select name="method" class="g-select"><option value="cash">Efectivo</option><option value="transfer">Transferencia</option><option value="card">Tarjeta</option><option value="other">Otro</option></select>
+        <input name="reference" placeholder="Referencia" class="g-input" style="width:140px;">
+        <button type="submit" class="g-btn g-btn-primary g-btn-sm">Registrar abono</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="g-table-wrap"><table class="g-table" data-testid="statement">
+    <thead><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right;">Cargo</th><th style="text-align:right;">Abono</th><th style="text-align:right;">Saldo</th></tr></thead>
+    <tbody>
+    {% for l in statement %}
+      <tr><td>{{ l.when|date:"d/m/Y" }}</td><td>{% if l.url %}<a href="{{ l.url }}">{{ l.concept }}</a>{% else %}{{ l.concept }}{% endif %}</td><td style="text-align:right;">{% if l.charge %}{{ l.charge|floatformat:0|peso }}{% endif %}</td><td style="text-align:right;">{% if l.payment %}{{ l.payment|floatformat:0|peso }}{% endif %}</td><td style="text-align:right;font-weight:600;">{{ l.balance|floatformat:0|peso }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="g-muted">Sin movimientos.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  </div>
+</section>
+
 <form method="post" action="{% url 'customer_delete' customer.pk %}" data-confirm="¿Eliminar los datos personales de {{ customer.name }}? Sus pedidos quedan sin nombre." style="margin-top:32px;">
   {% csrf_token %}
   <button type="submit" class="g-btn g-btn-ghost g-btn-sm" style="color:var(--color-danger);">Eliminar datos del cliente (Ley 1581)</button>

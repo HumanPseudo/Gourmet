@@ -368,3 +368,41 @@ class PurchasingTests(TestCase):
             ).status_code
             == 404
         )
+
+
+class PayablesTests(PurchasingTests):
+    def test_received_purchase_creates_debt_with_due_date(self) -> None:
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from .payables import balance, payables, register_payment
+        from .purchasing import receive
+
+        self.supplier.payment_terms_days = 15
+        self.supplier.save()
+        po = self._po(qty="10", cost="5000")
+        receive(po, {})
+        po.refresh_from_db()
+        assert po.due_date == timezone.localdate() + timedelta(days=15)
+        assert balance(self.supplier) == self.D("50000.00")
+        rows = payables(type(self.supplier).objects.all())
+        assert rows[0]["due"] == po.due_date
+        register_payment(self.supplier, self.D("20000"), "transfer", "T1", self.admin)
+        assert balance(self.supplier) == self.D("30000.00")
+        try:
+            register_payment(self.supplier, self.D("40000"), "cash", "", self.admin)
+            raise AssertionError("overpayment accepted")
+        except ValueError:
+            pass
+
+    def test_supplier_payment_view(self) -> None:
+        from .purchasing import receive
+
+        receive(self._po(qty="2", cost="5000"), {})
+        self.client.post(
+            reverse("supplier_payment", args=[self.supplier.pk]),
+            {"amount": "10000", "method": "cash"},
+        )
+        page = self.client.get(reverse("supplier_detail", args=[self.supplier.pk]))
+        assert page.context["balance"] == self.D("0")

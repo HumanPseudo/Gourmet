@@ -8,6 +8,8 @@ from gourmet.apps.accounts.audit import log_audit
 from gourmet.apps.accounts.auth import role_required
 from gourmet.apps.accounts.tenancy import current_tenant
 
+from .credit import balance as credit_balance
+from .credit import customer_statement
 from .loyalty import points_value
 from .models import normalize_phone
 from .services import find_or_create, scoped, with_stats
@@ -70,6 +72,8 @@ def customer_detail(request, customer_id):
             "reservations": reservations,
             "loyalty": customer.loyalty_entries.select_related("order")[:30],
             "points_value": points_value(customer.tenant, customer.points),
+            "statement": customer_statement(customer)[-30:],
+            "credit_balance": credit_balance(customer),
         },
     )
 

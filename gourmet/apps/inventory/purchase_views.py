@@ -14,7 +14,7 @@ from gourmet.apps.accounts.auth import role_required
 from gourmet.apps.accounts.tenancy import current_tenant
 from gourmet.apps.reservations.views import whatsapp_number
 
-from . import purchasing
+from . import payables, purchasing
 from .models import InventoryItem, PurchaseOrder, PurchaseOrderLine, Supplier
 from .services import InventoryService
 
@@ -76,6 +76,8 @@ def supplier_detail(request, supplier_id):
         ):
             setattr(supplier, field, request.POST.get(field, "").strip()[:limit])
         supplier.notes = request.POST.get("notes", "").strip()
+        terms = request.POST.get("payment_terms_days", "").strip()
+        supplier.payment_terms_days = int(terms) if terms.isdigit() else 0
         supplier.is_active = request.POST.get("is_active") == "on"
         if not supplier.name:
             messages.error(request, "El proveedor necesita un nombre.")
@@ -84,6 +86,7 @@ def supplier_detail(request, supplier_id):
             messages.success(request, "Proveedor actualizado")
         return redirect("supplier_detail", supplier_id=supplier.pk)
     orders = supplier.purchase_orders.prefetch_related("lines")
+    statement = payables.supplier_statement(supplier)
     received_total = sum(
         (po.total for po in orders if po.status == PurchaseOrder.Status.RECEIVED),
         Decimal("0"),
@@ -91,7 +94,13 @@ def supplier_detail(request, supplier_id):
     return render(
         request,
         "pos/inventory/supplier_detail.html",
-        {"supplier": supplier, "orders": orders, "received_total": received_total},
+        {
+            "supplier": supplier,
+            "orders": orders,
+            "received_total": received_total,
+            "statement": statement[-30:],
+            "balance": statement[-1].balance if statement else Decimal("0"),
+        },
     )
 
 

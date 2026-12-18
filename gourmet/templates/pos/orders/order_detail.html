@@ -52,6 +52,7 @@
           <option value="card">Tarjeta</option>
           <option value="transfer">Transferencia</option>
           <option value="other">Otro</option>
+          {% if order.customer and order.customer.credit_limit > 0 %}<option value="credit">A crédito ({{ order.customer.name }})</option>{% endif %}
         </select>
       </div>
       <div>
