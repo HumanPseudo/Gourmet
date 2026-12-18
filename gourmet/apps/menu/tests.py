@@ -156,3 +156,46 @@ class MenuAPITests(TestCase):
             **headers,  # type: ignore[arg-type]
         )
         assert response.status_code == 401
+
+
+class TenantMediaPathTests(TestCase):
+    """Uploaded files live under tenants/<slug>/ so restaurants stay apart."""
+
+    def test_product_image_and_badge_go_under_tenant_folder(self) -> None:
+        from gourmet.apps.accounts.models import Tenant
+        from gourmet.apps.menu.models import (
+            ProductTag,
+            badge_icon_upload_to,
+            menu_image_upload_to,
+        )
+
+        tenant = Tenant.objects.create(name="Casa", slug="casa")
+        cat = Category.objects.create(tenant=tenant, name="Platos Fuertes")
+        product = Product(tenant=tenant, category=cat, name="Bandeja Paisa")
+        path = menu_image_upload_to(product, "foto.JFIF")
+        assert path.startswith("tenants/casa/menu/platos-fuertes/bandeja-paisa-")
+        assert path.endswith(".jpg")
+        tag = ProductTag(tenant=tenant, name="Vegano", slug="vegano")
+        assert badge_icon_upload_to(tag, "v.svg") == "tenants/casa/badges/vegano.svg"
+
+    def test_rows_without_tenant_go_to_shared(self) -> None:
+        from gourmet.apps.menu.models import (
+            ProductTag,
+            badge_icon_upload_to,
+            menu_image_upload_to,
+        )
+
+        product = Product(name="Agua")
+        assert menu_image_upload_to(product, "a.png").startswith("shared/menu/misc/")
+        tag = ProductTag(name="Nuevo", slug="nuevo")
+        assert badge_icon_upload_to(tag, "n.svg") == "shared/badges/nuevo.svg"
+
+
+class BadgeIconStorageTests(TestCase):
+    def test_badge_icon_uses_menu_image_storage(self) -> None:
+        from django.core.files.storage import storages
+
+        from gourmet.apps.menu.models import ProductTag
+
+        field = ProductTag._meta.get_field("icon")
+        assert field.storage is storages["menu_images"]  # type: ignore[attr-defined]
