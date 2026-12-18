@@ -1,0 +1,39 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Pedidos | {{ brand.name }}</title>
+    <link rel="stylesheet" href="{% static 'theme.css' %}?v=20261130" />
+    {% include 'partials/brand_head.html' %}
+    <style>
+      body { margin: 0; min-height: 100vh; background: var(--g-bg, #111); color: var(--g-text, #f5f5f5); font-family: var(--font-body, sans-serif); }
+      header { display: flex; align-items: center; justify-content: space-between; padding: 2vh 4vw; border-bottom: 1px solid var(--g-line, #333); }
+      header h1 { margin: 0; font-family: var(--font-display, serif); font-size: 4vh; font-weight: 400; }
+      header img { height: 6vh; }
+      .q-board { display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; padding: 3vh 4vw; }
+      .q-col h2 { font-size: 3.2vh; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 2vh; color: var(--g-muted, #aaa); }
+      .q-ready h2 { color: var(--g-accent, #c9a227); }
+      .q-col ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(18vh, 1fr)); gap: 1.5vh; }
+      .q-col li { border: 1px solid var(--g-line, #333); border-radius: 1vh; padding: 1.5vh; text-align: center; }
+      .q-ready li { border-color: var(--g-accent, #c9a227); background: var(--g-accent-wash, rgba(201,162,39,.12)); animation: q-in .6s ease-out; }
+      .q-num { display: block; font-family: var(--font-display, serif); font-size: 7vh; line-height: 1; }
+      .q-ready .q-num { font-size: 9vh; }
+      .q-name { display: block; font-size: 2.4vh; margin-top: .8vh; color: var(--g-muted, #aaa); }
+      .q-col li.q-empty { border: 0; background: none; color: var(--g-muted, #777); font-size: 5vh; }
+      @keyframes q-in { from { transform: scale(.85); opacity: 0; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>{{ brand.name }}</h1>
+      {% if brand.logo_url %}<img src="{{ brand.logo_url }}" alt="">{% endif %}
+    </header>
+    <div hx-get="{% url 'queue_board' token %}" hx-trigger="every 5s" hx-swap="innerHTML">
+      {% include "pos/queue/_board.html" %}
+    </div>
+    <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  </body>
+</html>

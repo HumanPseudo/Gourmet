@@ -126,6 +126,13 @@ class Tenant(models.Model):
     order_link_delivery: models.BooleanField[bool, bool] = models.BooleanField(
         default=False, help_text="El link ofrece domicilio además de recoger"
     )
+    queue_token: models.CharField[str, str] = models.CharField(
+        max_length=32,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="Secreto de la URL de la pantalla pública de cola (vacío = apagada)",
+    )
     whatsapp_phone: models.CharField[str, str] = models.CharField(
         max_length=20,
         blank=True,

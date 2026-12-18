@@ -40,7 +40,7 @@ MARK = "LEAKMARK"
 # Paths that are not tenant data or are public by design.
 SKIP_PREFIXES = ("gourmet-admin/", "admin/", "-/", "media/", "api/docs", "api/openapi")
 # Public QR menu resolves tenant from the table code itself.
-SKIP_PUBLIC = ("menu/mesa/", "reservar/", "pedir/")  # scoped by table/slug
+SKIP_PUBLIC = ("menu/mesa/", "reservar/", "pedir/", "cola/")  # table/slug/token
 # Platform views are superuser-only; a tenant admin must be refused outright.
 PLATFORM_PREFIXES = ("accounts/platform/", "api/platform/")
 

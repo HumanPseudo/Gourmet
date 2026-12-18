@@ -537,6 +537,35 @@ class OrderService:
 
     # Estado de la orden / mesa
     @staticmethod
+    def pickup_queue(tenant, limit: int = 12) -> dict[str, list[Order]]:
+        """Open orders without a table (takeaway, link), split for the TV.
+
+        Preparing: something still pending or in the kitchen. Ready: the
+        kitchen finished and at least one item waits to be handed over.
+        Orders leave the board once everything is served.
+        """
+        orders = (
+            Order.objects.filter(
+                tenant=tenant, status=Order.Status.OPEN, table__isnull=True
+            )
+            .prefetch_related("items")
+            .order_by("created_at")
+        )
+        preparing: list[Order] = []
+        ready: list[Order] = []
+        for order in orders:
+            states = {
+                i.status
+                for i in order.items.all()
+                if i.status != OrderItem.Status.CANCELLED
+            }
+            if states & {OrderItem.Status.PENDING, OrderItem.Status.PREPARING}:
+                preparing.append(order)
+            elif OrderItem.Status.READY in states:
+                ready.append(order)
+        return {"preparing": preparing[:limit], "ready": ready[-limit:][::-1]}
+
+    @staticmethod
     def order_progress(order: Order) -> int:
         ranks = [
             OrderService.STATE_RANK.get(item.status, 0)

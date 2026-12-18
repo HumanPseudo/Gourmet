@@ -48,7 +48,7 @@ from gourmet.apps.inventory.views import (
     recipe_list,
     used_today,
 )
-from gourmet.apps.orders import link_views
+from gourmet.apps.orders import link_views, queue_views
 from gourmet.apps.orders import views as order_views
 from gourmet.apps.orders.promotion_views import (
     order_apply_coupon,
@@ -405,6 +405,9 @@ urlpatterns: list[URLPattern | URLResolver] = [
         name="link_order_status",
     ),
     path("pos/link-pedidos/", link_views.link_settings, name="link_settings"),
+    path("pos/cola/", queue_views.queue_settings, name="queue_settings"),
+    path("cola/<str:token>/", queue_views.queue_display, name="queue_display"),
+    path("cola/<str:token>/tablero/", queue_views.queue_board, name="queue_board"),
     path("pos/link-pedidos/qr.png", link_views.link_qr, name="link_qr"),
     path("reservar/", public_reservation, name="public_reservation"),
     path(

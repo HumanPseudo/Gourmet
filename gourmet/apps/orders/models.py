@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 if TYPE_CHECKING:
     from gourmet.apps.menu.models import Product
@@ -124,6 +125,9 @@ class Order(models.Model):
         related_name="confirmed_orders",
         help_text="Promoción con acción del cliente verificada por el personal",
     )
+    ticket: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(
+        default=0, help_text="Turno del día por restaurante (pantalla de cola)"
+    )
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
     closed_at: models.DateTimeField[Any, Any] = models.DateTimeField(
@@ -135,6 +139,23 @@ class Order(models.Model):
 
     def __str__(self) -> str:
         return f"Order {self.pk} ({self.status})"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding and not self.ticket:
+            # Daily turn number, restarted each local day, per restaurant.
+            today = timezone.localdate()
+            same_day = Order.objects.filter(created_at__date=today)
+            if self.tenant_id is None:
+                same_day = same_day.filter(tenant__isnull=True)
+            else:
+                same_day = same_day.filter(tenant_id=self.tenant_id)
+            last = same_day.aggregate(m=models.Max("ticket"))["m"]
+            self.ticket = (last or 0) + 1
+        super().save(*args, **kwargs)
+
+    @property
+    def first_name(self) -> str:
+        return (self.customer_name or "").split(" ")[0][:14]
 
 
 class OrderItem(models.Model):

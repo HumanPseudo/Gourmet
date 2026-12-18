@@ -1,0 +1,22 @@
+<div class="q-board" data-testid="queue-board">
+  <section class="q-col">
+    <h2>En preparación</h2>
+    <ul data-testid="queue-preparing">
+      {% for order in preparing %}
+        <li><span class="q-num">{{ order.ticket }}</span>{% if order.first_name %}<span class="q-name">{{ order.first_name }}</span>{% endif %}</li>
+      {% empty %}
+        <li class="q-empty">—</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="q-col q-ready">
+    <h2>¡Listo! Recoge aquí</h2>
+    <ul data-testid="queue-ready">
+      {% for order in ready %}
+        <li><span class="q-num">{{ order.ticket }}</span>{% if order.first_name %}<span class="q-name">{{ order.first_name }}</span>{% endif %}</li>
+      {% empty %}
+        <li class="q-empty">—</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
