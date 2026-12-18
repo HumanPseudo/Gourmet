@@ -30,6 +30,12 @@ from gourmet.apps.inventory.views import (
     used_today,
 )
 from gourmet.apps.orders import views as order_views
+from gourmet.apps.orders.promotion_views import (
+    order_apply_coupon,
+    promotion_delete,
+    promotion_list,
+    promotion_toggle,
+)
 from gourmet.apps.orders.views import (
     add_payment,
     audit_logs,
@@ -122,6 +128,22 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("pos/orders/", order_list, name="order_list"),
     path("pos/orders/create/", create_order, name="create_order"),
     path("pos/orders/<uuid:order_id>/", order_detail, name="order_detail"),
+    path(
+        "pos/orders/<uuid:order_id>/coupon/",
+        order_apply_coupon,
+        name="order_apply_coupon",
+    ),
+    path("pos/promotions/", promotion_list, name="promotion_list"),
+    path(
+        "pos/promotions/<uuid:promotion_id>/toggle/",
+        promotion_toggle,
+        name="promotion_toggle",
+    ),
+    path(
+        "pos/promotions/<uuid:promotion_id>/delete/",
+        promotion_delete,
+        name="promotion_delete",
+    ),
     path("pos/orders/<uuid:order_id>/pay/", add_payment, name="add_payment"),
     path("pos/orders/<uuid:order_id>/close/", close_order, name="close_order"),
     path("pos/orders/<uuid:order_id>/reopen/", reopen_order, name="reopen_order"),

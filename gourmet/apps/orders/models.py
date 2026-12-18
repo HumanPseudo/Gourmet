@@ -72,6 +72,16 @@ class Order(models.Model):
     discount_amount: models.DecimalField[Decimal, Decimal] = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
+    promotion: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "orders.Promotion",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="orders",
+    )
+    coupon_code: models.CharField[str, str] = models.CharField(
+        max_length=30, blank=True, default=""
+    )
     notes: models.TextField[str, str] = models.TextField(blank=True, default="")
     created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
     updated_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now=True)
@@ -308,3 +318,72 @@ class DailyClose(models.Model):
     @property
     def diff(self) -> Decimal:
         return (self.cash_counted or Decimal("0")) - self.cash_opening - self.total_cash
+
+
+class Promotion(models.Model):
+    """A discount applied automatically (by day/time) or with a coupon code."""
+
+    class Kind(models.TextChoices):
+        PERCENT = "percent", "Porcentaje"
+        AMOUNT = "amount", "Monto fijo"
+
+    WEEKDAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+
+    id: models.UUIDField[uuid.UUID, uuid.UUID] = models.UUIDField(
+        primary_key=True, default=uuid.uuid4, editable=False
+    )
+    tenant = models.ForeignKey(
+        "accounts.Tenant",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="promotions",
+    )
+    name: models.CharField[str, str] = models.CharField(max_length=100)
+    kind: models.CharField[str, str] = models.CharField(
+        max_length=10, choices=Kind.choices, default=Kind.PERCENT
+    )
+    value: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=2
+    )
+    code: models.CharField[str, str] = models.CharField(
+        max_length=30,
+        blank=True,
+        default="",
+        help_text="Vacío = se aplica sola en su horario; con código = cupón.",
+    )
+    category: models.ForeignKey[Any, Any] = models.ForeignKey(
+        "menu.Category",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="promotions",
+    )
+    weekdays: models.CharField[str, str] = models.CharField(
+        max_length=7,
+        blank=True,
+        default="",
+        help_text="Días de la semana: 0=lunes … 6=domingo. Vacío = todos.",
+    )
+    start_time: models.TimeField[Any, Any] = models.TimeField(null=True, blank=True)
+    end_time: models.TimeField[Any, Any] = models.TimeField(null=True, blank=True)
+    valid_from: models.DateField[Any, Any] = models.DateField(null=True, blank=True)
+    valid_until: models.DateField[Any, Any] = models.DateField(null=True, blank=True)
+    max_uses: models.PositiveIntegerField[int | None, int | None] = (
+        models.PositiveIntegerField(null=True, blank=True)
+    )
+    uses: models.PositiveIntegerField[int, int] = models.PositiveIntegerField(default=0)
+    is_active: models.BooleanField[bool, bool] = models.BooleanField(default=True)
+    created_at: models.DateTimeField[Any, Any] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def weekday_labels(self) -> str:
+        if not self.weekdays:
+            return "Todos los días"
+        return ", ".join(self.WEEKDAY_LABELS[int(d)] for d in sorted(self.weekdays))

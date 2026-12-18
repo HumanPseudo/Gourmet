@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from datetime import date, time
+from decimal import Decimal, InvalidOperation
+
+from django.contrib import messages
+from django.http import HttpRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from gourmet.apps.accounts.audit import log_audit
+from gourmet.apps.accounts.auth import role_required
+from gourmet.apps.accounts.tenancy import current_tenant
+from gourmet.apps.menu.models import Category
+
+from .models import Order, Promotion
+from .services import OrderService
+
+
+def _scoped(request: HttpRequest):
+    tenant = current_tenant(request)
+    qs = Promotion.objects.select_related("category")
+    return qs.filter(tenant=tenant) if tenant is not None else qs
+
+
+def _parse(request: HttpRequest) -> tuple[dict, list[str]]:
+    post = request.POST
+    errors: list[str] = []
+    data: dict = {
+        "name": post.get("name", "").strip()[:100],
+        "kind": post.get("kind", Promotion.Kind.PERCENT),
+        "code": post.get("code", "").strip().upper()[:30],
+        "weekdays": "".join(sorted(set(post.getlist("weekdays")) & set("0123456"))),
+        "category_id": post.get("category") or None,
+    }
+    if not data["name"]:
+        errors.append("Ponle un nombre a la promoción.")
+    if data["kind"] not in Promotion.Kind.values:
+        errors.append("Tipo de descuento inválido.")
+    try:
+        data["value"] = Decimal(post.get("value", ""))
+        if data["value"] <= 0 or (
+            data["kind"] == Promotion.Kind.PERCENT and data["value"] > 100
+        ):
+            raise InvalidOperation
+    except InvalidOperation:
+        errors.append("El valor debe ser mayor que 0 (y máximo 100 si es %).")
+    for field, parser in (
+        ("start_time", time.fromisoformat),
+        ("end_time", time.fromisoformat),
+        ("valid_from", date.fromisoformat),
+        ("valid_until", date.fromisoformat),
+    ):
+        raw = post.get(field, "")
+        try:
+            data[field] = parser(raw) if raw else None
+        except ValueError:
+            errors.append(f"Fecha u hora inválida: {raw}")
+    if bool(data.get("start_time")) != bool(data.get("end_time")):
+        errors.append("Para un horario pon hora de inicio y de fin.")
+    raw_max = post.get("max_uses", "")
+    data["max_uses"] = int(raw_max) if raw_max.isdigit() and int(raw_max) > 0 else None
+    return data, errors
+
+
+@role_required("admin")
+def promotion_list(request):
+    tenant = current_tenant(request)
+    if request.method == "POST":
+        data, errors = _parse(request)
+        if data["code"] and (
+            _scoped(request).filter(code__iexact=data["code"]).exists()
+        ):
+            errors.append("Ya existe una promoción con ese código.")
+        if errors:
+            for error in errors:
+                messages.error(request, error)
+        else:
+            promo = Promotion.objects.create(tenant=tenant, **data)
+            log_audit(request, "promotion.created", promo.name)
+            messages.success(request, f"Promoción «{promo.name}» creada")
+        return redirect("promotion_list")
+    categories = Category.objects.all()
+    if tenant is not None:
+        categories = categories.filter(tenant=tenant)
+    return render(
+        request,
+        "pos/promotions/promotion_list.html",
+        {
+            "promotions": _scoped(request),
+            "categories": categories.order_by("name"),
+            "weekdays": list(enumerate(Promotion.WEEKDAY_LABELS)),
+            "kinds": Promotion.Kind.choices,
+        },
+    )
+
+
+@role_required("admin")
+@require_POST
+def promotion_toggle(request, promotion_id):
+    promo = get_object_or_404(_scoped(request), pk=promotion_id)
+    promo.is_active = not promo.is_active
+    promo.save(update_fields=["is_active"])
+    log_audit(
+        request, "promotion.toggled", promo.name, "on" if promo.is_active else "off"
+    )
+    return redirect("promotion_list")
+
+
+@role_required("admin")
+@require_POST
+def promotion_delete(request, promotion_id):
+    promo = get_object_or_404(_scoped(request), pk=promotion_id)
+    log_audit(request, "promotion.deleted", promo.name)
+    promo.delete()
+    messages.success(request, "Promoción eliminada")
+    return redirect("promotion_list")
+
+
+@role_required("waiter", "admin")
+@require_POST
+def order_apply_coupon(request, order_id):
+    tenant = current_tenant(request)
+    get_object_or_404(
+        Order.objects.filter(**({"tenant": tenant} if tenant else {})),
+        pk=order_id,
+        status=Order.Status.OPEN,
+    )
+    code = "" if request.POST.get("remove") else request.POST.get("code", "")
+    try:
+        order = OrderService.apply_coupon(order_id, code, tenant=tenant)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    else:
+        if code:
+            log_audit(request, "order.coupon", str(order_id)[:8], code)
+            if order.promotion and order.coupon_code.upper() == (
+                order.promotion.code.upper()
+            ):
+                messages.success(request, f"Cupón aplicado: {order.promotion.name}")
+            else:
+                messages.info(
+                    request,
+                    "Cupón válido, pero ya hay una promoción con mayor descuento.",
+                )
+        else:
+            messages.success(request, "Cupón quitado")
+    return redirect("order_detail", order_id=order_id)

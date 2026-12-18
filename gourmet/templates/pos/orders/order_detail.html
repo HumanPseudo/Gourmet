@@ -65,6 +65,23 @@
       <button type="submit" class="g-btn g-btn-primary">Cobrar</button>
     </form>
 
+    <div style="display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap;" data-testid="coupon">
+      {% if order.promotion %}
+        <span class="g-badge">Promoción: {{ order.promotion.name }} (−{{ order.discount_amount|floatformat:0|peso }})</span>
+      {% endif %}
+      {% if order.coupon_code %}
+        <form method="post" action="{% url 'order_apply_coupon' order.pk %}" style="margin:0;">{% csrf_token %}
+          <input type="hidden" name="remove" value="1">
+          <button type="submit" class="g-btn g-btn-ghost g-btn-sm">Quitar cupón {{ order.coupon_code }}</button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'order_apply_coupon' order.pk %}" style="margin:0;display:flex;gap:6px;">{% csrf_token %}
+          <input name="code" maxlength="30" placeholder="Código de cupón" class="g-input" style="width:170px;">
+          <button type="submit" class="g-btn g-btn-secondary g-btn-sm">Aplicar</button>
+        </form>
+      {% endif %}
+    </div>
+
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
       <a href="{% url 'print_receipt' order.pk %}" target="_blank" class="g-btn g-btn-secondary g-btn-sm">Recibo</a>
       <a href="{% url 'print_kitchen' order.pk %}" target="_blank" class="g-btn g-btn-secondary g-btn-sm">Comanda cocina</a>

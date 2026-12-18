@@ -18,7 +18,16 @@ from gourmet.apps.menu.models import Product
 from gourmet.apps.menu.services import MenuOptionService
 from gourmet.apps.tables.models import Table
 
-from .models import BillSplit, BillSplitItem, Invoice, Order, OrderItem, Payment
+from .models import (
+    BillSplit,
+    BillSplitItem,
+    Invoice,
+    Order,
+    OrderItem,
+    Payment,
+    Promotion,
+)
+from .promotions import best_promotion, find_coupon
 
 logger = logging.getLogger(__name__)
 
@@ -394,24 +403,37 @@ class OrderService:
         if tenant is not None:
             qs = qs.filter(tenant=tenant)
         order = get_object_or_404(qs)
-        items = OrderItem.objects.filter(order=order).exclude(
-            status=OrderItem.Status.CANCELLED
+        items = (
+            OrderItem.objects.filter(order=order)
+            .exclude(status=OrderItem.Status.CANCELLED)
+            .select_related("product")
         )
-        subtotal = Decimal("0.00")
-        tax_total = Decimal("0.00")
         discount_total = Decimal("0.00")
+        lines: list[tuple[OrderItem, Decimal]] = []
         for item in items:
             if item.product_price is not None:
                 line_total = item.product_price * item.quantity
                 discount_amt = line_total * (item.discount_percent / Decimal("100"))
                 discount_total += discount_amt
-                line_after = line_total - discount_amt
-                subtotal += line_after
-                tax_total += line_after * item.tax_rate
-        order.discount_amount = discount_total.quantize(Decimal("0.01"))
+                lines.append((item, line_total - discount_amt))
+
+        promotion, promo_amount = best_promotion(order, lines)
+        net_before = sum((total for _, total in lines), Decimal("0"))
+        # Spread the promotion over the lines so each keeps its own tax rate.
+        factor = (
+            (net_before - promo_amount) / net_before if net_before else Decimal("1")
+        )
+        subtotal = net_before - promo_amount
+        tax_total = sum(
+            (total * factor * item.tax_rate for item, total in lines), Decimal("0")
+        )
+        order.promotion = promotion
+        order.discount_amount = (discount_total + promo_amount).quantize(
+            Decimal("0.01")
+        )
         order.subtotal = subtotal.quantize(Decimal("0.01"))
         order.total = (subtotal + tax_total).quantize(Decimal("0.01"))
-        order.save(update_fields=["discount_amount", "subtotal", "total"])
+        order.save(update_fields=["promotion", "discount_amount", "subtotal", "total"])
         return OrderService.get(order.pk, tenant=tenant)
 
     @staticmethod
@@ -446,6 +468,19 @@ class OrderService:
             for item in order.items.exclude(status=OrderItem.Status.CANCELLED)
         ]
         return max(ranks) if ranks else -1
+
+    @staticmethod
+    def apply_coupon(order_id: UUID, code: str, tenant=None) -> Order:
+        qs = Order.objects.filter(pk=order_id, status=Order.Status.OPEN)
+        if tenant is not None:
+            qs = qs.filter(tenant=tenant)
+        order = get_object_or_404(qs)
+        code = code.strip()
+        if code and find_coupon(code, order.tenant) is None:
+            raise ValueError("Cupón inválido, vencido o agotado")
+        order.coupon_code = code
+        order.save(update_fields=["coupon_code"])
+        return OrderService.checkout(order.pk, tenant=tenant)
 
     @staticmethod
     def can_customer_add(order: Order) -> bool:
@@ -581,6 +616,10 @@ class OrderService:
         order.status = Order.Status.CLOSED
         order.closed_at = timezone.now()
         order.save(update_fields=["status", "closed_at"])
+        if order.promotion_id:
+            Promotion.objects.filter(pk=order.promotion_id).update(
+                uses=models.F("uses") + 1
+            )
         OrderService._release_table_if_free(order.table_id)
         OrderService._create_invoice(order)
         return OrderService.get(order.pk, tenant=tenant)

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load currency %}
+{% block head_title %}Promociones | Gourmet{% endblock %}
+{% block container_class %}g-container-wide{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--g-line);">
+  <div><p class="g-eyebrow">Gestión</p><h1>Promociones</h1>
+    <p class="g-muted" style="margin-top:6px;">Sin código se aplican solas en su horario; con código son cupones. Por orden se aplica una sola: la de mayor descuento.</p></div>
+  <a href="{% url 'dashboard' %}" class="g-btn g-btn-secondary g-btn-sm">Dashboard</a>
+</div>
+
+<details class="g-panel g-panel-pad" style="margin-bottom:24px;" {% if not promotions %}open{% endif %}>
+  <summary style="cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--g-muted);">Nueva promoción</summary>
+  <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px;align-items:end;">
+    {% csrf_token %}
+    <label class="g-field" style="margin:0;grid-column:span 2;"><span class="g-label">Nombre</span><input name="name" required maxlength="100" class="g-input" placeholder="Happy hour cócteles"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Tipo</span>
+      <select name="kind" class="g-select">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Valor (% o $)</span><input name="value" type="number" step="0.01" min="0.01" required class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Código (cupón)</span><input name="code" maxlength="30" class="g-input" placeholder="Vacío = automática"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Categoría</span>
+      <select name="category" class="g-select"><option value="">Toda la orden</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Desde (hora)</span><input name="start_time" type="time" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Hasta (hora)</span><input name="end_time" type="time" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Vigente desde</span><input name="valid_from" type="date" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Vigente hasta</span><input name="valid_until" type="date" class="g-input"></label>
+    <label class="g-field" style="margin:0;"><span class="g-label">Máx. usos</span><input name="max_uses" type="number" min="1" class="g-input" placeholder="Sin límite"></label>
+    <fieldset style="grid-column:1/-1;border:none;padding:0;margin:0;display:flex;gap:14px;flex-wrap:wrap;align-items:center;">
+      <span class="g-label" style="margin:0;">Días (vacío = todos)</span>
+      {% for num, label in weekdays %}<label style="display:flex;gap:4px;align-items:center;font-size:14px;"><input type="checkbox" name="weekdays" value="{{ num }}"> {{ label }}</label>{% endfor %}
+    </fieldset>
+    <div><button type="submit" class="g-btn g-btn-primary">Crear</button></div>
+  </form>
+</details>
+
+<div class="g-table-wrap"><table class="g-table" data-testid="promotions">
+  <thead><tr><th>Promoción</th><th>Descuento</th><th>Cuándo</th><th>Usos</th><th>Estado</th><th></th></tr></thead>
+  <tbody>
+  {% for p in promotions %}
+    <tr>
+      <td><strong>{{ p.name }}</strong>{% if p.code %} <span class="g-badge" style="font-size:11px;">{{ p.code }}</span>{% endif %}<div class="g-muted" style="font-size:12px;">{% if p.category %}Solo {{ p.category.name }}{% else %}Toda la orden{% endif %}</div></td>
+      <td style="white-space:nowrap;">{% if p.kind == "percent" %}{{ p.value|floatformat:"-2" }}%{% else %}{{ p.value|floatformat:0|peso }}{% endif %}</td>
+      <td style="font-size:13px;">{{ p.weekday_labels }}{% if p.start_time %} · {{ p.start_time|time:"H:i" }}–{{ p.end_time|time:"H:i" }}{% endif %}{% if p.valid_from or p.valid_until %}<div class="g-muted">{{ p.valid_from|date:"d/m/Y"|default:"…" }} → {{ p.valid_until|date:"d/m/Y"|default:"…" }}</div>{% endif %}</td>
+      <td>{{ p.uses }}{% if p.max_uses %} / {{ p.max_uses }}{% endif %}</td>
+      <td>
+        <form method="post" action="{% url 'promotion_toggle' p.id %}" style="margin:0;">{% csrf_token %}
+          <button type="submit" class="g-btn g-btn-sm {% if p.is_active %}g-btn-primary{% else %}g-btn-secondary{% endif %}">{% if p.is_active %}Activa{% else %}Pausada{% endif %}</button>
+        </form>
+      </td>
+      <td style="text-align:right;">
+        <form method="post" action="{% url 'promotion_delete' p.id %}" data-confirm="¿Eliminar la promoción {{ p.name }}?" style="margin:0;">{% csrf_token %}
+          <button type="submit" class="g-btn g-btn-ghost g-btn-sm" style="color:var(--color-danger);">Eliminar</button>
+        </form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="g-muted">Aún no hay promociones.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
